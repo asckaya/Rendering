@@ -1,0 +1,45 @@
+{
+  "name": "rendering",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rendering desktop design partner · pnpm monorepo",
+  "engines": {
+    "node": ">=22.20"
+  },
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "desktop": "pnpm --filter @rendering/desktop dev",
+    "desktop:build": "pnpm --filter @rendering/desktop build",
+    "desktop:start": "pnpm --filter @rendering/desktop start",
+    "ui": "pnpm --filter @rendering/desktop ui",
+    "start": "node packages/backend/src/modes/cli/index.ts",
+    "demo": "node packages/backend/src/modes/cli/index.ts \"Design an airline booking landing page\"",
+    "typecheck": "tsc --noEmit && pnpm -r typecheck",
+    "lint": "biome check . && pnpm -r lint",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "pnpm -r test",
+    "test:watch": "pnpm --filter @rendering/backend test:watch",
+    "knip": "pnpm -r knip",
+    "skills:find": "DISABLE_TELEMETRY=1 pnpx skills find",
+    "skills:add": "DISABLE_TELEMETRY=1 pnpx skills add",
+    "skills:list": "DISABLE_TELEMETRY=1 pnpx skills list",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
+    "serve": "node packages/backend/src/modes/http/main.ts",
+    "db:inspect": "node --input-type=module -e \"import {openDatabase} from '@rendering/backend'; const db=openDatabase('.rendering/history.db'); console.table(db.prepare('select id,status,input,duration_ms from runs order by started_at desc limit 10').all())\"",
+    "auth:set": "node packages/backend/src/modes/cli/auth.ts",
+    "clean": "node packages/backend/src/modes/cli/cleanup.ts",
+    "clean:runs": "node packages/backend/src/modes/cli/cleanup.ts --runs 5",
+    "clean:list": "node packages/backend/src/modes/cli/cleanup.ts --list",
+    "db:reset": "rm -f .rendering/history.db .rendering/history.db-shm .rendering/history.db-wal"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.7",
+    "@types/node": "^26.6.6",
+    "knip": "^6.45.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0",
+    "@rendering/backend": "workspace:*"
+  }
+}

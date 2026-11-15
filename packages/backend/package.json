@@ -1,0 +1,49 @@
+{
+	"name": "@rendering/backend",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Rendering domain core, application services, CLI and HTTP adapters",
+	"engines": {
+		"node": ">=22.20"
+	},
+	"bin": {
+		"rendering": "./src/modes/cli/index.ts"
+	},
+	"exports": {
+		".": "./src/index.ts",
+		"./contracts": "./src/contracts.ts",
+		"./preview-feedback": "./src/core/preview-feedback.ts"
+	},
+	"scripts": {
+		"start": "node src/modes/cli/index.ts",
+		"demo": "node src/modes/cli/index.ts \"Design an airline booking landing page\"",
+		"serve": "node src/modes/http/main.ts",
+		"auth:set": "node src/modes/cli/auth.ts",
+		"clean": "node src/modes/cli/cleanup.ts",
+		"clean:runs": "node src/modes/cli/cleanup.ts --runs 5",
+		"clean:list": "node src/modes/cli/cleanup.ts --list",
+		"typecheck": "tsc --noEmit",
+		"lint": "biome check --config-path biome.json src tests *.json *.ts",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"knip": "knip",
+		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip"
+	},
+	"dependencies": {
+		"@earendil-works/pi-coding-agent": "^1.5.2",
+		"fflate": "^0.8.3",
+		"p-limit": "^7.3.3",
+		"picocolors": "^1.1.1",
+		"skills": "1.8.1",
+		"yaml": "^2.9.1",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.7",
+		"@types/node": "^26.6.6",
+		"knip": "^6.45.1",
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.0"
+	}
+}

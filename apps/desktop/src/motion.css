@@ -1,0 +1,283 @@
+/* Navigation and controls move; reading surfaces stay quiet.
+ *
+ * Timings and easings come from spec §9: press 90 / hover 140 / control 180 / reveal 220 /
+ * layer 280 / scene 360 / delivery 460 / result 600. Components reference tokens instead of writing milliseconds.
+ */
+:root {
+  --motion-press: 90ms;
+  --motion-hover: 140ms;
+  --motion-control: 180ms;
+  --motion-reveal: 220ms;
+  --motion-layer: 280ms;
+  --motion-scene: 360ms;
+  --motion-delivery: 460ms;
+  --motion-result: 600ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-settle: linear(0, 0.52 18%, 0.85 38%, 1.025 63%, 1 100%);
+}
+.modal {
+  animation: none;
+}
+.select-control select::picker(select) {
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: var(--motion-control);
+  transition-behavior: allow-discrete;
+}
+.select-control select:open::picker(select) {
+  opacity: 1;
+}
+@starting-style {
+  .select-control select:open::picker(select) {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-heading {
+    animation: home-reveal var(--motion-scene) var(--ease-out) both;
+  }
+  .home-composer {
+    animation: home-reveal var(--motion-scene) var(--ease-out) 40ms both;
+  }
+  .suggestions > button {
+    animation: home-reveal var(--motion-reveal) var(--ease-out) both;
+  }
+  .suggestions > button:nth-child(1) {
+    animation-delay: 80ms;
+  }
+  .suggestions > button:nth-child(2) {
+    animation-delay: 120ms;
+  }
+  .suggestions > button:nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .home-example {
+    animation: home-reveal var(--motion-reveal) var(--ease-out) 200ms both;
+  }
+  .composer {
+    transition:
+      border-color var(--motion-control) var(--ease-standard),
+      box-shadow var(--motion-control) var(--ease-standard),
+      background-color var(--motion-control) var(--ease-standard);
+  }
+  .composer:focus-within {
+    box-shadow:
+      var(--composer-shadow),
+      0 0 0 3px var(--line);
+    border-color: var(--line-strong);
+  }
+  .suggestions > button,
+  .primary-button,
+  .secondary-button,
+  .send-button,
+  .artifact-card {
+    transition:
+      translate var(--motion-reveal) var(--ease-out),
+      scale var(--motion-control) var(--ease-out),
+      background-color var(--motion-hover) var(--ease-standard),
+      border-color var(--motion-hover) var(--ease-standard),
+      box-shadow var(--motion-reveal) var(--ease-standard);
+  }
+  .suggestions > button:hover {
+    translate: 0 -1px;
+    box-shadow: 0 5px 16px light-dark(#00000008, #00000018);
+  }
+  .suggestions > button:active,
+  .primary-button:active,
+  .secondary-button:active {
+    scale: 0.975;
+  }
+  .send-button:not(:disabled):hover {
+    scale: 1.03;
+  }
+  .send-button:not(:disabled):active {
+    scale: 0.97;
+  }
+  .send-button > svg,
+  .artifact-card > svg,
+  .home-example > svg {
+    transition: translate var(--motion-reveal) var(--ease-out);
+  }
+  .artifact-card:hover > svg,
+  .home-example:hover > svg {
+    translate: 2px -2px;
+  }
+  .send-button:not(:disabled):hover > svg {
+    translate: 0 -1px;
+  }
+  .modal[open] {
+    animation: sheet-reveal var(--motion-layer) var(--ease-settle) both;
+  }
+  .modal[open]::backdrop {
+    animation: backdrop-reveal var(--motion-reveal) var(--ease-standard) both;
+  }
+  .configuration-content {
+    animation: panel-reveal var(--motion-layer) var(--ease-out) both;
+  }
+  .conversation {
+    animation: panel-reveal var(--motion-scene) var(--ease-out) both;
+  }
+  .artifact-pane {
+    animation: preview-reveal var(--motion-delivery) var(--ease-out) both;
+  }
+  /* Streaming reuses the same node, so the entrance plays once when the message really mounts. */
+  .user-message,
+  .assistant-message {
+    animation: message-reveal var(--motion-reveal) var(--ease-out) both;
+  }
+  .question-form {
+    animation: panel-reveal var(--motion-reveal) var(--ease-out) both;
+  }
+  /* Delivery appears as soon as it is generated; a longer settle keeps it from competing with the process card. */
+  .artifact-card {
+    animation: delivery-reveal var(--motion-delivery) var(--ease-settle) both;
+  }
+  .selected-skills > span {
+    animation: chip-reveal var(--motion-reveal) var(--ease-settle) both;
+  }
+  .answered-note,
+  .settings-notice {
+    animation: chip-reveal var(--motion-reveal) var(--ease-out) both;
+  }
+  :is(.settings-item, .settings-advanced, .step-detail, .tool-group)::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+    transition-property: block-size, content-visibility;
+    transition-duration: var(--motion-reveal);
+    transition-timing-function: var(--ease-out);
+    transition-behavior: allow-discrete;
+  }
+  :is(.settings-item, .settings-advanced, .step-detail, .tool-group):not([open])::details-content {
+    block-size: 0;
+  }
+  .project-children {
+    animation: panel-reveal var(--motion-reveal) var(--ease-out) both;
+  }
+  .json-document,
+  .markdown-document,
+  .source-lines {
+    animation: panel-reveal var(--motion-reveal) var(--ease-out) both;
+  }
+  .icon-button,
+  .device-controls button,
+  .artifact-tabs button,
+  .view-switch button,
+  .header-demo-button,
+  .composer-pill {
+    transition:
+      background-color var(--motion-hover) var(--ease-standard),
+      color var(--motion-hover) var(--ease-standard),
+      box-shadow var(--motion-control) var(--ease-standard),
+      scale var(--motion-press) var(--ease-out);
+  }
+  .icon-button:active:not(:disabled),
+  .device-controls button:active:not(:disabled),
+  .header-demo-button:active,
+  .composer-pill:active {
+    scale: 0.94;
+  }
+  .select-control select::picker(select) {
+    transform-origin: top center;
+    translate: 0 -4px;
+    scale: 0.97;
+    transition-property: opacity, translate, scale, display, overlay;
+    transition-duration: var(--motion-control);
+    transition-timing-function: var(--ease-out);
+    transition-behavior: allow-discrete;
+  }
+  .select-control select:open::picker(select) {
+    translate: 0 0;
+    scale: 1;
+  }
+  @starting-style {
+    .select-control select:open::picker(select) {
+      translate: 0 -4px;
+      scale: 0.97;
+    }
+  }
+  @keyframes home-reveal {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes sheet-reveal {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+      scale: 0.98;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+  }
+  @keyframes backdrop-reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes panel-reveal {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes message-reveal {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes delivery-reveal {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+      scale: 0.985;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+  }
+  @keyframes preview-reveal {
+    from {
+      opacity: 0;
+      translate: 16px 0;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes chip-reveal {
+    from {
+      opacity: 0;
+      scale: 0.9;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}

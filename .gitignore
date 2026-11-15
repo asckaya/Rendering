@@ -1,0 +1,21 @@
+node_modules/
+dist/
+dist-main/
+out/
+
+# Local state and runtime data
+.rendering/
+.pi/
+.delivery/
+
+# Environment and logs
+.env
+.env.*
+!.env.example
+*.log
+
+# System files
+.DS_Store
+
+# Locally installed skills (restored from skills-lock.json)
+.agents/skills/

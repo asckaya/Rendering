@@ -1,0 +1,116 @@
+# Interface design team
+#
+# Editing this file edits the orchestration: adding steps, swapping models or changing read/write files needs no code.
+# kind values:
+#   internal  internal action (classify, assemble, compose, build)
+#   agent     a single expert
+#   fanout    several experts in parallel
+#   checks    rule checks
+#   browser   browser checks
+#   repair    repair from findings
+#   deliver   delivery
+
+id: page
+title: 界面设计专家团
+description: 从需求到可交付页面的完整链路，含设计源、实现、校验与返工。
+target: static-html
+theme: brand-blue
+output: dist
+
+steps:
+  - id: classify
+    title: 识别任务
+    kind: internal
+
+  - id: discover
+    title: 澄清需求
+    kind: agent
+    role: router
+    instructions:
+      - 只在答案会实质改变结果时才提问，否则回 SKIP。
+
+  - id: assemble
+    title: 装配专家
+    kind: internal
+
+  - id: plan
+    title: 建立协作账本
+    kind: internal
+
+  - id: brief
+    title: 写任务说明
+    kind: internal
+
+  # Use the brand expert actually configured in the expert library to produce design notes.
+  - id: design
+    title: 产出设计源
+    kind: fanout
+    roles: [brand-vis]
+    tools: [read, write, edit, bash]
+    write: [design/]
+    instructions:
+      - 只写自己那个 json，不要改别人的文件。
+
+  - id: spec
+    title: 汇总设计源
+    kind: internal
+
+  - id: implement
+    title: 生成页面代码
+    kind: agent
+    role: page-designer
+    tools: [read, write, edit, bash]
+    read: [ledger/task.md, ledger/plan.md, design/spec.json]
+    write: [dist/index.html]
+    instructions:
+      - 设计源已经定稿，逐条落实，不要自行改结构。
+      - 文件较长时分段写，不要试图一次写完。
+
+  - id: scaffold
+    title: 准备工程
+    kind: internal
+
+  - id: build
+    title: 构建
+    kind: internal
+
+  - id: compose
+    title: 合成页面
+    kind: internal
+
+  - id: verify
+    title: 规范校验
+    kind: checks
+
+  - id: verify-browser
+    title: 浏览器校验
+    kind: browser
+    params:
+      widths: [1440, 768, 375]
+
+  - id: review
+    title: 专家复核
+    kind: agent
+    role: page-checker
+    tools: [read, write, bash]
+    read: [dist/index.html, ledger/task.md]
+    write: [review/review.md]
+    instructions:
+      - 指出三个最该改的问题，每条一行：问题 → 建议。
+
+  - id: critique
+    title: 评审团
+    kind: agent
+    role: page-checker
+    params:
+      scoreThreshold: 80
+
+  - id: refine
+    title: 按检查返工
+    kind: repair
+    params:
+      maxRounds: 2
+
+  - id: deliver
+    title: 交付
+    kind: deliver

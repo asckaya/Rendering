@@ -1,0 +1,51 @@
+/**
+ * Agent runtime port.
+ *
+ * Orchestration depends on this interface, not on a specific SDK:
+ * swapping the harness today or tomorrow leaves orchestration untouched.
+ */
+
+export interface AgentRequest {
+	/** Role label, used for orchestration, logs and prompt assembly only — never for routing. */
+	readonly role: string;
+	readonly prompt: string;
+	/** Skills this call may load; an empty array means none. */
+	readonly skills?: readonly string[];
+	/** Working directory for this call; experts may write files and run commands there. */
+	readonly cwd?: string;
+	/** Model alias or provider/modelId; empty means the runtime default. */
+	readonly model?: string;
+	/** MCP server names this call may use. */
+	readonly mcp?: readonly string[];
+	/** Tool whitelist; empty follows the runtime default. */
+	readonly tools?: readonly string[];
+	/** Design sources this expert may read; the runtime registers native function tools for them. */
+	readonly designTools?: readonly string[];
+	/** User-supplied design service URL, never a model-fillable tool argument. */
+	readonly designToolBaseUrls?: Readonly<Record<string, string>>;
+	readonly signal?: AbortSignal;
+	/** Overrides the thinking level for this call; generation tasks should use off so reasoning does not eat the output budget. */
+	readonly thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high";
+}
+
+export type AgentEvent =
+	| { readonly type: "delta"; readonly text: string }
+	| { readonly type: "tool"; readonly name: string }
+	| { readonly type: "end"; readonly text: string };
+
+export interface AgentRuntime {
+	readonly id: string;
+	run(request: AgentRequest): AsyncIterable<AgentEvent>;
+}
+
+/** Fold streaming events into one final text. */
+export async function collect(
+	stream: AsyncIterable<AgentEvent>,
+): Promise<string> {
+	let text = "";
+	for await (const event of stream) {
+		if (event.type === "delta") text += event.text;
+		if (event.type === "end") text = event.text;
+	}
+	return text;
+}

@@ -1,0 +1,94 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+export type ModelApi =
+	| "openai-completions"
+	| "openai-responses"
+	| "anthropic-messages"
+	| "google-generative-ai";
+
+/** One registry entry: experts pick by alias, credentials stay as environment variable names. */
+export interface ModelConfig {
+	/** Alias used by expert configuration. */
+	readonly alias: string;
+	/** Provider id, written into models.json. */
+	readonly provider: string;
+	readonly providerName?: string | undefined;
+	readonly baseUrl: string;
+	readonly api: ModelApi;
+	/** Real model id sent to the API. */
+	readonly modelId: string;
+	readonly contextWindow?: number | undefined;
+	readonly maxTokens?: number | undefined;
+	readonly reasoning?: boolean | undefined;
+}
+
+export const DEFAULT_MODELS: readonly ModelConfig[] = [
+	{
+		alias: "qwen",
+		provider: "llab",
+		providerName: "LLab Gateway",
+		baseUrl: "http://127.0.0.1:8084/v1",
+		api: "openai-completions",
+		modelId: "luban/Qwen3.8-27B",
+		contextWindow: 262_144,
+		maxTokens: 8192,
+		reasoning: true,
+	},
+];
+
+/**
+ * Materialise the registry into a semantically equivalent pi `models.json`.
+ *
+ * This is the only configuration → kernel-format boundary:
+ * swapping kernels means writing another materialize, not changing the configuration shape.
+ */
+export function materializeModels(
+	models: readonly ModelConfig[],
+	agentDir: string,
+): void {
+	const providers: Record<string, unknown> = {};
+
+	for (const model of models) {
+		providers[model.provider] ??= {
+			name: model.providerName ?? model.provider,
+			baseUrl: model.baseUrl,
+			api: model.api,
+			authHeader: true,
+			models: [],
+		};
+
+		const provider = providers[model.provider] as { models: unknown[] };
+
+		provider.models.push({
+			id: model.modelId,
+			name: model.alias,
+			...(model.reasoning === undefined ? {} : { reasoning: model.reasoning }),
+			...(model.contextWindow === undefined
+				? {}
+				: { contextWindow: model.contextWindow }),
+			...(model.maxTokens === undefined ? {} : { maxTokens: model.maxTokens }),
+		});
+	}
+
+	mkdirSync(agentDir, { recursive: true });
+	writeFileSync(
+		join(agentDir, "models.json"),
+		`${JSON.stringify({ $schema: "https://pi.dev/schemas/models.schema.json", providers }, null, 2)}\n`,
+		"utf8",
+	);
+}
+
+/** Alias → provider/modelId; the runtime needs this full id. */
+export function resolveModel(
+	models: readonly ModelConfig[],
+	alias: string | undefined,
+): { provider: string; modelId: string } | undefined {
+	const found =
+		alias === undefined
+			? models[0]
+			: models.find((model) => model.alias === alias);
+	return found
+		? { provider: found.provider, modelId: found.modelId }
+		: undefined;
+}

@@ -1,0 +1,215 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+	converge,
+	critiqueFindings,
+	DEFAULT_CRITIQUE,
+	PANEL_ROLES,
+	panelPrompt,
+	parseVerdict,
+} from "../src/core/critique.ts";
+import { drift, fingerprint, splitPrompt } from "../src/core/prompt-cache.ts";
+import { stableDesignerPrefix } from "../src/core/prompts/designer.ts";
+import {
+	missingAnswers,
+	parseQuestionForm,
+	renderAnswers,
+	stripQuestionForm,
+} from "../src/core/questions.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
+
+const form = `<question-form id="discovery" title="快速对齐">
+{ "questions": [
+  { "id": "goal", "label": "这一页要促成什么动作？", "type": "text", "required": true },
+  { "id": "audience", "label": "给谁看？", "type": "radio", "options": ["旅客", "内部员工"] }
+] }
+</question-form>`;
+
+describe("structured questions", () => {
+	it("parses questions", () => {
+		const parsed = parseQuestionForm(form);
+		expect(parsed?.id).toBe("discovery");
+		expect(parsed?.questions).toHaveLength(2);
+		expect(parsed?.questions[1]?.options).toEqual(["旅客", "内部员工"]);
+	});
+
+	it("no form or broken JSON returns undefined", () => {
+		expect(parseQuestionForm("就是一段普通回复")).toBeUndefined();
+		expect(
+			parseQuestionForm("<question-form>{坏}</question-form>"),
+		).toBeUndefined();
+	});
+
+	it("missing required answers are reported", () => {
+		const parsed = parseQuestionForm(form);
+		if (parsed === undefined) throw new Error("parse failed");
+		expect(missingAnswers(parsed, {})).toEqual(["goal"]);
+		expect(missingAnswers(parsed, { goal: "促成预订" })).toEqual([]);
+	});
+
+	it("answers fold back into text and the form is stripped from the body", () => {
+		const parsed = parseQuestionForm(form);
+		if (parsed === undefined) throw new Error("parse failed");
+		const rendered = renderAnswers(parsed, {
+			goal: "促成预订",
+			audience: "旅客",
+		});
+		expect(rendered).toContain("促成预订");
+		expect(stripQuestionForm(`开头的说明\n${form}\n结尾`)).toBe(
+			"开头的说明\n\n结尾",
+		);
+	});
+});
+
+describe("review panel", () => {
+	it("five perspectives exist with distinct jobs", () => {
+		expect(PANEL_ROLES.map((role) => role.id)).toEqual([
+			"designer",
+			"brand",
+			"critic",
+			"a11y",
+			"copy",
+		]);
+		expect(new Set(PANEL_ROLES.map((role) => role.focus)).size).toBe(5);
+	});
+
+	it("review prompts demand JSON only", () => {
+		const prompt = panelPrompt({
+			role: PANEL_ROLES[0] as (typeof PANEL_ROLES)[number],
+			brief: "做一个首页",
+			artifact: "<h1>x</h1>",
+		});
+		expect(prompt).toContain("只输出 JSON");
+		expect(prompt).toContain("做一个首页");
+	});
+
+	it("scores parse and unparseable output counts as 0, never a pass", () => {
+		expect(
+			parseVerdict("designer", '{"score": 88, "mustFix": [], "notes": "好"}')
+				.score,
+		).toBe(88);
+		expect(parseVerdict("designer", "我觉得还行").score).toBe(0);
+		expect(parseVerdict("designer", '{"score": 120}').score).toBe(100);
+	});
+
+	it("no convergence while must-fix items remain above the threshold", () => {
+		const verdicts = [
+			parseVerdict("a", '{"score": 90, "mustFix": ["首屏没有重点"]}'),
+			parseVerdict("b", '{"score": 90, "mustFix": []}'),
+		];
+		expect(converge(1, verdicts, DEFAULT_CRITIQUE).converged).toBe(false);
+
+		const clean = [
+			parseVerdict("a", '{"score": 90}'),
+			parseVerdict("b", '{"score": 85}'),
+		];
+		expect(converge(1, clean, DEFAULT_CRITIQUE).converged).toBe(true);
+	});
+
+	it("verdicts become check findings", () => {
+		const result = converge(
+			1,
+			[parseVerdict("designer", '{"score": 60, "mustFix": ["层级平"]}')],
+			{
+				maxRounds: 2,
+				scoreThreshold: 80,
+			},
+		);
+		const findings = critiqueFindings(result);
+		expect(findings.some((finding) => finding.level === "fail")).toBe(true);
+		expect(findings.every((finding) => finding.owner === "page-designer")).toBe(
+			true,
+		);
+	});
+});
+
+describe("prompt cache attribution", () => {
+	it("identical content hashes identically", () => {
+		const a = fingerprint(splitPrompt("# 一\ntext\n---\n# 二\nmore"));
+		const b = fingerprint(splitPrompt("# 一\ntext\n---\n# 二\nmore"));
+		expect(a.hash).toBe(b.hash);
+		expect(drift(a, b)).toEqual([]);
+	});
+
+	it("changing one section names that section", () => {
+		const before = fingerprint(
+			splitPrompt("# 设计系统\n品牌A\n---\n# 需求\n做一个首页"),
+		);
+		const after = fingerprint(
+			splitPrompt("# 设计系统\n品牌B\n---\n# 需求\n做一个首页"),
+		);
+		expect(drift(before, after)).toEqual(["设计系统"]);
+	});
+});
+
+describe("stable prefix", () => {
+	it("the prefix holds no request content, so the cache stays reusable", () => {
+		const prefix = stableDesignerPrefix();
+		expect(prefix).toContain("资深设计师");
+		expect(prefix).not.toContain("航旅首页");
+	});
+});
+
+describe("clarification and caching inside the workflow", () => {
+	it("question, answer, advisor notes and a recorded prefix fingerprint", async () => {
+		const { pageWorkflow } = await import("../src/workflows/page/index.ts");
+		const { runWorkflow } = await import("../src/core/workflow.ts");
+		const { DEFAULT_EXPERTS } = await import("../src/core/expert-config.ts");
+		const { loadSkills } = await import("../src/core/skill-registry.ts");
+		const { parseQuestionForm: parseForm } = await import(
+			"../src/core/questions.ts"
+		);
+
+		const form = parseForm(`<question-form id="discovery" title="快速对齐">
+{ "questions": [ { "id": "goal", "label": "要促成什么动作？", "type": "text", "required": true } ] }
+</question-form>`);
+		if (form === undefined) throw new Error("parse failed");
+
+		const asked: string[] = [];
+		const events: string[] = [];
+
+		const runtime = {
+			id: "fake",
+			async *run(request: { role: string; prompt: string }) {
+				// consume only accumulates deltas, so the fake must emit them like the real adapter
+				const text = request.prompt.includes("判断这个需求还缺哪些关键信息")
+					? '<question-form id="discovery" title="快速对齐">{"questions":[{"id":"goal","label":"要促成什么动作？","type":"text","required":true}]}</question-form>'
+					: request.role === "page-designer"
+						? '<!DOCTYPE html><html><head></head><body><main data-ui-id="hero"><h1>首页</h1></main></body></html>'
+						: '{"score":90,"mustFix":[],"notes":"可以"}';
+
+				yield { type: "delta" as const, text };
+				yield { type: "end" as const, text };
+			},
+		};
+
+		const skills = await loadSkills(join(workspaceRoot(), "skills"));
+		const workflow = pageWorkflow({
+			experts: DEFAULT_EXPERTS,
+			skills,
+			designSystemRoot: join(workspaceRoot(), "design-systems"),
+			templateRoot: join(workspaceRoot(), "design-templates"),
+			answerer: async (received) => {
+				asked.push(received.questions[0]?.label ?? "");
+				return { goal: "促成预订" };
+			},
+		});
+
+		const bus = {
+			emit: (event: { type: string }) => events.push(event.type),
+			subscribe: () => () => undefined,
+		};
+
+		const result = await runWorkflow(workflow, {
+			input: "做一个首页",
+			runtime: runtime as never,
+			rules: [],
+			bus: bus as never,
+		});
+
+		expect(asked).toHaveLength(1);
+		expect(result.state.consultation.join("")).toContain("促成预订");
+		expect(result.state.promptFingerprint?.hash).toHaveLength(16);
+		expect(events).toContain("prompt:cache");
+	});
+});

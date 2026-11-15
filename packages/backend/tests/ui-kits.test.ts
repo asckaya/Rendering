@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { resolveUiKit, UI_KITS } from "../src/core/integrations/ui-kits.ts";
+import { TARGETS } from "../src/core/target.ts";
+
+describe("UI-kit adapter", () => {
+	it("four kits exist with unique ids", () => {
+		expect(UI_KITS.map((kit) => kit.id)).toEqual([
+			"antd",
+			"element-plus",
+			"vant",
+			"arkui",
+		]);
+		expect(new Set(UI_KITS.map((kit) => kit.id)).size).toBe(UI_KITS.length);
+	});
+
+	it("targets point at real delivery targets", () => {
+		const known = new Set(TARGETS.map((target) => target.id));
+
+		for (const kit of UI_KITS) {
+			expect(kit.targets.length).toBeGreaterThan(0);
+			for (const target of kit.targets) expect(known.has(target)).toBe(true);
+		}
+
+		expect(resolveUiKit("antd")?.targets).toEqual(["react-vite"]);
+		expect(resolveUiKit("element-plus")?.targets).toEqual(["vue-vite"]);
+		expect(resolveUiKit("vant")?.targets).toEqual(["vue-vite"]);
+		expect(resolveUiKit("arkui")?.targets).toEqual(["arkts"]);
+	});
+
+	it("deps are non-empty, and arkui ships with the system SDK", () => {
+		for (const kit of UI_KITS) {
+			const names = Object.keys(kit.dependencies);
+			if (kit.id === "arkui") {
+				expect(names).toEqual([]);
+			} else {
+				expect(names.length).toBeGreaterThan(0);
+			}
+		}
+
+		expect(resolveUiKit("antd")?.dependencies).toEqual({
+			antd: "^5.0.0",
+			"@ant-design/icons": "^5.0.0",
+		});
+		expect(resolveUiKit("vant")?.dependencies).toEqual({ vant: "^4.0.0" });
+	});
+
+	it("every kit declares constraints, and only arkui needs no entry injection", () => {
+		for (const kit of UI_KITS) {
+			expect(kit.guidance.length).toBeGreaterThanOrEqual(3);
+			for (const line of kit.guidance) expect(line.length).toBeGreaterThan(0);
+		}
+
+		expect(resolveUiKit("arkui")?.bootstrap).toBeUndefined();
+		expect(resolveUiKit("antd")?.bootstrap).toContain("ConfigProvider");
+		expect(resolveUiKit("element-plus")?.bootstrap).toContain("ElementPlus");
+	});
+
+	it("an unknown kit returns undefined", () => {
+		expect(resolveUiKit("不存在")).toBeUndefined();
+		expect(resolveUiKit("")).toBeUndefined();
+	});
+});

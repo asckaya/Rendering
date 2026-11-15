@@ -1,0 +1,370 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { CAPABILITIES, capabilitySummary } from "../../core/capabilities.ts";
+import { slugify } from "../../core/project.ts";
+import { loadWorkflowSpecs } from "../../core/workflow-spec.ts";
+import {
+	ArtifactAccessError,
+	projectPreviewKey,
+} from "../../services/artifact-service.ts";
+import type { Rendering } from "../../services/rendering-service.ts";
+import {
+	type createSettingsService,
+	SettingsError,
+} from "../../services/settings-service.ts";
+import {
+	LibraryError,
+	type SkillLibraryService,
+} from "../../services/skill-library-service.ts";
+import {
+	TaskOptionsError,
+	taskOptionsSchema,
+} from "../../services/task-options.ts";
+import { authorized } from "./auth.ts";
+import { cors, readJson, send, sendFile } from "./respond.ts";
+
+/**
+ * Route table. Protocol mapping only; all behaviour lives in Rendering.
+ *
+ * GET  /health            liveness plus skill count
+ * GET  /experts           expert catalog
+ * GET  /skills            skill catalog
+ * GET  /themes            theme catalog
+ * GET  /runs?limit=20     history
+ * GET  /runs/:id          one run with events and artifacts
+ * POST /runs              { input } → SSE event stream
+ * GET  /runs/:id/artifacts[/name]   this round's delivery snapshot
+ */
+export async function route(
+	rendering: Rendering,
+	request: IncomingMessage,
+	response: ServerResponse,
+	token: string,
+	settings?: ReturnType<typeof createSettingsService>,
+	library?: SkillLibraryService,
+): Promise<void> {
+	cors(response, request);
+	if (request.method === "OPTIONS") return send(response, 204, undefined);
+
+	const url = new URL(request.url ?? "/", "http://localhost");
+	const parts = url.pathname.split("/").filter((part) => part.length > 0);
+	if (
+		(parts[0] === "runs" || parts[0] === "projects") &&
+		parts[1] &&
+		parts[2] === "artifacts" &&
+		request.method === "GET"
+	) {
+		try {
+			const id = decodeURIComponent(parts[1]);
+			const scope = parts[0];
+			if (parts.length > 3) {
+				const name = parts.slice(3).map(decodeURIComponent).join("/");
+				const data =
+					scope === "runs"
+						? await rendering.artifacts.readRun(id, name)
+						: await rendering.artifacts.readProject(id, name);
+				return sendFile(response, name, data, request);
+			}
+			const manifest =
+				scope === "runs"
+					? await rendering.artifacts.runManifest(id)
+					: await rendering.artifacts.projectManifest(id);
+			const host = scope === "runs" ? id : `project-${projectPreviewKey(id)}`;
+			return send(
+				response,
+				200,
+				{
+					...manifest,
+					...(manifest.previewEntry
+						? {
+								previewUrl: `http://${host}.localhost:${request.socket.localPort}/${manifest.previewEntry}`,
+							}
+						: {}),
+				},
+				request,
+			);
+		} catch (error) {
+			if (error instanceof ArtifactAccessError)
+				return send(
+					response,
+					error.status,
+					{ error: error.message, code: error.code },
+					request,
+				);
+			throw error;
+		}
+	}
+
+	// Writes require the token; reads stay open for local tooling and debugging.
+	const mutating = request.method === "POST" || request.method === "DELETE";
+	if (mutating && !authorized(request, token)) {
+		return send(
+			response,
+			401,
+			{
+				error: "需要令牌",
+				hint: "把 .rendering/server-token 的内容放进 Authorization: Bearer <token>",
+			},
+			request,
+		);
+	}
+
+	if (url.pathname === "/health") {
+		return send(response, 200, { ok: true, skills: rendering.skills.length });
+	}
+	if (parts[0] === "library") {
+		if (!library)
+			return send(response, 503, { error: "技能库暂不可用" }, request);
+		if (!authorized(request, token))
+			return send(response, 401, { error: "需要令牌" }, request);
+		try {
+			if (request.method === "GET" && parts[1] === "installed")
+				return send(response, 200, await library.list(), request);
+			if (request.method === "GET" && parts[1] === "search")
+				return send(
+					response,
+					200,
+					await library.search(url.searchParams.get("q") ?? ""),
+					request,
+				);
+			if (request.method === "POST") {
+				const body = await readJson(request);
+				if (parts[1] === "sources") {
+					if (typeof body.source !== "string")
+						return send(
+							response,
+							400,
+							{ error: "请填写技能仓库地址" },
+							request,
+						);
+					return send(
+						response,
+						200,
+						await library.resolve(body.source),
+						request,
+					);
+				}
+				if (parts[1] === "install")
+					return send(response, 200, await library.install(body), request);
+				if (parts[1] === "remove")
+					return send(response, 200, await library.remove(body), request);
+			}
+			return send(response, 405, { error: "不支持的技能库操作" }, request);
+		} catch (error) {
+			if (error instanceof LibraryError)
+				return send(
+					response,
+					error.status,
+					{ error: error.message, code: error.code, details: error.details },
+					request,
+				);
+			throw error;
+		}
+	}
+
+	if (
+		url.pathname === "/settings" ||
+		url.pathname === "/settings/credentials"
+	) {
+		if (!settings)
+			return send(response, 503, { error: "当前服务未启用配置管理" }, request);
+		if (!authorized(request, token))
+			return send(response, 401, { error: "需要令牌" }, request);
+		try {
+			if (request.method === "GET" && url.pathname === "/settings")
+				return send(response, 200, await settings.snapshot(), request);
+			if (request.method === "POST") {
+				const body = await readJson(request);
+				return send(
+					response,
+					200,
+					url.pathname.endsWith("/credentials")
+						? await settings.credential(body)
+						: await settings.save(body),
+					request,
+				);
+			}
+			return send(response, 405, { error: "不支持的请求方法" }, request);
+		} catch (error) {
+			if (error instanceof SettingsError || error instanceof SyntaxError)
+				return send(
+					response,
+					error instanceof SettingsError ? error.status : 400,
+					{ error: error.message },
+					request,
+				);
+			throw error;
+		}
+	}
+
+	// Capability list: the client builds pages from this table, the backend never knows the layout.
+	// Orchestration is visible: the client can edit steps, models and tools.
+	if (url.pathname === "/workflows") {
+		const specs = await loadWorkflowSpecs(rendering.workflowDirs);
+		return send(response, 200, { workflows: specs });
+	}
+
+	if (url.pathname === "/capabilities") {
+		return send(response, 200, {
+			summary: capabilitySummary(),
+			items: CAPABILITIES,
+		});
+	}
+
+	if (url.pathname === "/experts") {
+		return send(response, 200, {
+			experts: rendering.experts.map((expert) => ({
+				id: expert.id,
+				title: expert.title,
+				brief: expert.brief,
+				model: expert.model ?? null,
+				skills: expert.skills,
+				mcp: expert.mcp,
+			})),
+		});
+	}
+
+	if (url.pathname === "/skills") {
+		return send(response, 200, {
+			skills: rendering.skills.map((skill) => ({
+				name: skill.meta.name,
+				description: skill.meta.description,
+			})),
+		});
+	}
+
+	if (url.pathname === "/themes") {
+		return send(response, 200, {
+			themes: rendering.themes.map((theme) => ({
+				id: theme.id,
+				name: theme.name,
+			})),
+		});
+	}
+
+	if (url.pathname === "/runs" && request.method === "POST") {
+		return streamRun(rendering, request, response);
+	}
+
+	if (url.pathname === "/runs" && request.method === "GET") {
+		const limit = Number(url.searchParams.get("limit") ?? 20);
+		return send(response, 200, {
+			runs: rendering.history(Number.isFinite(limit) ? limit : 20),
+		});
+	}
+
+	if (url.pathname === "/runs/active" && request.method === "GET") {
+		return send(response, 200, { runs: rendering.activeRuns() });
+	}
+
+	if (
+		parts[0] === "runs" &&
+		parts[1] &&
+		parts[2] === "cancel" &&
+		parts.length === 3 &&
+		request.method === "POST"
+	) {
+		return rendering.cancel(parts[1])
+			? send(response, 202, { ok: true }, request)
+			: send(
+					response,
+					409,
+					{ error: "当前服务没有持有这个任务，无法请求停止。" },
+					request,
+				);
+	}
+
+	// Answer a running question: POST /runs/:id/answers { answers: {...} }
+	if (
+		parts[0] === "runs" &&
+		parts[1] !== undefined &&
+		parts[2] === "answers" &&
+		request.method === "POST"
+	) {
+		const runId = parts[1];
+		const body = await readJson(request);
+		const answers = body.answers;
+
+		if (typeof answers !== "object" || answers === null) {
+			return send(response, 400, { error: "answers 必须是对象" }, request);
+		}
+
+		const accepted = rendering.answer(
+			runId,
+			Object.fromEntries(
+				Object.entries(answers as Record<string, unknown>).map(
+					([key, value]) => [key, String(value)],
+				),
+			),
+		);
+
+		return accepted
+			? send(response, 202, { ok: true }, request)
+			: send(response, 409, { error: "该运行没有待回答的问题" }, request);
+	}
+
+	if (
+		parts[0] === "runs" &&
+		parts[1] !== undefined &&
+		parts.length === 2 &&
+		request.method === "GET"
+	) {
+		const found = await rendering.load(parts[1]);
+		return found
+			? send(response, 200, found)
+			: send(response, 404, { error: "not found" });
+	}
+
+	return send(response, 404, { error: "not found" });
+}
+
+async function streamRun(
+	rendering: Rendering,
+	request: IncomingMessage,
+	response: ServerResponse,
+): Promise<void> {
+	const body = await readJson(request);
+	const input = typeof body.input === "string" ? body.input.trim() : "";
+	if (input.length === 0)
+		return send(response, 400, { error: "input 不能为空" });
+	const parsed = taskOptionsSchema.safeParse(body.options ?? {});
+	if (!parsed.success)
+		return send(response, 400, { error: "任务选项格式不正确" });
+	const project =
+		typeof body.project === "string" ? slugify(body.project) : "default";
+	let handle: ReturnType<Rendering["run"]>;
+	try {
+		handle = rendering.run(input, { project, task: parsed.data });
+	} catch (error) {
+		if (error instanceof TaskOptionsError)
+			return send(response, 400, { error: error.message });
+		throw error;
+	}
+
+	response.writeHead(200, {
+		"content-type": "text/event-stream; charset=utf-8",
+		"cache-control": "no-cache",
+		connection: "keep-alive",
+		"access-control-allow-origin": "*",
+	});
+
+	// The connection only subscribes; the service owns the run, so a page refresh never cancels it.
+	const emit = (value: unknown) => {
+		if (!response.destroyed && !response.writableEnded)
+			response.write(`data: ${JSON.stringify(value)}\n\n`);
+	};
+	const settled = handle.result.then(
+		(outcome) => ({ outcome }),
+		(error: unknown) => ({ error }),
+	);
+	emit({ type: "run:id", id: handle.id });
+
+	for await (const event of handle.events) {
+		emit(event);
+	}
+
+	const result = await settled;
+	if ("error" in result) throw result.error;
+	const outcome = result.outcome;
+	emit({ type: "result", id: outcome.id, files: outcome.files });
+	response.end();
+}

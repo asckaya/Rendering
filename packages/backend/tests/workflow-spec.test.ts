@@ -1,0 +1,79 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+	activeSteps,
+	loadWorkflowSpec,
+	parseWorkflowSpec,
+} from "../src/core/workflow-spec.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
+
+const raw = `
+id: demo
+title: 演示团
+steps:
+  - id: plan
+    title: 计划
+    kind: internal
+  - id: implement
+    title: 实现
+    kind: agent
+    role: page-designer
+    model: qwen-max
+    tools: [read, write, bash]
+    read: [ledger/task.md]
+    write: [dist/index.html]
+  - id: old
+    title: 关掉的步骤
+    kind: internal
+    enabled: false
+`;
+
+describe("orchestration spec", () => {
+	it("parses and preserves order", () => {
+		const spec = parseWorkflowSpec(raw);
+		expect(spec.steps.map((step) => step.id)).toEqual([
+			"plan",
+			"implement",
+			"old",
+		]);
+		expect(spec.target).toBe("static-html");
+	});
+
+	it("steps with enabled: false do not run", () => {
+		const spec = parseWorkflowSpec(raw);
+		expect(activeSteps(spec).map((step) => step.id)).toEqual([
+			"plan",
+			"implement",
+		]);
+	});
+
+	it("agent steps keep model and read/write declarations", () => {
+		const step = parseWorkflowSpec(raw).steps.find(
+			(item) => item.id === "implement",
+		);
+		expect(step?.model).toBe("qwen-max");
+		expect(step?.write).toEqual(["dist/index.html"]);
+	});
+
+	it("malformed files name the field", () => {
+		expect(() => parseWorkflowSpec("id: x\nsteps: []")).toThrow(/steps/);
+		expect(() =>
+			parseWorkflowSpec(`
+id: dup
+title: 重复
+steps:
+  - { id: a, title: A, kind: internal }
+  - { id: a, title: B, kind: internal }
+`),
+		).toThrow(/步骤 id 重复/);
+	});
+
+	it("both bundled expert teams load", async () => {
+		const directory = join(workspaceRoot(), "config/workflows");
+		const page = await loadWorkflowSpec(directory, "page");
+		const mvp = await loadWorkflowSpec(directory, "mvp");
+
+		expect(page.steps.length).toBeGreaterThan(10);
+		expect(mvp.steps.some((step) => step.role === "architect")).toBe(true);
+	});
+});

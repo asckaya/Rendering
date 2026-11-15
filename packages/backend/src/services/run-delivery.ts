@@ -1,0 +1,101 @@
+import { createHash } from "node:crypto";
+import { readdir, rename, rm, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import {
+	archiveArtifacts,
+	artifactBytes,
+	collectBundleArtifacts,
+	writeArtifacts,
+} from "../core/artifacts.ts";
+import type { EventBus } from "../core/event-bus.ts";
+import type { RunStore, RunSummary } from "../core/run-store.ts";
+import type { Snapshot } from "./artifact-service.ts";
+import type { RunOutcome } from "./rendering-service.ts";
+
+/** Files, immutable snapshot and database commit precede the only completion event. */
+export async function deliverRun(input: {
+	id: string;
+	result: RunOutcome["result"];
+	workspace: string;
+	artifactsDir: string;
+	snapshotDir: string;
+	summary: RunSummary;
+	store: RunStore;
+	bus: EventBus;
+	keepWorkspace?: boolean;
+}): Promise<RunOutcome> {
+	const {
+		id,
+		result,
+		workspace,
+		artifactsDir,
+		snapshotDir,
+		store,
+		bus,
+		summary,
+	} = input;
+	const artifacts = [...result.state.artifacts];
+	if (result.state.artifactDir)
+		artifacts.push(
+			...(await collectBundleArtifacts(
+				join(workspace, result.state.artifactDir),
+			)),
+		);
+	artifacts.push(archiveArtifacts(artifacts));
+	const snapshotArtifacts = join(snapshotDir, "artifacts");
+	const delivery = await writeArtifacts(snapshotArtifacts, artifacts);
+	const metadata: Snapshot = {
+		version: 1,
+		runId: id,
+		resourceRoot: result.state.artifactDir ? "app" : "",
+		files: artifacts.map((artifact) => ({
+			name: artifact.name,
+			kind: artifact.kind,
+			bytes: artifactBytes(artifact).byteLength,
+			sha256: createHash("sha256")
+				.update(artifactBytes(artifact))
+				.digest("hex"),
+		})),
+	};
+	const serialized = `${JSON.stringify(metadata, null, 2)}\n`;
+	await writeFile(join(snapshotDir, "delivery.json"), serialized, {
+		flag: "wx",
+	});
+
+	// Stage the project copy; the pointer changes only after a complete copy exists.
+	const stage = join(workspace, `.delivery-${id}`);
+	await writeArtifacts(stage, artifacts);
+	await rm(artifactsDir, { recursive: true, force: true });
+	await rename(stage, artifactsDir);
+	const pointer = join(workspace, `.delivery-${id}.json`);
+	await writeFile(pointer, serialized);
+	await rename(pointer, join(workspace, "delivery.json"));
+
+	store.addArtifacts(
+		id,
+		metadata.files.map((file) => ({
+			name: file.name,
+			kind: file.kind,
+			bytes: file.bytes,
+			path: join(snapshotArtifacts, file.name),
+		})),
+	);
+	if (input.keepWorkspace === false) {
+		const retained = new Set([
+			basename(artifactsDir),
+			"delivery.json",
+			"ledger",
+			"project.json",
+		]);
+		for (const entry of await readdir(workspace))
+			if (!retained.has(entry))
+				await rm(join(workspace, entry), { recursive: true, force: true });
+	}
+	store.finish(id, { endedAt: Date.now(), durationMs: result.ms, summary });
+	bus.emit({
+		type: "run:done",
+		ms: result.ms,
+		files: metadata.files.map((file) => file.name),
+	});
+	return { id, result, files: delivery.files, workspace };
+}

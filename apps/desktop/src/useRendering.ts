@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, stream } from './api';
+import { demoQuestion, demoRun } from './demo';
+import type {
+  ActiveRun,
+  ComposerActivity,
+  RenderingEvent,
+  RunRecord,
+  RunView,
+  StreamEvent,
+  TaskOptions,
+} from './types';
+export interface SendLifecycle {
+  pending: (clientId: string) => void;
+  accepted: (id: string, clientId: string) => void;
+  rejected: (clientId: string) => void;
+}
+
+function message(reason: unknown) {
+  return reason instanceof Error ? reason.message : String(reason);
+}
+function retainText(previous: RunView | undefined, next: RunView): RunView {
+  const deltas = previous?.events.filter((event) => event.type === 'agent:delta') ?? [];
+  return deltas.length ? { ...next, events: [...next.events, ...deltas] } : next;
+}
+export function useRendering() {
+  const [records, setRecords] = useState<RunRecord[]>([]);
+  const [views, setViews] = useState<Record<string, RunView>>({
+    [demoRun.record.id]: demoRun,
+    [demoQuestion.record.id]: demoQuestion,
+  });
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    new URLSearchParams(location.search).get('demo') === '1' ? demoRun.record.id : null,
+  );
+  const selected = useRef(selectedId);
+  const [connected, setConnected] = useState(false);
+  const [connectionError, setConnectionError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [runtimeRuns, setRuntimeRuns] = useState<ActiveRun[]>([]);
+  const [cancellingIds, setCancellingIds] = useState<string[]>([]);
+  const [historyLimit, setHistoryLimit] = useState(100);
+  function setError(value: string, id = selected.current) {
+    setErrors((previous) => ({ ...previous, [id ?? 'home']: value }));
+  }
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [activeIds, setActiveIds] = useState<string[]>([]);
+  const controllers = useRef(new Map<string, { id: string; controller: AbortController }>());
+  const selectionVersion = useRef(0);
+
+  const refresh = useCallback(async () => {
+    try {
+      const health = await api.health();
+      if (!health.ok) throw new Error('工作台暂时不可用。');
+      setConnected(true);
+      setConnectionError('');
+      const [next, live] = await Promise.all([api.runs(historyLimit), api.active()]);
+      setRecords(next);
+      setRuntimeRuns(live);
+      setCancellingIds((previous) => previous.filter((id) => live.some((run) => run.id === id)));
+      const active = new Set([...controllers.current.values()].map((entry) => entry.id));
+      const ids = new Set(live.map((record) => record.id));
+      if (selected.current && !selected.current.startsWith('demo-')) ids.add(selected.current);
+      const results = await Promise.allSettled(
+        [...ids].filter((id) => !active.has(id)).map((id) => api.run(id)),
+      );
+      const loaded = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : [],
+      );
+      const failed = results.filter((result) => result.status === 'rejected');
+      if (failed.length)
+        setConnectionError(
+          `${failed.length} 个任务同步失败：${failed.map((result) => message(result.reason)).join('；')}`,
+        );
+      if (loaded.length)
+        setViews((previous) => {
+          const updated = { ...previous };
+          for (const view of loaded)
+            updated[view.record.id] = retainText(previous[view.record.id], view);
+          return updated;
+        });
+      return true;
+    } catch (reason) {
+      setConnected(false);
+      setConnectionError(message(reason));
+      return false;
+    } finally {
+      setInitialLoading(false);
+    }
+  }, [historyLimit]);
+
+  useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      await refresh();
+      if (!disposed) timer = setTimeout(() => void poll(), document.hidden ? 12000 : 5000);
+    };
+    void poll();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
+  }, [refresh]);
+  useEffect(
+    () => () => {
+      for (const entry of controllers.current.values()) entry.controller.abort();
+    },
+    [],
+  );
+
+  const select = async (id: string | null) => {
+    const version = ++selectionVersion.current;
+    selected.current = id;
+    setSelectedId(id);
+    setError('');
+    if (
+      !id ||
+      id.startsWith('demo-') ||
+      [...controllers.current.values()].some((entry) => entry.id === id)
+    ) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const view = await api.run(id);
+      setViews((previous) => ({ ...previous, [id]: retainText(previous[id], view) }));
+    } catch (reason) {
+      if (selectionVersion.current === version) setError(message(reason));
+    } finally {
+      if (selectionVersion.current === version) setLoading(false);
+    }
+  };
+
+  async function send(
+    input: string,
+    project: string,
+    lifecycle?: SendLifecycle,
+    options: TaskOptions = {},
+  ) {
+    if (!connected) {
+      setError('工作台暂时不可用，请重新打开客户端，或先查看示例。');
+      return;
+    }
+    const controller = new AbortController();
+    const previousSelection = selected.current;
+    const clientId = crypto.randomUUID();
+    let id: string = clientId;
+    const startedAt = Date.now();
+    const record: RunRecord = {
+      id,
+      input,
+      project,
+      workflow: options.workflow ?? '',
+      status: 'running',
+      startedAt,
+      endedAt: null,
+      durationMs: null,
+      error: null,
+      summary: null,
+    };
+    controllers.current.set(clientId, { id, controller });
+    setActiveIds((previous) => [...previous, id]);
+    setViews((previous) => ({ ...previous, [id]: { record, events: [] } }));
+    lifecycle?.pending(clientId);
+    selected.current = id;
+    setSelectedId(id);
+    selectionVersion.current++;
+    setLoading(false);
+    setError('');
+    const onEvent = (event: StreamEvent) => {
+      if (controller.signal.aborted) return;
+      if (event.type === 'run:id') {
+        id = event.id;
+        lifecycle?.accepted(id, clientId);
+        const entry = controllers.current.get(clientId);
+        if (entry) entry.id = id;
+        setActiveIds((previous) => previous.map((key) => (key === clientId ? id : key)));
+        setViews((previous) => {
+          const next = {
+            ...previous,
+            [id]: { record: { ...record, id }, events: previous[clientId]?.events ?? [] },
+          };
+          delete next[clientId];
+          return next;
+        });
+        if (selected.current === clientId) {
+          selected.current = id;
+          setSelectedId(id);
+        }
+        setRecords((previous) => [
+          { ...record, id },
+          ...previous.filter((item) => item.id !== clientId && item.id !== id),
+        ]);
+        void api
+          .run(id)
+          .then((actual) =>
+            setViews((previous) => {
+              const view = previous[actual.record.id];
+              return view
+                ? {
+                    ...previous,
+                    [actual.record.id]: {
+                      ...view,
+                      record: { ...view.record, workflow: actual.record.workflow },
+                    },
+                  }
+                : previous;
+            }),
+          )
+          .catch((reason) => setError(message(reason), id));
+        return;
+      }
+      if (event.type === 'result') return;
+      setViews((previous) => {
+        const view = previous[id];
+        if (!view) return previous;
+        const status =
+          event.type === 'run:done'
+            ? 'done'
+            : event.type === 'run:cancelled'
+              ? 'cancelled'
+              : event.type === 'run:fail'
+                ? 'failed'
+                : event.type === 'run:queued'
+                  ? 'queued'
+                  : event.type === 'run:start'
+                    ? 'running'
+                    : view.record.status;
+        return {
+          ...previous,
+          [id]: {
+            record: {
+              ...view.record,
+              status,
+              ...(event.type === 'run:done' ? { durationMs: event.ms, endedAt: Date.now() } : {}),
+              ...(event.type === 'run:fail' ? { error: event.error } : {}),
+            },
+            events: [...view.events, event],
+          },
+        };
+      });
+    };
+    try {
+      await stream(input, project, controller.signal, onEvent, options);
+      const view = await api.run(id);
+      setViews((previous) => ({ ...previous, [id]: retainText(previous[id], view) }));
+    } catch (reason) {
+      if (!controller.signal.aborted)
+        setError(message(reason), id === clientId ? previousSelection : id);
+      // A dropped connection is not a failed run; once the service returns an id, history reconciles the real state.
+      if (id === clientId) {
+        lifecycle?.rejected(clientId);
+        setRecords((previous) => previous.filter((item) => item.id !== clientId));
+        setViews((previous) => {
+          const next = { ...previous };
+          delete next[clientId];
+          return next;
+        });
+        if (selected.current === clientId) {
+          selected.current = previousSelection;
+          setSelectedId(previousSelection);
+        }
+      }
+    } finally {
+      controllers.current.delete(clientId);
+      setActiveIds((previous) => previous.filter((key) => key !== id && key !== clientId));
+      await refresh();
+    }
+  }
+
+  async function answer(view: RunView, answers: Record<string, string>) {
+    setError('');
+    if (view.record.id.startsWith('demo-')) {
+      const question = view.events.findLast((event) => event.type === 'question:asked');
+      if (question?.type === 'question:asked')
+        setViews((previous) => ({
+          ...previous,
+          [view.record.id]: {
+            ...view,
+            record: { ...view.record, status: 'done', durationMs: 48000 },
+            events: [
+              ...view.events,
+              { type: 'question:answered', formId: question.formId, answers },
+              { type: 'step:done', step: 'discover', ms: 12000 },
+              { type: 'run:done', ms: 48000, files: [] },
+            ] as RenderingEvent[],
+          },
+        }));
+      return;
+    }
+    await api.answer(view.record.id, answers);
+    if (!activeIds.includes(view.record.id)) await select(view.record.id);
+  }
+  const runs = records.map((record) =>
+    activeIds.includes(record.id) ? (views[record.id]?.record ?? record) : record,
+  );
+  const live = runtimeRuns.find((run) => run.id === selectedId);
+  const local = [...controllers.current.entries()].find(([, entry]) => entry.id === selectedId);
+  const currentView = selectedId ? views[selectedId] : undefined;
+  const terminal = currentView && !['running', 'queued'].includes(currentView.record.status);
+  const busy =
+    !terminal && (live !== undefined || (selectedId !== null && activeIds.includes(selectedId)));
+  const activity: ComposerActivity = !busy
+    ? 'idle'
+    : local && local[0] === local[1].id
+      ? 'submitting'
+      : live?.cancelRequested || (selectedId !== null && cancellingIds.includes(selectedId))
+        ? 'stopping'
+        : 'running';
+  async function stop() {
+    const id = selected.current;
+    if (!id || activity === 'submitting' || activity === 'stopping' || !busy) return;
+    setCancellingIds((previous) => [...previous, id]);
+    try {
+      await api.cancel(id);
+      await refresh();
+    } catch (reason) {
+      setError(message(reason), id);
+      setCancellingIds((previous) => previous.filter((key) => key !== id));
+    }
+  }
+  return {
+    runs,
+    demoRuns: [
+      views[demoRun.record.id]?.record ?? demoRun.record,
+      views[demoQuestion.record.id]?.record ?? demoQuestion.record,
+    ],
+    needsInput: Object.values(views)
+      .filter((view) => {
+        const question = view.events.findLast((event) => event.type === 'question:asked');
+        return (
+          view.record.status === 'running' &&
+          question?.type === 'question:asked' &&
+          !view.events.some(
+            (event) =>
+              (event.type === 'question:answered' || event.type === 'question:skipped') &&
+              event.formId === question.formId,
+          )
+        );
+      })
+      .map((view) => view.record.id),
+    view: selectedId ? views[selectedId] : undefined,
+    selectedId,
+    connected,
+    connectionError,
+    error: errors[selectedId ?? 'home'] ?? '',
+    loading,
+    initialLoading,
+    refresh,
+    select,
+    send,
+    answer,
+    busyId: busy ? selectedId : null,
+    activity,
+    controllable: live !== undefined || local !== undefined,
+    hasMoreHistory: records.length >= historyLimit,
+    loadMoreHistory: () => setHistoryLimit((value) => value + 100),
+    clearError: () => setError(''),
+    stop,
+  };
+}

@@ -1,0 +1,116 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+	designSystemCss,
+	listDesignSystems,
+	loadDesignSystem,
+} from "../src/core/design-system.ts";
+import { composeDesignerPrompt } from "../src/core/prompts/designer.ts";
+import {
+	loadTemplate,
+	loadTemplates,
+	parseTemplateSource,
+	pickTemplate,
+} from "../src/core/templates.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
+
+const ROOT = workspaceRoot();
+
+describe("design-system package", () => {
+	it("reads the brand description and tokens from a directory", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "design-systems"),
+			"eastern",
+		);
+		expect(system?.name).toContain("东航");
+		expect(system?.doc).toContain("禁用");
+		expect(system?.tokens.color?.["brand-primary"]).toBe("#0b318f");
+	});
+
+	it("renders CSS variables", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "design-systems"),
+			"eastern",
+		);
+		const css = system ? designSystemCss(system) : "";
+		expect(css).toContain("--color-brand-primary: #0b318f");
+		expect(css).toContain("--radius-card: 12px");
+	});
+
+	it("a missing target directory returns undefined instead of throwing", async () => {
+		expect(
+			await loadDesignSystem(join(ROOT, "design-systems"), "nope"),
+		).toBeUndefined();
+		expect(await listDesignSystems(join(ROOT, "design-systems"))).toContain(
+			"eastern",
+		);
+	});
+});
+
+describe("design templates", () => {
+	it("picks a template by keyword", async () => {
+		const templates = await loadTemplates(join(ROOT, "design-templates"));
+		expect(pickTemplate(templates, "做一个航旅首页")?.id).toBe("landing-page");
+		expect(pickTemplate(templates, "做一个管理后台看板")?.id).toBe("dashboard");
+		expect(pickTemplate(templates, "手机端 App 首页")?.id).toBe("mobile-app");
+		// Falls back when nothing matches
+		expect(pickTemplate(templates, "随便来个页面")?.id).toBe("landing-page");
+	});
+
+	it("templates carry a workflow and quality requirements", async () => {
+		const template = await loadTemplate(
+			join(ROOT, "design-templates"),
+			"dashboard",
+		);
+		expect(template?.body).toContain("自检");
+		expect(template?.craft.length).toBeGreaterThan(0);
+	});
+});
+
+describe("three-layer prompt assembly", () => {
+	it("persona, design system and template appear in order", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "design-systems"),
+			"eastern",
+		);
+		const templates = await loadTemplates(join(ROOT, "design-templates"));
+		const template = pickTemplate(templates, "做一个首页");
+
+		const prompt = composeDesignerPrompt({
+			designSystem: system,
+			template,
+			brief: "做一个航旅首页",
+		});
+
+		expect(prompt).toContain("资深设计师");
+		expect(prompt).toContain("设计系统：东航品牌");
+		expect(prompt).toContain("页面类型：落地页");
+		expect(prompt).toContain("做一个航旅首页");
+		// The anti-slop discipline must really be there
+		expect(prompt).toContain("占位");
+		expect(prompt).toContain("data-ui-id");
+	});
+
+	it("a usable prompt exists even without a design system or template", () => {
+		const prompt = composeDesignerPrompt({ brief: "做个页面" });
+		expect(prompt).toContain("资深设计师");
+		expect(prompt).toContain("做个页面");
+	});
+});
+
+describe("template parsing", () => {
+	it("broken frontmatter throws instead of being dropped silently", () => {
+		expect(() => parseTemplateSource("x", "没有 frontmatter", "/tmp")).toThrow(
+			/frontmatter/,
+		);
+	});
+
+	it("missing fields have sensible fallbacks", () => {
+		const template = parseTemplateSource(
+			"mini",
+			"---\nname: mini\n---\n# 正文",
+			"/tmp",
+		);
+		expect(template.mode).toBe("prototype");
+	});
+});
