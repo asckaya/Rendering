@@ -6,7 +6,7 @@ You describe what you need, choose the delivery target, skills and constraints f
 
 ## Requirements
 
-Node.js ≥ 22.20 and the pinned pnpm. The monorepo has exactly one `pnpm-lock.yaml`.
+Node.js ≥ 26.13.1 and the pinned pnpm. `.node-version` pins the Node.js version used by CI; `package.json` pins pnpm. The monorepo has exactly one `pnpm-lock.yaml`.
 
 ```sh
 pnpm install
@@ -109,6 +109,16 @@ The service listens on `127.0.0.1` only; read endpoints are open to local proces
 `pnpm check` covers types, Biome, Vitest and Knip. Delivery, settings, skill and workflow changes need meaningful contract tests; cross-layer changes need the path from UI through adapters to services and back.
 
 Visual work still needs a real Electron window: mouse, keyboard, wide and compact sizes, light and dark, plus reduced motion. Build success is not visual acceptance. Real-model end-to-end runs are scheduled explicitly and are never triggered by a build or a doc change.
+
+## Commit hooks and CI
+
+`pnpm install` installs Husky's local Git hooks through the `prepare` script. Every commit checks staged whitespace and runs `pnpm check` without changing or staging files automatically. Failed checks stop the commit.
+
+For an existing checkout, run `pnpm prepare` once after pulling the hook setup: pnpm 12 can skip lifecycle scripts when a repeat install has nothing to change.
+
+GitHub Actions runs the same quality checks on pull requests to `main` and pushes to `main`, and builds the desktop renderer and embedded backend on Linux, macOS and Windows. CI uses frozen lockfile installs, a read-only token and SHA-pinned stable Actions; Dependabot proposes weekly Action updates. These jobs never run a real model or upload local screenshots or settings.
+
+The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532) is recorded in `.github/rulesets/main.json`: only `asckaya` has a user-specific bypass for direct pushes. Other contributors need a pull request, a code-owner approval, resolved review threads and all four CI checks. GitHub stores the enforced ruleset separately; after changing the JSON, an administrator must also update the repository ruleset. Private repositories require a GitHub plan that supports rulesets.
 
 ## Documentation
 

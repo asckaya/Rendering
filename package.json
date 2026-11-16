@@ -5,10 +5,11 @@
   "type": "module",
   "description": "Rendering desktop design partner · pnpm monorepo",
   "engines": {
-    "node": ">=22.20"
+    "node": ">=26.13.1"
   },
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.21.0",
   "scripts": {
+    "prepare": "husky",
     "desktop": "pnpm --filter @rendering/desktop dev",
     "desktop:build": "pnpm --filter @rendering/desktop build",
     "desktop:start": "pnpm --filter @rendering/desktop start",
@@ -36,10 +37,11 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.7",
+    "@rendering/backend": "workspace:*",
     "@types/node": "^26.6.6",
+    "husky": "9.1.7",
     "knip": "^6.45.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0",
-    "@rendering/backend": "workspace:*"
+    "vitest": "^5.1.0"
   }
 }
