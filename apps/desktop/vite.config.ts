@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [tailwindcss(), react()],
   // 只跑在 Electron 45（Chromium 156）里，不需要为旧浏览器降级 CSS/JS。
   build: { target: 'chrome156', cssTarget: 'chrome156' },
   server: {

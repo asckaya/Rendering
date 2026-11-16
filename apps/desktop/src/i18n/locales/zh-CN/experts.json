@@ -1,0 +1,84 @@
+{
+  "viewLabel": "专家团队视图",
+  "views": {
+    "experts": "专家",
+    "teams": "协作团队"
+  },
+  "hint": "在这里配置团队成员与专业分工",
+  "demoHint": "示例编辑 · 不会修改真实设置",
+  "loading": "正在读取专家配置…",
+  "loadError": "专家配置尚未读取。",
+  "reload": "重新读取",
+  "empty": "从一位专家开始，建立自己的协作团队。",
+  "validation": {
+    "title": "请填写专家名称。",
+    "brief": "请填写职责说明。"
+  },
+  "list": {
+    "title": "专家",
+    "selectLabel": "选择要编辑的专家",
+    "unnamed": "未命名专家",
+    "meta": "{{count}} 项技能 · {{model}}",
+    "defaultModel": "默认模型",
+    "add": "新建专家",
+    "newTitle": "新专家"
+  },
+  "editor": {
+    "subtitle": "为团队分配专长、模型与技能。"
+  },
+  "fields": {
+    "title": "专家名称（必填）",
+    "brief": "职责说明（必填）",
+    "briefHint": "描述这位专家负责什么，以及完成任务时应该关注什么。",
+    "model": "使用模型",
+    "thinking": "思考程度"
+  },
+  "thinking": {
+    "inherit": "跟随默认",
+    "off": "关闭",
+    "minimal": "最少",
+    "low": "较低",
+    "medium": "中等",
+    "high": "较高"
+  },
+  "skills": {
+    "title": "专业技能",
+    "manage": "管理技能库",
+    "pickerLabel": "专家技能"
+  },
+  "tools": {
+    "summary": "允许使用的设计工具",
+    "demo": "示例不连接外部设计工具。",
+    "none": "没有可配置的设计工具。",
+    "connections": "运行环境提供的连接：{{list}}",
+    "connectionsNone": "外部连接由运行环境统一管理。"
+  },
+  "remove": {
+    "usage": "正在被「{{teams}}」使用。先调整协作流程中的分工，再移除这位专家。",
+    "separator": "、",
+    "action": "移除专家",
+    "note": "保存前可撤销所有修改。"
+  },
+  "roots": {
+    "summary": "技能库来源",
+    "description": "读取文件夹中的技能，保存后即可供专家与本次设计选择。",
+    "builtin": "Rendering 内置技能",
+    "builtinTag": "内置",
+    "removeLabel": "移除技能目录 {{path}}"
+  },
+  "teams": {
+    "meta": "{{count}} 个配置步骤 · {{target}}",
+    "empty": "还没有配置协作团队。"
+  },
+  "footer": {
+    "dirtyDemo": "示例草稿尚未应用，不写入真实配置。",
+    "dirty": "修改尚未保存，关闭后保留草稿。",
+    "demoIdle": "可体验编辑，示例草稿在本次会话保留。",
+    "idle": "保存后用于新的设计，历史与进行中的任务不变。",
+    "discardAndReload": "撤销并重新读取",
+    "reset": "撤销修改",
+    "save": "保存修改",
+    "saveDemo": "应用示例修改",
+    "saving": "保存中…"
+  }
+}

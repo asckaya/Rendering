@@ -1,17 +1,28 @@
-import { Check, Cpu, RotateCcw, Settings2 } from 'lucide-react';
+import { Switch } from '@heroui/react';
+import { Check, Cpu, Loader2, RotateCcw, Settings2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { type SupportedLanguage, setLanguage } from '../i18n';
+import { cn } from '../lib/utils';
 import type { SettingsState } from '../useSettings';
-import { KeyboardShortcut } from './KeyboardShortcut';
 import { ModelSettings } from './ModelSettings';
 import { Modal, type Theme } from './Overlay';
-import { Select } from './Select';
+import { PreferenceRow } from './SettingsFields';
 import { SettingsTabs } from './SettingsTabs';
+import { Button, Kbd } from './ui';
+import { Select } from './ui/Select';
 
-const sections = [
-  { id: 'general', label: '常规', icon: Settings2 },
-  { id: 'models', label: '模型与连接', icon: Cpu },
-] as const;
-export type SettingsSection = (typeof sections)[number]['id'];
+export type SettingsSection = 'general' | 'models';
+
+// The shell's inner column is auto-height; the settings body needs a definite height to own
+// its scrolling while the header and the save footer stay put.
+const dialogClass = cn(
+  'h-[min(650px,calc(100dvh-48px))] w-[min(860px,calc(100vw-48px))]',
+  '[&>div]:h-full [&>div]:min-h-0',
+  'max-[680px]:w-[calc(100vw-24px)]',
+);
+
+const selectClass = 'w-44 shrink-0 max-[680px]:w-full';
 
 export function SettingsPanel({
   state,
@@ -32,6 +43,7 @@ export function SettingsPanel({
   onSaved: () => void;
   initialSection?: SettingsSection;
 }) {
+  const { t, i18n } = useTranslation();
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const panelId = useId();
   const { snapshot, draft, loading, saving, error, notice, dirty } = state;
@@ -41,10 +53,25 @@ export function SettingsPanel({
       modelUsage[expert.model] ??= [];
       modelUsage[expert.model].push(expert.title);
     }
+
+  const sections = [
+    { id: 'general' as const, label: t('settings.general'), icon: Settings2 },
+    { id: 'models' as const, label: t('settings.models'), icon: Cpu },
+  ];
+  const shortcuts = [
+    { label: t('settings.shortcuts.newDesign'), keys: '⌘ N' },
+    { label: t('settings.shortcuts.searchTasks'), keys: '⌘ K' },
+    { label: t('settings.shortcuts.toggleNavigation'), keys: '⌘ B' },
+    { label: t('settings.shortcuts.openSettings'), keys: '⌘ ,' },
+    { label: t('settings.shortcuts.sendRequest'), keys: '⌘ ↵' },
+    { label: t('settings.shortcuts.stopRun'), keys: '⌘ .' },
+  ];
+  const techHintId = `${panelId}-tech-hint`;
+
   return (
-    <Modal title="设置" className="configuration-modal" onClose={onClose}>
+    <Modal title={t('settings.title')} className={dialogClass} onClose={onClose}>
       <form
-        className="settings-form"
+        className="flex min-h-0 flex-1 flex-col"
         onInvalidCapture={(event) => {
           let parent = event.target instanceof HTMLElement ? event.target.parentElement : null;
           while (parent) {
@@ -59,16 +86,22 @@ export function SettingsPanel({
           });
         }}
       >
-        <div className="configuration-layout" inert={saving}>
+        <div
+          className={cn(
+            'grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)]',
+            'max-[680px]:grid-cols-1 max-[680px]:grid-rows-[auto_minmax(0,1fr)]',
+          )}
+          inert={saving}
+        >
           <SettingsTabs
             items={sections}
             value={section}
             onChange={setSection}
-            label="设置分类"
+            label={t('settings.title')}
             panelId={panelId}
           />
           <div
-            className="configuration-content"
+            className="min-h-0 min-w-0 overflow-y-auto px-7 pt-6 pb-8 max-[680px]:px-5 max-[680px]:pt-5"
             key={section}
             role="tabpanel"
             id={panelId}
@@ -76,65 +109,117 @@ export function SettingsPanel({
           >
             {section === 'general' ? (
               <>
-                <h3>外观与体验</h3>
-                <p className="config-description">让 Rendering 适合你的工作习惯。</p>
-                <label className="preference-row" htmlFor={`${panelId}-appearance`}>
-                  <span>
-                    外观<small>选择浅色、深色或跟随系统</small>
-                  </span>
-                  <Select
-                    id={`${panelId}-appearance`}
-                    value={theme}
-                    onChange={(event) => setTheme(event.target.value as Theme)}
+                <h3 className="text-title font-semibold tracking-[-0.01em] text-foreground">
+                  {t('settings.appearance')}
+                </h3>
+                <p className="mt-1.5 text-caption leading-relaxed text-muted">
+                  {t('settings.description')}
+                </p>
+                <div className="mt-6 divide-y divide-hairline border-t border-hairline">
+                  <PreferenceRow
+                    id={`${panelId}-theme`}
+                    label={t('settings.theme')}
+                    hint={t('settings.themeHint')}
                   >
-                    <option value="system">跟随系统</option>
-                    <option value="light">浅色</option>
-                    <option value="dark">深色</option>
-                  </Select>
-                </label>
-                <label className="setting-row">
-                  <span>
-                    显示详细过程<small>在协作记录中展示工具调用与缓存信息。</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    className="switch"
-                    checked={tech}
-                    onChange={(event) => setTech(event.target.checked)}
-                  />
-                </label>
-                <section className="settings-shortcuts" aria-label="快捷键">
-                  <h3>快捷键</h3>
-                  {[
-                    ['新建设计', '⌘ N'],
-                    ['搜索任务', '⌘ K'],
-                    ['切换导航', '⌘ B'],
-                    ['打开设置', '⌘ ,'],
-                    ['发送需求', '⌘ ↵'],
-                    ['停止运行', '⌘ .'],
-                  ].map(([label, key]) => (
-                    <div key={key}>
-                      <span>{label}</span>
-                      <KeyboardShortcut>{key}</KeyboardShortcut>
+                    <Select<Theme>
+                      id={`${panelId}-theme`}
+                      aria-label={t('settings.theme')}
+                      aria-describedby={`${panelId}-theme-hint`}
+                      className={selectClass}
+                      value={theme}
+                      onChange={setTheme}
+                      options={[
+                        { value: 'system', label: t('settings.themeSystem') },
+                        { value: 'light', label: t('settings.themeLight') },
+                        { value: 'dark', label: t('settings.themeDark') },
+                      ]}
+                    />
+                  </PreferenceRow>
+                  <PreferenceRow
+                    id={`${panelId}-language`}
+                    label={t('settings.language')}
+                    hint={t('settings.languageHint')}
+                  >
+                    <Select<SupportedLanguage>
+                      id={`${panelId}-language`}
+                      aria-label={t('settings.language')}
+                      aria-describedby={`${panelId}-language-hint`}
+                      className={selectClass}
+                      value={i18n.language.startsWith('en') ? 'en-US' : 'zh-CN'}
+                      onChange={setLanguage}
+                      options={[
+                        { value: 'zh-CN', label: t('settings.langZh') },
+                        { value: 'en-US', label: t('settings.langEn') },
+                      ]}
+                    />
+                  </PreferenceRow>
+                  <div className="flex items-start justify-between gap-6 py-4">
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={`${panelId}-tech`}
+                        className="block text-body text-foreground"
+                      >
+                        {t('settings.techDetail')}
+                      </label>
+                      <p id={techHintId} className="mt-1 text-caption leading-relaxed text-muted">
+                        {t('settings.techDetailDesc')}
+                      </p>
                     </div>
-                  ))}
+                    <Switch
+                      id={`${panelId}-tech`}
+                      aria-label={t('settings.techDetail')}
+                      aria-describedby={techHintId}
+                      isSelected={tech}
+                      onChange={setTech}
+                      size="sm"
+                    >
+                      <Switch.Content>
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch.Content>
+                    </Switch>
+                  </div>
+                </div>
+                <section className="mt-8" aria-labelledby={`${panelId}-shortcuts`}>
+                  <h3 id={`${panelId}-shortcuts`} className="text-body font-medium text-foreground">
+                    {t('settings.shortcuts.title')}
+                  </h3>
+                  <dl className="mt-2 flex flex-col">
+                    {shortcuts.map((shortcut) => (
+                      <div
+                        key={shortcut.keys}
+                        className="flex h-9 items-center justify-between gap-4"
+                      >
+                        <dt className="min-w-0 truncate text-body text-foreground/80">
+                          {shortcut.label}
+                        </dt>
+                        <dd className="shrink-0">
+                          <Kbd>{shortcut.keys}</Kbd>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </section>
               </>
             ) : loading && !snapshot ? (
-              <div className="pane-state">
-                <span className="loading-spinner" />
-                正在读取偏好…
+              <div className="flex items-center gap-2.5 py-8 text-label text-muted">
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                {t('settings.loadingPreferences')}
               </div>
             ) : !snapshot || !draft ? (
-              <div className="pane-state">
-                <p>{error}</p>
-                <button
+              <div className="flex flex-col items-start gap-4 py-8">
+                <p className="max-w-[46ch] text-label leading-relaxed text-danger-soft-foreground">
+                  {error || t('settings.unavailable')}
+                </p>
+                <Button
+                  size="md"
                   type="button"
-                  className="secondary-button"
+                  variant="outline"
                   onClick={() => void state.refresh()}
                 >
-                  重新读取
-                </button>
+                  {t('settings.retry')}
+                </Button>
               </div>
             ) : (
               <ModelSettings
@@ -152,49 +237,56 @@ export function SettingsPanel({
             )}
           </div>
         </div>
-        <footer className="configuration-footer">
-          <div aria-live="polite">
+        <footer className="flex min-h-16 shrink-0 items-center justify-end gap-2 border-t border-hairline px-6 py-3">
+          <div
+            aria-live="polite"
+            className="min-w-0 flex-1 pr-2 text-caption leading-relaxed line-clamp-2"
+          >
             {error ? (
-              <span className="form-error">{error}</span>
+              <span className="text-danger-soft-foreground">{error}</span>
             ) : notice ? (
-              <span className="settings-notice">
-                <Check size={14} />
+              <span className="inline-flex items-center gap-1.5 text-success-soft-foreground">
+                <Check size={14} aria-hidden="true" />
                 {notice}
               </span>
-            ) : dirty ? (
-              '修改尚未保存，关闭窗口会保留草稿。'
-            ) : section === 'general' ? (
-              '外观与显示偏好自动保存'
             ) : (
-              '用于今后新建的设计，进行中的任务不受影响。'
+              <span className="text-muted">
+                {dirty
+                  ? t('settings.footer.dirty')
+                  : section === 'general'
+                    ? t('settings.footer.appearance')
+                    : t('settings.footer.scope')}
+              </span>
             )}
           </div>
           {section !== 'general' || dirty ? (
             <>
               {error ? (
-                <button
+                <Button
                   type="button"
-                  className="secondary-button"
-                  disabled={saving || loading}
+                  variant="outline"
+                  size="lg"
+                  isDisabled={saving || loading}
                   onClick={() => void state.refresh(true)}
                 >
-                  撤销并重新读取
-                </button>
+                  {t('settings.footer.reload')}
+                </Button>
               ) : null}
               {dirty ? (
-                <button
+                <Button
                   type="button"
-                  className="secondary-button"
-                  disabled={saving}
+                  variant="outline"
+                  size="lg"
+                  icon={<RotateCcw size={14} />}
+                  isDisabled={saving}
                   onClick={state.reset}
                 >
-                  <RotateCcw size={14} />
-                  撤销修改
-                </button>
+                  {t('settings.footer.discard')}
+                </Button>
               ) : null}
-              <button type="submit" className="primary-button" disabled={!dirty || saving}>
-                {saving ? '保存中…' : '保存修改'}
-              </button>
+              <Button type="submit" variant="ink" size="lg" isDisabled={!dirty || saving}>
+                {saving ? t('settings.saving') : t('settings.save')}
+              </Button>
             </>
           ) : null}
         </footer>

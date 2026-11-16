@@ -1,21 +1,19 @@
 import type { SettingsSnapshot } from '@rendering/backend/contracts';
 import { taskOptionsSchema } from '@rendering/backend/contracts';
-import { BookOpen, ChevronDown, Palette, RotateCcw } from 'lucide-react';
+import { BookOpen, ChevronDown, LoaderCircle, Palette, RotateCcw } from 'lucide-react';
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { TaskOptions } from '../types';
 import { InstructionEditor } from './InstructionEditor';
 import { Modal } from './Overlay';
 import { PathPicker } from './PathPicker';
-import { Select } from './Select';
 import { Field } from './SettingsFields';
 import { SettingsTabs } from './SettingsTabs';
 import { SkillPicker } from './SkillPicker';
+import { Button } from './ui';
+import { Select } from './ui/Select';
 
 export type TaskSection = 'design' | 'skills';
-const sections = [
-  { id: 'design', label: '设计与交付', icon: Palette },
-  { id: 'skills', label: '技能与规则', icon: BookOpen },
-] as const;
 type ChoiceKey =
   | 'target'
   | 'designSystem'
@@ -27,10 +25,20 @@ type ChoiceKey =
   | 'workflow'
   | 'orchestrator';
 
+const knownTemplates: Record<string, string> = {
+  'landing-page': 'landingPage',
+  dashboard: 'dashboard',
+  'mobile-app': 'mobileApp',
+};
+
+const disclosure =
+  'flex cursor-pointer list-none items-center justify-between gap-2 py-2 text-caption font-medium text-muted transition-colors duration-150 ease-standard hover:text-foreground [&::-webkit-details-marker]:hidden';
+
 export function TaskOptionsPanel({
   snapshot,
   loading,
   error,
+  demo = false,
   options: initialOptions,
   onChange,
   initialSection,
@@ -41,6 +49,8 @@ export function TaskOptionsPanel({
   snapshot: SettingsSnapshot | null;
   loading: boolean;
   error: string;
+  /** The demo has no configuration service, so options are described instead of fetched. */
+  demo?: boolean;
   options: TaskOptions;
   onChange: (value: TaskOptions) => void;
   initialSection: TaskSection;
@@ -48,10 +58,15 @@ export function TaskOptionsPanel({
   onClose: () => void;
   onLibrary: () => void;
 }) {
+  const { t } = useTranslation();
   const [section, setSection] = useState(initialSection);
   const [options, setOptions] = useState(initialOptions);
   const [validationError, setValidationError] = useState('');
   const panelId = useId();
+  const sections = [
+    { id: 'design' as const, label: t('task.sections.design'), icon: Palette },
+    { id: 'skills' as const, label: t('task.sections.skills'), icon: BookOpen },
+  ];
   function update<K extends keyof TaskOptions>(key: K, value: TaskOptions[K]) {
     setOptions((previous) => ({ ...previous, [key]: value }));
     setValidationError('');
@@ -69,8 +84,7 @@ export function TaskOptionsPanel({
       <Field label={label}>
         <Select
           value={value ?? ''}
-          onChange={(event) => {
-            const value = event.target.value;
+          onChange={(value) => {
             if (key === 'target') {
               const kit = options.uiKit === undefined ? defaults?.uiKit : options.uiKit;
               setOptions((previous) => ({
@@ -83,20 +97,15 @@ export function TaskOptionsPanel({
               }));
             } else update(key, (value || null) as TaskOptions[typeof key]);
           }}
-        >
-          {optional ? <option value="">自动选择</option> : null}
-          {items.map((item) => (
-            <option
-              key={item.id}
-              value={item.id}
-              disabled={item.available === false}
-              title={item.reason}
-            >
-              {item.title}
-              {item.available === false ? '（暂不可用）' : ''}
-            </option>
-          ))}
-        </Select>
+          options={[
+            ...(optional ? [{ value: '', label: t('task.option.auto') }] : []),
+            ...items.map((item) => ({
+              value: item.id,
+              label: `${item.title}${item.available === false ? t('task.option.unavailable') : ''}`,
+              disabled: item.available === false,
+            })),
+          ]}
+        />
       </Field>
     );
   }
@@ -104,9 +113,9 @@ export function TaskOptionsPanel({
   const provider =
     options.designProvider === undefined ? defaults?.designProvider : options.designProvider;
   return (
-    <Modal title="本次设计" className="configuration-modal task-options-modal" onClose={onClose}>
+    <Modal title={t('task.title')} onClose={onClose}>
       <form
-        className="settings-form"
+        className="flex min-h-0 flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
           const result = taskOptionsSchema.safeParse(options);
@@ -117,10 +126,10 @@ export function TaskOptionsPanel({
             );
             setValidationError(
               field === 'designProvider'
-                ? '请填写完整的设计参考信息，或取消外部设计参考。'
+                ? t('task.errors.designProvider')
                 : field === 'instructions'
-                  ? '请补全空白的设计要求，或移除这一项。'
-                  : '请检查本次设计选项是否填写完整。',
+                  ? t('task.errors.instructions')
+                  : t('task.errors.generic'),
             );
             return;
           }
@@ -128,123 +137,130 @@ export function TaskOptionsPanel({
           onClose();
         }}
       >
-        <div className="configuration-layout">
+        <div className="grid min-h-0 flex-1 grid-cols-[176px_minmax(0,1fr)] max-[680px]:grid-cols-1 max-[680px]:grid-rows-[auto_minmax(0,1fr)]">
           <SettingsTabs
             items={sections}
             value={section}
             onChange={setSection}
-            label="任务选项"
+            label={t('task.tabsLabel')}
             panelId={panelId}
           />
           <div
-            className="configuration-content"
+            className="@container min-h-0 overflow-y-auto px-6 py-5"
             key={section}
             role="tabpanel"
             id={panelId}
             aria-labelledby={`${panelId}-tab-${section}`}
           >
             {!catalog || !defaults ? (
-              <div className="pane-state">
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-14 text-center">
                 {loading ? (
-                  <>
-                    <span className="loading-spinner" />
-                    正在读取可用选项…
-                  </>
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 text-caption leading-relaxed text-muted"
+                  >
+                    <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                    {t('task.loading')}
+                  </p>
                 ) : (
                   <>
-                    <p>{error || '请重新读取任务选项。'}</p>
-                    <button type="button" className="secondary-button" onClick={onRefresh}>
-                      重新读取
-                    </button>
+                    <p className="max-w-72 text-caption leading-relaxed text-muted">
+                      {demo ? t('task.demoUnavailable') : error || t('task.loadError')}
+                    </p>
+                    {demo ? null : (
+                      <Button variant="outline" size="sm" onPress={onRefresh}>
+                        {t('task.reload')}
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
             ) : section === 'design' ? (
               <>
-                <h3>设计与交付</h3>
-                <p className="config-description">为这一次设计选择表达方式与交付形式。</p>
-                <div className="config-grid">
-                  {choice('target', '交付形式', catalog.targets)}
-                  {choice('workflow', '协作团队', catalog.workflows)}
+                <h3 className="text-title font-medium tracking-[-0.01em] text-foreground">
+                  {t('task.design.title')}
+                </h3>
+                <p className="mt-1 text-caption leading-relaxed text-muted">
+                  {t('task.design.description')}
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-x-5 @max-[440px]:grid-cols-1">
+                  {choice('target', t('task.fields.target'), catalog.targets)}
+                  {choice('workflow', t('task.fields.workflow'), catalog.workflows)}
                   {choice(
                     'designSystem',
-                    '品牌与设计系统',
+                    t('task.fields.designSystem'),
                     catalog.designSystems.map((id) => ({
                       id,
-                      title: id === 'eastern' ? '东方航空' : id,
+                      title: id === 'eastern' ? t('task.designSystems.eastern') : id,
                     })),
                   )}
                   {choice(
                     'template',
-                    '起始模板',
+                    t('task.fields.template'),
                     catalog.templates.map((id) => ({
                       id,
-                      title:
-                        (
-                          {
-                            'landing-page': '品牌与产品首页',
-                            dashboard: '管理工作台',
-                            'mobile-app': '移动应用',
-                          } as Record<string, string>
-                        )[id] ?? id,
+                      title: knownTemplates[id] ? t(`task.templates.${knownTemplates[id]}`) : id,
                     })),
                     true,
                   )}
-                  {choice('theme', '配色方案', catalog.themes)}
-                  {choice('themeMode', '页面外观', [
-                    { id: 'light', title: '浅色' },
-                    { id: 'dark', title: '深色' },
-                    { id: 'auto', title: '跟随系统' },
+                  {choice('theme', t('task.fields.theme'), catalog.themes)}
+                  {choice('themeMode', t('task.fields.themeMode'), [
+                    { id: 'light', title: t('task.themeModes.light') },
+                    { id: 'dark', title: t('task.themeModes.dark') },
+                    { id: 'auto', title: t('task.themeModes.auto') },
                   ])}
-                  {choice('fontScale', '页面字号', [
-                    { id: 'sm', title: '紧凑' },
-                    { id: 'md', title: '标准' },
-                    { id: 'lg', title: '大字' },
+                  {choice('fontScale', t('task.fields.fontScale'), [
+                    { id: 'sm', title: t('task.fontScales.sm') },
+                    { id: 'md', title: t('task.fontScales.md') },
+                    { id: 'lg', title: t('task.fontScales.lg') },
                   ])}
                   {choice(
                     'uiKit',
-                    '组件库',
+                    t('task.fields.uiKit'),
                     catalog.uiKits.filter((kit) => kit.targets.includes(target ?? '')),
                     true,
                   )}
                 </div>
-                <details className="settings-advanced">
-                  <summary>
-                    设计参考与高级选项
-                    <ChevronDown size={14} />
+                <details className="group mt-1 border-t border-hairline pt-1">
+                  <summary className={disclosure}>
+                    {t('task.advanced.summary')}
+                    <ChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      className="shrink-0 text-muted transition-transform duration-150 ease-standard group-open:rotate-180"
+                    />
                   </summary>
-                  {choice('orchestrator', '协作方式', [
-                    { id: 'parallel', title: '并行协作' },
-                    { id: 'sequential', title: '依次执行' },
-                    { id: 'delegate', title: '委派子代理' },
-                  ])}
-                  <Field label="设计参考来源">
-                    <Select
-                      value={provider?.id ?? ''}
-                      onChange={(event) =>
-                        update(
-                          'designProvider',
-                          event.target.value ? { id: event.target.value, ref: '' } : null,
-                        )
-                      }
-                    >
-                      <option value="">由专家根据需求设计</option>
-                      {catalog.designProviders.map((item) => (
-                        <option
-                          key={item.id}
-                          value={item.id}
-                          disabled={!item.available}
-                          title={item.unavailableReason}
-                        >
-                          {item.title}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
+                  <div className="grid grid-cols-2 gap-x-5 pt-1 @max-[440px]:grid-cols-1">
+                    {choice('orchestrator', t('task.fields.orchestrator'), [
+                      { id: 'parallel', title: t('task.orchestrators.parallel') },
+                      { id: 'sequential', title: t('task.orchestrators.sequential') },
+                      { id: 'delegate', title: t('task.orchestrators.delegate') },
+                    ])}
+                    <Field label={t('task.fields.designProvider')}>
+                      <Select
+                        value={provider?.id ?? ''}
+                        onChange={(value) =>
+                          update('designProvider', value ? { id: value, ref: '' } : null)
+                        }
+                        options={[
+                          { value: '', label: t('task.provider.auto') },
+                          ...catalog.designProviders.map((item) => ({
+                            value: item.id,
+                            label: item.title,
+                            disabled: !item.available,
+                          })),
+                        ]}
+                      />
+                    </Field>
+                  </div>
                   {provider ? (
-                    <>
+                    <div className="grid grid-cols-2 gap-x-5 @max-[440px]:grid-cols-1">
                       <Field
-                        label={provider.id === 'figma' ? 'Figma 文件链接或标识' : '设计文件标识'}
+                        label={
+                          provider.id === 'figma'
+                            ? t('task.fields.figmaRef')
+                            : t('task.fields.designRef')
+                        }
                       >
                         <input
                           required
@@ -261,7 +277,7 @@ export function TaskOptionsPanel({
                         />
                       </Field>
                       {provider.id !== 'figma' ? (
-                        <Field label="设计服务地址">
+                        <Field label={t('task.fields.baseUrl')}>
                           <input
                             type="url"
                             required
@@ -272,9 +288,9 @@ export function TaskOptionsPanel({
                           />
                         </Field>
                       ) : null}
-                    </>
+                    </div>
                   ) : null}
-                  <Field label="导入设计规范文件" hint="可选，使用本机的设计 Token JSON 文件。">
+                  <Field label={t('task.fields.tokensFile')} hint={t('task.fields.tokensHint')}>
                     <PathPicker
                       kind="tokens-file"
                       value={
@@ -292,54 +308,75 @@ export function TaskOptionsPanel({
               </>
             ) : (
               <>
-                <h3>技能与规则</h3>
-                <button
-                  type="button"
-                  className="secondary-button library-manage-button"
-                  onClick={onLibrary}
-                >
-                  发现与管理技能
-                  <BookOpen size={14} />
-                </button>
-                <p className="config-description">
-                  专家保留各自的基础技能，你可以为这次任务补充专长与要求。
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-title font-medium tracking-[-0.01em] text-foreground">
+                    {t('task.skills.title')}
+                  </h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={<BookOpen size={14} aria-hidden="true" />}
+                    onPress={onLibrary}
+                  >
+                    {t('task.skills.manage')}
+                  </Button>
+                </div>
+                <p className="mt-1 text-caption leading-relaxed text-muted">
+                  {t('task.skills.description')}
                 </p>
-                <h4 className="settings-field-heading">补充技能</h4>
-                <SkillPicker
-                  skills={catalog.skills}
-                  value={options.additionalSkills ?? []}
-                  onChange={(value) => update('additionalSkills', value)}
-                />
-                <h4 className="config-subheading">补充要求</h4>
-                <p className="config-description">这些要求会随需求一起交给本次协作团队。</p>
-                <InstructionEditor
-                  value={options.instructions ?? []}
-                  onChange={(value) => update('instructions', value)}
-                />
+                <h4 className="mt-5 text-label font-medium text-foreground">
+                  {t('task.skills.additional')}
+                </h4>
+                <div className="mt-2">
+                  <SkillPicker
+                    skills={catalog.skills}
+                    value={options.additionalSkills ?? []}
+                    onChange={(value) => update('additionalSkills', value)}
+                  />
+                </div>
+                <h4 className="mt-6 text-label font-medium text-foreground">
+                  {t('task.skills.instructions')}
+                </h4>
+                <p className="mt-1 text-caption leading-relaxed text-muted">
+                  {t('task.skills.instructionsDescription')}
+                </p>
+                <div className="mt-2">
+                  <InstructionEditor
+                    value={options.instructions ?? []}
+                    onChange={(value) => update('instructions', value)}
+                  />
+                </div>
               </>
             )}
           </div>
         </div>
-        <footer className="configuration-footer">
-          <div aria-live="polite">
-            {validationError ? (
-              <span className="form-error">{validationError}</span>
-            ) : (
-              '仅用于本次发送，不修改全局偏好。'
-            )}
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-hairline px-5 py-2.5">
+          <div
+            aria-live="polite"
+            className={
+              validationError
+                ? 'min-w-0 flex-1 text-caption leading-relaxed text-danger-soft-foreground'
+                : 'min-w-0 flex-1 text-caption leading-relaxed text-muted'
+            }
+          >
+            {validationError || t('task.footer.note')}
           </div>
           {Object.keys(options).length ? (
-            <button type="button" className="secondary-button" onClick={() => setOptions({})}>
-              <RotateCcw size={14} />
-              恢复默认
-            </button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw size={14} aria-hidden="true" />}
+              onPress={() => setOptions({})}
+            >
+              {t('task.footer.reset')}
+            </Button>
           ) : null}
-          <button type="button" className="secondary-button" onClick={onClose}>
-            取消
-          </button>
-          <button type="submit" className="primary-button" disabled={!snapshot}>
-            应用选项
-          </button>
+          <Button variant="ghost" size="sm" onPress={onClose}>
+            {t('task.footer.cancel')}
+          </Button>
+          <Button type="submit" variant="ink" size="sm" isDisabled={!snapshot}>
+            {t('task.footer.apply')}
+          </Button>
         </footer>
       </form>
     </Modal>

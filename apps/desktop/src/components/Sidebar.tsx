@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   BookOpen,
   ChevronDown,
@@ -14,12 +15,17 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
-import { type RunRecord, statusLabels } from '../types';
+import { useTranslation } from 'react-i18next';
+import { statusLabel } from '../lib/format';
+import { cn } from '../lib/utils';
+import type { RunRecord } from '../types';
 import { BrandMark as Mark } from './BrandMark';
+import { IconButton, Kbd } from './ui';
+import { LanguageSwitcher } from './ui/LanguageSwitcher';
 
-function title(run: RunRecord) {
-  if (run.id === 'demo-airline') return '东方航空官网首页';
-  if (run.id === 'demo-question') return '个人作品集';
+function title(run: RunRecord, t: TFunction) {
+  if (run.id === 'demo-airline') return t('nav.demoAirline');
+  if (run.id === 'demo-question') return t('nav.demoQuestion');
   return (
     run.input
       .replace(/^(?:帮我)?(?:设计|做|生成)一个/, '')
@@ -27,29 +33,47 @@ function title(run: RunRecord) {
       .slice(0, 40) || run.input
   );
 }
-function relativeTime(startedAt: number) {
+function relativeTime(startedAt: number, t: TFunction) {
   const minutes = Math.max(0, Math.floor((Date.now() - startedAt) / 60000));
   return minutes < 1
-    ? '刚刚'
+    ? t('nav.justNow')
     : minutes < 60
-      ? `${minutes}分`
+      ? t('nav.minutesAgo', { count: minutes })
       : minutes < 1440
-        ? `${Math.floor(minutes / 60)}时`
-        : `${Math.floor(minutes / 1440)}天`;
+        ? t('nav.hoursAgo', { count: Math.floor(minutes / 60) })
+        : t('nav.daysAgo', { count: Math.floor(minutes / 1440) });
 }
-function dayGroup(run: RunRecord) {
+function dayGroup(run: RunRecord, t: TFunction) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return run.startedAt >= +today ? '今天' : run.startedAt >= +today - 86400000 ? '昨天' : '更早';
+  return run.startedAt >= +today
+    ? t('nav.today')
+    : run.startedAt >= +today - 86400000
+      ? t('nav.yesterday')
+      : t('nav.earlier');
 }
+
+const rowBase =
+  'group flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-label transition-[background-color,color] duration-150';
+
+const statusTone: Record<string, string> = {
+  queued: 'border-muted/60',
+  running: 'border-foreground/70 bg-foreground/70 animate-pulse',
+  done: 'border-muted/45 bg-muted/45',
+  failed: 'border-danger bg-danger',
+  cancelled: 'rounded-xs border-muted',
+};
+
 interface Props {
   runs: RunRecord[];
   needsInput: string[];
   selectedId: string | null;
   projects: string[];
   collapsed: boolean;
+  drawer: boolean;
   demo: boolean;
   loading: boolean;
+  activePage?: 'experts' | 'workflow' | 'library' | null;
   onSelect: (id: string | null) => void;
   onToggle: () => void;
   onOverlay: (name: 'commands' | 'experts' | 'workflow' | 'settings' | 'project') => void;
@@ -58,6 +82,7 @@ interface Props {
   onExitDemo: () => void;
   onLibrary: () => void;
 }
+
 function RunEntry({
   run,
   selected,
@@ -71,38 +96,49 @@ function RunEntry({
   nested?: boolean;
   onSelect: (id: string) => void;
 }) {
+  const { t, i18n } = useTranslation();
   return (
     <button
       type="button"
-      className={`run-row ${selected ? 'selected' : ''} ${nested ? 'nested-run' : ''}`}
+      className={cn(
+        rowBase,
+        nested && 'pl-5 text-caption',
+        selected
+          ? 'bg-surface-tertiary text-foreground'
+          : 'text-muted hover:bg-default hover:text-foreground',
+      )}
       onClick={() => onSelect(run.id)}
-      title={`${run.input}\n${statusLabels[run.status]} · ${new Date(run.startedAt).toLocaleString('zh-CN')}`}
+      title={`${run.input}\n${statusLabel(run.status, t)} · ${new Date(run.startedAt).toLocaleString(i18n.language)}`}
       aria-current={selected ? 'page' : undefined}
     >
-      {run.status !== 'done' ? (
-        <span
-          role="img"
-          className={`run-status ${needsInput ? 'needs-input' : run.status}`}
-          aria-label={needsInput ? '需要你回答' : statusLabels[run.status]}
-        />
-      ) : null}
-      <span className="run-row-title">{title(run)}</span>
+      <span
+        role="img"
+        aria-hidden={needsInput ? undefined : true}
+        className={cn('size-1.5 shrink-0 rounded-full border', statusTone[run.status])}
+        aria-label={needsInput ? t('nav.needsYou') : statusLabel(run.status, t)}
+      />
+      <span className="min-w-0 flex-1 truncate">{title(run, t)}</span>
       {needsInput ? (
-        <span className="needs-input-badge">需要你</span>
+        <span className="shrink-0 text-micro font-medium text-warning">{t('nav.needsYou')}</span>
       ) : (
-        <span className="run-row-time">{relativeTime(run.startedAt)}</span>
+        <span className="shrink-0 text-micro text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          {relativeTime(run.startedAt, t)}
+        </span>
       )}
     </button>
   );
 }
+
 export function Sidebar({
   runs,
   needsInput,
   selectedId,
   projects,
   collapsed,
+  drawer,
   demo,
   loading,
+  activePage,
   onSelect,
   onToggle,
   onOverlay,
@@ -111,200 +147,271 @@ export function Sidebar({
   onExitDemo,
   onLibrary,
 }: Props) {
+  const { t } = useTranslation();
   const [openProject, setOpenProject] = useState<string | null>(null);
   const selectedProject = runs.find((run) => run.id === selectedId)?.project;
   const recent = runs.filter((run) => run.project !== openProject).slice(0, 16);
   const waiting = recent.filter((run) => needsInput.includes(run.id));
   const rest = recent.filter((run) => !needsInput.includes(run.id));
   const groups = demo
-    ? [{ label: '示例任务', runs: recent }]
+    ? [{ label: t('nav.demoBadge'), runs: recent }]
     : [
-        ...(waiting.length ? [{ label: '需要你', runs: waiting }] : []),
-        ...['今天', '昨天', '更早'].map((label) => ({
+        ...(waiting.length ? [{ label: t('nav.needsYou'), runs: waiting }] : []),
+        ...[t('nav.today'), t('nav.yesterday'), t('nav.earlier')].map((label) => ({
           label,
-          runs: rest.filter((run) => dayGroup(run) === label),
+          runs: rest.filter((run) => dayGroup(run, t) === label),
         })),
       ].filter((group) => group.runs.length);
+
+  const navRow = (active: boolean) =>
+    cn(
+      rowBase,
+      active
+        ? 'bg-surface-tertiary text-foreground'
+        : 'text-foreground/80 hover:bg-default hover:text-foreground',
+      '[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted',
+    );
+
   return (
-    <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="工作空间">
-      <div className="sidebar-surface">
-        <div className="sidebar-titlebar">
+    <aside
+      className={cn(
+        'flex h-full min-h-0 min-w-0 flex-col border-r border-hairline bg-sidebar',
+        drawer &&
+          'fixed inset-y-0 left-0 z-50 w-[272px] border-r border-hairline shadow-[0_24px_64px_rgb(0_0_0/0.28)]',
+        collapsed && 'hidden',
+      )}
+      aria-label={t('nav.projects')}
+    >
+      <div
+        className={cn(
+          'drag-region flex shrink-0 items-center justify-between gap-2 px-4 pb-5 pt-5',
+          window.rendering && 'pt-14',
+        )}
+      >
+        <button
+          type="button"
+          className="no-drag flex min-w-0 items-center gap-2 rounded-md py-1 pr-1 text-label font-semibold tracking-[-0.01em]"
+          onClick={() => onSelect(null)}
+          aria-label="Rendering"
+        >
+          <span className="text-accent">
+            <Mark size={24} />
+          </span>
+          <span className="truncate text-section font-semibold tracking-tight">
+            Rendering<span className="ml-1 text-accent">.</span>
+          </span>
+        </button>
+        <IconButton
+          id="navigation-close"
+          className="no-drag shrink-0"
+          aria-label={t('nav.collapseSidebar')}
+          title={`${t('nav.collapseSidebar')} ⌘B`}
+          onPress={onToggle}
+        >
+          <PanelLeftClose size={16} />
+        </IconButton>
+      </div>
+
+      <div className="shrink-0 px-3 pb-1">
+        <nav className="flex flex-col gap-1" aria-label="Main Navigation">
           <button
             type="button"
-            className="icon-button collapse-button"
-            id="navigation-close"
-            aria-label="收起侧栏"
-            title="收起侧栏 ⌘B"
-            onClick={onToggle}
-          >
-            <PanelLeftClose size={17} />
-          </button>
-        </div>
-        <div className="sidebar-primary">
-          <button
-            type="button"
-            className="sidebar-brand"
+            className={cn(
+              rowBase,
+              'mb-3 h-10 bg-foreground font-medium text-background shadow-card hover:opacity-85',
+            )}
             onClick={() => onSelect(null)}
-            aria-label="Rendering 首页"
           >
-            <Mark size={18} />
-            <span>Rendering</span>
+            <SquarePen size={16} strokeWidth={1.7} />
+            <span className="min-w-0 flex-1 truncate font-medium">{t('nav.newDesign')}</span>
+            <Kbd className="border-transparent bg-transparent opacity-0 transition-opacity group-hover:opacity-100">
+              ⌘N
+            </Kbd>
           </button>
-          <nav className="main-nav" aria-label="主导航">
+          <button type="button" className={navRow(false)} onClick={() => onOverlay('commands')}>
+            <Search size={16} strokeWidth={1.7} />
+            <span className="min-w-0 flex-1 truncate">{t('nav.history')}</span>
+            <Kbd className="border-transparent bg-transparent opacity-0 transition-opacity group-hover:opacity-100">
+              ⌘K
+            </Kbd>
+          </button>
+          <button
+            type="button"
+            className={navRow(activePage === 'experts')}
+            onClick={() => onOverlay('experts')}
+            aria-current={activePage === 'experts' ? 'page' : undefined}
+          >
+            <UsersRound size={16} strokeWidth={1.7} />
+            <span className="min-w-0 flex-1 truncate">{t('nav.experts')}</span>
+          </button>
+          <button
+            type="button"
+            className={navRow(activePage === 'workflow')}
+            onClick={() => onOverlay('workflow')}
+            aria-current={activePage === 'workflow' ? 'page' : undefined}
+          >
+            <GitBranch size={16} strokeWidth={1.7} />
+            <span className="min-w-0 flex-1 truncate">{t('nav.workflows')}</span>
+          </button>
+          <button
+            type="button"
+            className={navRow(activePage === 'library')}
+            onClick={onLibrary}
+            aria-current={activePage === 'library' ? 'page' : undefined}
+          >
+            <BookOpen size={16} strokeWidth={1.7} />
+            <span className="min-w-0 flex-1 truncate">{t('nav.skillLibrary')}</span>
+          </button>
+        </nav>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
+        <section className="mt-5">
+          <div className="group/section flex h-7 items-center justify-between pl-2.5 pr-1">
+            <span className="text-micro font-medium text-muted">{t('nav.projects')}</span>
+            <IconButton
+              size="xs"
+              aria-label={t('nav.projects')}
+              className="opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-within/section:opacity-100"
+              onPress={() => onOverlay('project')}
+            >
+              <Plus size={13} />
+            </IconButton>
+          </div>
+          {projects.length ? (
+            projects.map((project) => (
+              <div key={project}>
+                <button
+                  type="button"
+                  className={cn(
+                    rowBase,
+                    selectedProject === project
+                      ? 'text-foreground'
+                      : 'text-foreground/75 hover:text-foreground',
+                    'hover:bg-default',
+                  )}
+                  onClick={() => setOpenProject(openProject === project ? null : project)}
+                  aria-expanded={openProject === project}
+                >
+                  <span className="grid size-4 shrink-0 place-items-center text-muted">
+                    {openProject === project ? (
+                      <ChevronDown size={13} />
+                    ) : (
+                      <ChevronRight size={13} />
+                    )}
+                  </span>
+                  <Folder size={15} strokeWidth={1.7} className="shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {project === 'default' ? t('nav.defaultProject') : project}
+                  </span>
+                  <span className="shrink-0 text-micro text-muted/70 opacity-0 transition-opacity group-hover:opacity-100">
+                    {runs.filter((run) => run.project === project).length}
+                  </span>
+                </button>
+                {openProject === project ? (
+                  <div className="mb-1.5 ml-[26px] border-l border-hairline pl-1.5">
+                    <button
+                      type="button"
+                      className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-caption text-muted transition-colors hover:bg-default hover:text-foreground"
+                      onClick={() => onNewInProject(project)}
+                    >
+                      <Plus size={12} />
+                      {t('nav.newDesign')}
+                    </button>
+                    {runs.filter((run) => run.project === project).length ? (
+                      runs
+                        .filter((run) => run.project === project)
+                        .map((run) => (
+                          <RunEntry
+                            key={run.id}
+                            run={run}
+                            selected={selectedId === run.id}
+                            needsInput={needsInput.includes(run.id)}
+                            nested
+                            onSelect={onSelect}
+                          />
+                        ))
+                    ) : (
+                      <p className="px-2 py-1.5 text-micro leading-relaxed text-muted">
+                        {t('nav.noRunsInProject')}
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            ))
+          ) : (
+            <button type="button" className={navRow(false)} onClick={() => onOverlay('project')}>
+              <FolderPlus size={16} strokeWidth={1.7} />
+              <span className="min-w-0 flex-1 truncate">{t('nav.newProject')}</span>
+            </button>
+          )}
+        </section>
+
+        <div className="mt-4">
+          {loading && !runs.length ? (
+            <p className="px-2.5 py-2 text-caption text-muted">{t('nav.syncing')}</p>
+          ) : (
+            groups.map((group) => (
+              <section className="mt-4 first:mt-0" key={group.label}>
+                <div className="flex h-7 items-center px-2.5">
+                  <span className="text-micro font-medium text-muted">{group.label}</span>
+                </div>
+                {group.runs.map((run) => (
+                  <RunEntry
+                    key={run.id}
+                    run={run}
+                    selected={selectedId === run.id}
+                    needsInput={needsInput.includes(run.id)}
+                    onSelect={onSelect}
+                  />
+                ))}
+              </section>
+            ))
+          )}
+          {!loading && !runs.length ? (
+            <p className="px-2.5 py-2 text-caption leading-relaxed text-muted">{t('nav.noRuns')}</p>
+          ) : null}
+          {runs.length > 16 ? (
             <button
               type="button"
-              className={`nav-row new-task ${selectedId === null ? 'active-nav' : ''}`}
-              onClick={() => onSelect(null)}
+              className="flex h-8 w-full items-center gap-1 rounded-md px-2.5 text-caption text-muted transition-colors hover:text-foreground"
+              onClick={() => onOverlay('commands')}
             >
-              <SquarePen size={17} />
-              <span>新建设计</span>
-              <kbd>⌘ N</kbd>
+              {t('nav.more')}
+              <ChevronRight size={12} />
             </button>
-            <button type="button" className="nav-row" onClick={() => onOverlay('commands')}>
-              <Search size={17} />
-              <span>搜索任务</span>
-              <kbd>⌘ K</kbd>
-            </button>
-            <button type="button" className="nav-row" onClick={() => onOverlay('experts')}>
-              <UsersRound size={17} />
-              <span>专家团队</span>
-            </button>
-            <button type="button" className="nav-row" onClick={() => onOverlay('workflow')}>
-              <GitBranch size={17} />
-              <span>工作流</span>
-            </button>
-            <button type="button" className="nav-row" onClick={onLibrary}>
-              <BookOpen size={17} />
-              <span>技能库</span>
-            </button>
-          </nav>
+          ) : null}
         </div>
-        <div className="sidebar-scroll">
-          <section className="sidebar-section">
-            <div className="sidebar-section-title">
-              <span>项目</span>
-              <button
-                type="button"
-                className="icon-button section-action"
-                aria-label="新建项目"
-                onClick={() => onOverlay('project')}
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-            {projects.length ? (
-              projects.map((project) => (
-                <div className="project-group" key={project}>
-                  <button
-                    type="button"
-                    className={`nav-row project-row ${selectedProject === project ? 'current-project' : ''}`}
-                    onClick={() => {
-                      setOpenProject(openProject === project ? null : project);
-                    }}
-                    aria-expanded={openProject === project}
-                  >
-                    <span className="folder-disclosure">
-                      <Folder size={16} />
-                      {openProject === project ? (
-                        <ChevronDown size={14} />
-                      ) : (
-                        <ChevronRight size={14} />
-                      )}
-                    </span>
-                    <span>{project === 'default' ? '默认项目' : project}</span>
-                    <span className="project-count">
-                      {runs.filter((run) => run.project === project).length}
-                    </span>
-                  </button>
-                  {openProject === project ? (
-                    <div className="project-children">
-                      <button
-                        type="button"
-                        className="empty-project"
-                        onClick={() => onNewInProject(project)}
-                      >
-                        在此项目新建设计
-                      </button>
-                      {runs.filter((run) => run.project === project).length ? (
-                        runs
-                          .filter((run) => run.project === project)
-                          .map((run) => (
-                            <RunEntry
-                              key={run.id}
-                              run={run}
-                              selected={selectedId === run.id}
-                              needsInput={needsInput.includes(run.id)}
-                              nested
-                              onSelect={onSelect}
-                            />
-                          ))
-                      ) : (
-                        <p className="sidebar-empty">这个项目还没有设计记录。</p>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              ))
-            ) : (
-              <button
-                type="button"
-                className="nav-row create-first-project"
-                onClick={() => onOverlay('project')}
-              >
-                <FolderPlus size={16} />
-                <span>新建项目</span>
-              </button>
-            )}
-          </section>
-          <div className="recent-section">
-            {loading && !runs.length ? (
-              <p className="sidebar-empty">正在同步任务…</p>
-            ) : (
-              groups.map((group) => (
-                <section className="sidebar-section history-group" key={group.label}>
-                  <div className="sidebar-section-title">
-                    <span>{group.label}</span>
-                  </div>
-                  {group.runs.map((run) => (
-                    <RunEntry
-                      key={run.id}
-                      run={run}
-                      selected={selectedId === run.id}
-                      needsInput={needsInput.includes(run.id)}
-                      onSelect={onSelect}
-                    />
-                  ))}
-                </section>
-              ))
-            )}
-            {!loading && !runs.length ? (
-              <p className="sidebar-empty">新的设计会出现在这里。</p>
-            ) : null}
-            {runs.length > 16 ? (
-              <button type="button" className="all-runs-link" onClick={() => onOverlay('commands')}>
-                搜索更多任务
-                <ChevronRight size={12} />
-              </button>
-            ) : null}
-          </div>
-        </div>
-        <div className="sidebar-bottom">
-          <button type="button" className="demo-switch" onClick={demo ? onExitDemo : onDemo}>
-            <FlaskConical size={15} />
-            <span>{demo ? '返回真实工作区' : '示例工作区'}</span>
-            {demo ? <span className="tiny-label">演示中</span> : <ChevronRight size={12} />}
-          </button>
-          <button type="button" className="profile" onClick={() => onOverlay('settings')}>
-            <span className="avatar">
-              <Mark size={17} />
-            </span>
-            <span className="profile-info">
-              我的工作空间
-              <small>设置与偏好</small>
-            </span>
-            <Settings2 size={16} />
+      </div>
+
+      <div className="shrink-0 border-t border-hairline px-2.5 py-2.5">
+        <div className="mb-1.5 flex items-center justify-between gap-1">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-micro text-muted transition-colors hover:bg-default hover:text-foreground"
+            onClick={demo ? onExitDemo : onDemo}
+            title={demo ? t('nav.exitDemo') : t('nav.enterDemo')}
+          >
+            <FlaskConical size={12} strokeWidth={1.8} />
+            <span>{demo ? t('nav.exitDemo') : t('nav.enterDemo')}</span>
           </button>
         </div>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-150 hover:bg-default"
+          onClick={() => onOverlay('settings')}
+        >
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-tertiary text-muted">
+            <Mark size={14} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-label font-medium">Rendering Studio</span>
+            <span className="block truncate text-micro text-muted">{t('nav.settings')}</span>
+          </span>
+          <Settings2 size={15} className="shrink-0 text-muted" strokeWidth={1.7} />
+        </button>
       </div>
     </aside>
   );

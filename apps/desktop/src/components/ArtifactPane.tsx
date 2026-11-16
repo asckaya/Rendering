@@ -1,6 +1,5 @@
 import type { ElementFeedback } from '@rendering/backend/contracts';
 import { isPreviewFeedbackMessage, withFeedbackBridge } from '@rendering/backend/preview-feedback';
-import '../feedback.css';
 import {
   ArrowDownToLine,
   Check,
@@ -18,122 +17,20 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api';
+import { cn } from '../lib/utils';
 import { download, type RunView } from '../types';
 import { type ArtifactsState, demoContents } from '../useArtifacts';
+import { DesignDocument, ReportDocument } from './ArtifactDocument';
 import { FeedbackComment, type FeedbackTarget } from './FeedbackComment';
+import { MarkdownContent } from './MarkdownContent';
+import { IconButton } from './ui';
 
-const labels: Record<string, string> = {
-  'page.html': '页面',
-  'tokens.json': '规范',
-  'report.md': '检查',
-  'conflicts.md': '分歧',
-  'design.json': '设计源',
-};
 function fileIcon(name: string) {
   return name.endsWith('.html') ? FileCode2 : name.endsWith('.json') ? FileJson2 : FileText;
 }
 
-function JsonValue({ value, name }: { value: unknown; name?: string }) {
-  if (value !== null && typeof value === 'object') {
-    return (
-      <section className="json-section">
-        {name ? <h3>{name}</h3> : null}
-        <div>
-          {Object.entries(value).map(([key, item]) => (
-            <JsonValue key={key} name={key} value={item} />
-          ))}
-        </div>
-      </section>
-    );
-  }
-  const text = String(value);
-  const color = typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value);
-  return (
-    <div className="json-value">
-      <span>{name}</span>
-      <code>
-        {color ? <i className="color-swatch" style={{ backgroundColor: text }} /> : null}
-        {text}
-      </code>
-    </div>
-  );
-}
-function JsonDocument({ content }: { content: string }) {
-  try {
-    return (
-      <div className="json-document">
-        <JsonValue value={JSON.parse(content)} />
-      </div>
-    );
-  } catch (error) {
-    return (
-      <div className="document-error">
-        JSON 文件格式错误：{error instanceof Error ? error.message : String(error)}
-      </div>
-    );
-  }
-}
-function MarkdownDocument({ content }: { content: string }) {
-  const lines = content.split('\n');
-  const blocks = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line.trim()) continue;
-    if (line.startsWith('|') && /^\|\s*:?-+/.test(lines[i + 1] ?? '')) {
-      const cells = (row: string) =>
-        row
-          .replace(/^\||\|$/g, '')
-          .split('|')
-          .map((cell) => cell.trim());
-      const headings = cells(line);
-      const rows: string[][] = [];
-      i += 2;
-      while (i < lines.length && lines[i].startsWith('|')) {
-        rows.push(cells(lines[i]));
-        i++;
-      }
-      i--;
-      blocks.push(
-        <div className="markdown-table" key={i}>
-          <table>
-            <thead>
-              <tr>
-                {headings.map((heading, n) => (
-                  <th key={n}>{heading}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, n) => (
-                <tr
-                  key={n}
-                  className={
-                    row[0] === 'FAIL' ? 'finding-fail' : row[0] === 'WARN' ? 'finding-warn' : ''
-                  }
-                >
-                  {row.map((cell, c) => (
-                    <td key={c}>{cell}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
-      );
-    } else if (line.startsWith('# ')) blocks.push(<h2 key={i}>{line.slice(2)}</h2>);
-    else if (line.startsWith('## ')) blocks.push(<h3 key={i}>{line.slice(3)}</h3>);
-    else if (line.startsWith('### ')) blocks.push(<h4 key={i}>{line.slice(4)}</h4>);
-    else if (/^- /.test(line))
-      blocks.push(
-        <p className="markdown-item" key={i}>
-          {line.slice(2)}
-        </p>,
-      );
-    else blocks.push(<p key={i}>{line}</p>);
-  }
-  return <article className="markdown-document">{blocks}</article>;
-}
 interface Props {
   view: RunView;
   artifacts: ArtifactsState;
@@ -142,7 +39,9 @@ interface Props {
   onClose: () => void;
   onFeedback: (feedback: ElementFeedback) => boolean;
 }
+
 export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedback }: Props) {
+  const { t } = useTranslation();
   const [document, setDocument] = useState({ key: '', content: '', error: '', loading: false });
   const [source, setSource] = useState(false);
   const [width, setWidth] = useState(1440);
@@ -159,6 +58,14 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const channel = useRef(crypto.randomUUID());
   const { manifest, scope, latest, loading: manifestLoading, error: manifestError } = artifacts;
   const files = artifacts.files.filter((item) => item.kind !== 'asset' && item.kind !== 'archive');
+
+  const labels: Record<string, string> = {
+    'page.html': t('preview.preview'),
+    'tokens.json': t('preview.tokens'),
+    'report.md': t('preview.report'),
+    'conflicts.md': t('preview.conflicts'),
+    'design.json': t('preview.source'),
+  };
   const viewport = useRef<HTMLDivElement>(null);
   const demo = view.record.id.startsWith('demo-');
   const file = files.find((item) => item.name === active);
@@ -169,6 +76,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const error = manifestError || (document.key === key ? document.error : '');
   const feedbackSource = scope.type === 'runs' ? scope.id : file?.runId;
   const canComment = page && ready && !!feedbackSource && !latest && view.record.status === 'done';
+
   function configureFeedback(enabled = commenting) {
     frame.current?.contentWindow?.postMessage(
       { protocol: 'rendering-feedback-v1', type: 'configure', channel: channel.current, enabled },
@@ -255,21 +163,35 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const src = manifest?.previewUrl
     ? `${manifest.previewUrl}?v=${file?.mtime ?? 0}-${revision}`
     : undefined;
+
   return (
-    <aside className="artifact-pane" aria-label="产物预览">
-      <header className="artifact-topbar">
-        <div className="artifact-tabs" role="tablist" aria-label="产物文件">
+    <aside
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas"
+      aria-label={t('artifact.panel')}
+    >
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-hairline pl-3 pr-2">
+        <div
+          role="tablist"
+          aria-label={t('artifact.files')}
+          className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-surface-secondary p-0.5"
+        >
           {files.map((item, index) => {
             const Icon = fileIcon(item.name);
+            const selected = active === item.name;
             return (
               <button
                 type="button"
                 key={item.name}
                 role="tab"
-                aria-selected={active === item.name}
+                aria-selected={selected}
                 aria-controls="artifact-panel"
                 title={item.name}
-                className={active === item.name ? 'active' : ''}
+                className={cn(
+                  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-caption transition-[background-color,color,box-shadow] duration-150',
+                  selected
+                    ? 'bg-surface font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+                    : 'text-muted hover:text-foreground',
+                )}
                 onClick={() => {
                   onTab(item.name);
                   setSource(false);
@@ -292,65 +214,70 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
                     );
                   buttons?.[next]?.focus();
                 }}
-                tabIndex={active === item.name ? 0 : -1}
+                tabIndex={selected ? 0 : -1}
               >
-                <Icon size={14} />
-                {labels[item.name] ?? item.name}
+                <Icon size={13} strokeWidth={1.8} />
+                <span className="truncate">{labels[item.name] ?? item.name}</span>
               </button>
             );
           })}
-          {!files.length ? <span className="artifact-empty-title">交付文件</span> : null}
+          {!files.length ? (
+            <span className="px-2 text-caption text-muted">{t('artifact.files')}</span>
+          ) : null}
         </div>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="关闭预览"
-          title="关闭预览"
-          onClick={onClose}
-        >
-          <X size={17} />
-        </button>
+        <span className="flex-1" />
+        <IconButton aria-label={t('artifact.close')} title={t('artifact.close')} onPress={onClose}>
+          <X size={16} />
+        </IconButton>
       </header>
-      <div className="preview-toolbar">
+
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-hairline px-2.5">
         {page ? (
-          <>
-            <div className="device-controls" role="toolbar" aria-label="预览尺寸">
-              {[
-                { size: 0, label: '适应宽度', icon: Maximize2 },
-                { size: 1440, label: '桌面 1440×900', icon: Monitor },
-                { size: 768, label: '平板 768×1024', icon: Tablet },
-                { size: 375, label: '手机 375×812', icon: Smartphone },
-              ].map((device) => (
-                <button
-                  type="button"
-                  key={device.size}
-                  aria-label={device.label}
-                  title={device.label}
-                  aria-pressed={width === device.size}
-                  className={width === device.size ? 'active' : ''}
-                  onClick={() => setWidth(device.size)}
-                >
-                  <device.icon size={14} />
-                </button>
-              ))}
-            </div>
-            <span className="viewport-label">
-              {width ? `${width} × ${frameHeight} · ${Math.round(scale * 100)}%` : '适应宽度'}
+          <div
+            className="flex items-center gap-0.5"
+            role="toolbar"
+            aria-label={t('preview.preview')}
+          >
+            {[
+              { size: 0, label: t('preview.fit'), icon: Maximize2 },
+              { size: 1440, label: t('preview.desktop'), icon: Monitor },
+              { size: 768, label: t('preview.tablet'), icon: Tablet },
+              { size: 375, label: t('preview.phone'), icon: Smartphone },
+            ].map((device) => (
+              <button
+                type="button"
+                key={device.size}
+                aria-label={device.label}
+                title={device.label}
+                aria-pressed={width === device.size}
+                className={cn(
+                  'grid size-6.5 place-items-center rounded-md transition-colors duration-150',
+                  width === device.size
+                    ? 'bg-default text-foreground'
+                    : 'text-muted hover:bg-default/70 hover:text-foreground',
+                )}
+                onClick={() => setWidth(device.size)}
+              >
+                <device.icon size={13} />
+              </button>
+            ))}
+            <span className="ml-1.5 text-micro tabular-nums text-muted">
+              {width ? `${width} × ${frameHeight} · ${Math.round(scale * 100)}%` : t('preview.fit')}
             </span>
-          </>
+          </div>
         ) : (
-          <span className="inspector-filename">{active}</span>
+          <span className="truncate text-micro text-muted">{active}</span>
         )}
-        <div className="toolbar-actions">
+        <div className="flex items-center gap-0.5">
           {page ? (
-            <button
-              type="button"
-              className={`icon-button ${commenting ? 'is-active' : ''}`}
-              aria-label={commenting ? '退出点评' : '点评区块'}
-              title={commenting ? '退出点评' : '点评区块'}
+            <IconButton
+              size="sm"
+              className={cn(commenting && 'bg-accent-soft text-accent-soft-foreground')}
+              aria-label={commenting ? t('preview.commentExit') : t('preview.commentMode')}
+              title={commenting ? t('preview.commentExit') : t('preview.commentMode')}
               aria-pressed={commenting}
-              disabled={!canComment}
-              onClick={() => {
+              isDisabled={!canComment}
+              onPress={() => {
                 const enabled = !commenting;
                 setCommenting(enabled);
                 setTarget(null);
@@ -358,26 +285,25 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
                 configureFeedback(enabled);
               }}
             >
-              <MessageSquare size={15} />
-            </button>
+              <MessageSquare size={14} />
+            </IconButton>
           ) : null}
-          <button
-            type="button"
-            className={`icon-button ${source ? 'is-active' : ''}`}
-            title={source ? '返回预览' : '查看源文件'}
-            aria-label={source ? '返回预览' : '查看源文件'}
+          <IconButton
+            size="sm"
+            className={cn(source && 'bg-default text-foreground')}
+            title={source ? t('preview.rendered') : t('preview.sourceCode')}
+            aria-label={source ? t('preview.rendered') : t('preview.sourceCode')}
             aria-pressed={source}
-            onClick={() => setSource(!source)}
+            onPress={() => setSource(!source)}
           >
-            <Code2 size={15} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            title={copied ? '已复制' : '复制文件'}
-            aria-label={copied ? '已复制' : '复制文件'}
-            disabled={!ready || !file}
-            onClick={async () => {
+            <Code2 size={14} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            title={copied ? t('conversation.copied') : t('preview.copyContent')}
+            aria-label={copied ? t('conversation.copied') : t('preview.copyContent')}
+            isDisabled={!ready || !file}
+            onPress={async () => {
               try {
                 await navigator.clipboard.writeText(content);
                 setCopied(true);
@@ -389,98 +315,122 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             }}
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            title="刷新文件"
-            aria-label="刷新文件"
-            onClick={refresh}
+          </IconButton>
+          <IconButton
+            size="sm"
+            title={t('artifact.refresh')}
+            aria-label={t('artifact.refresh')}
+            onPress={refresh}
           >
             <RefreshCw size={14} />
-          </button>
+          </IconButton>
         </div>
       </div>
+
       {commenting ? (
-        <p className="feedback-status" role="status">
+        <p
+          className="flex min-h-8 shrink-0 items-center bg-accent-soft px-3 py-1.5 text-micro text-accent-soft-foreground"
+          role="status"
+        >
           {feedbackNotice ||
-            (anchorCount === 0
-              ? '页面没有 data-ui-id，暂时无法定位区块。'
-              : '点击作品中的区块留下意见 · Tab / Enter 也可选区 · Esc 退出')}
+            (anchorCount === 0 ? t('preview.noAnchors') : t('preview.commentHint'))}
         </p>
       ) : feedbackNotice ? (
-        <p className="feedback-status" role="status">
+        <p
+          className="flex min-h-8 shrink-0 items-center px-3 py-1.5 text-micro text-muted"
+          role="status"
+        >
           {feedbackNotice}
         </p>
       ) : null}
+
       {latest ? (
-        <div className="artifact-provenance">
-          <span>正在查看项目最新交付，可能来自其他轮次。</span>
-          <button type="button" className="text-button" onClick={artifacts.showRun}>
-            返回本次任务
+        <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-warning-soft px-3 py-1.5 text-micro text-warning-soft-foreground">
+          <span className="min-w-0 flex-1">{t('artifact.latestNotice')}</span>
+          <button
+            type="button"
+            className="shrink-0 font-medium underline decoration-warning/40 underline-offset-2"
+            onClick={artifacts.showRun}
+          >
+            {t('artifact.backToRun')}
           </button>
         </div>
       ) : null}
+
       {copyError ? (
-        <p className="form-error" role="alert">
+        <p className="shrink-0 px-3 py-1.5 text-micro text-danger" role="alert">
           {copyError}
         </p>
       ) : null}
+
       <div
-        className={`preview-viewport ${!page ? 'source-viewport' : ''}`}
+        className={cn(
+          'relative flex min-h-0 flex-1 overflow-auto',
+          page ? 'items-center justify-center bg-workspace p-5' : 'bg-background-secondary',
+        )}
         ref={viewport}
         id="artifact-panel"
         role="tabpanel"
-        aria-label={`${active} 内容`}
+        aria-label={t('artifact.panelFor', { file: active })}
       >
         {error ? (
-          <div className="pane-state">
-            <FileText size={26} />
-            <h3>文件读取失败</h3>
-            <p>{error}</p>
-            <button type="button" className="secondary-button" onClick={refresh}>
-              重新读取
+          <div className="m-auto flex max-w-[320px] flex-col items-center gap-2.5 text-center text-caption text-muted">
+            <FileText size={22} />
+            <h3 className="text-label font-medium text-foreground">{t('artifact.readFailed')}</h3>
+            <p className="break-words">{error}</p>
+            <button
+              type="button"
+              className="mt-1 h-8 rounded-lg bg-default px-3 text-caption font-medium text-default-foreground hover:bg-default-hover"
+              onClick={refresh}
+            >
+              {t('artifact.reload')}
             </button>
           </div>
         ) : !file ? (
-          <div className="pane-state">
+          <div className="m-auto flex max-w-[320px] flex-col items-center gap-2.5 px-6 text-center text-caption text-muted">
             {manifestLoading ? (
               <>
-                <span className="loading-spinner" />
-                正在读取文件清单…
+                <span className="size-4 animate-spin rounded-full border-[1.5px] border-border border-t-muted" />
+                {t('artifact.readingManifest')}
               </>
             ) : (
               <>
-                <FileText size={26} />
-                <h3>{files.length ? '选择一份交付文件' : '暂无可预览的交付'}</h3>
+                <FileText size={22} />
+                <h3 className="text-label font-medium text-foreground">
+                  {files.length ? t('artifact.chooseFile') : t('artifact.noDelivery')}
+                </h3>
                 <p>
                   {manifest?.reason ??
-                    (files.length ? '从上方选择一份文件。' : '这次任务没有可预览的文件。')}
+                    (files.length ? t('artifact.chooseHint') : t('artifact.noFilesHint'))}
                 </p>
                 {!latest &&
                 ['SNAPSHOT_UNAVAILABLE', 'SNAPSHOT_MISSING'].includes(manifest?.code ?? '') ? (
-                  <button type="button" className="secondary-button" onClick={artifacts.showLatest}>
-                    查看项目最新文件
+                  <button
+                    type="button"
+                    className="mt-1 h-8 rounded-lg bg-default px-3 text-caption font-medium text-default-foreground hover:bg-default-hover"
+                    onClick={artifacts.showLatest}
+                  >
+                    {t('artifact.viewLatest')}
                   </button>
                 ) : null}
               </>
             )}
           </div>
         ) : !ready ? (
-          <div className="pane-state">
-            <span className="loading-spinner" />
-            正在读取文件…
+          <div className="m-auto flex items-center gap-2 text-caption text-muted">
+            <span className="size-4 animate-spin rounded-full border-[1.5px] border-border border-t-muted" />
+            {t('artifact.reading')}
           </div>
         ) : page ? (
           <div
-            className="preview-frame-wrap"
+            className="relative shrink-0 overflow-hidden rounded-md bg-white ring-1 ring-black/10 shadow-[0_18px_60px_-24px_rgb(0_0_0/0.35)]"
             style={{ width: frameWidth * scale, height: frameHeight * scale }}
           >
             <iframe
               key={key}
               ref={frame}
               onLoad={() => configureFeedback()}
-              title="生成页面预览"
+              title={t('artifact.iframeTitle')}
               sandbox="allow-scripts"
               referrerPolicy="no-referrer"
               srcDoc={demo ? withFeedbackBridge(content) : undefined}
@@ -489,6 +439,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
                 width: frameWidth,
                 height: frameHeight,
                 transform: `scale(${scale})`,
+                transformOrigin: 'top left',
               }}
             />
             {target && commenting && feedbackSource ? (
@@ -506,75 +457,92 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
                   if (!onFeedback(feedback)) return false;
                   setTarget(null);
                   configureFeedback();
-                  setFeedbackNotice('意见已加入需求草稿，发送前可以继续调整。');
+                  setFeedbackNotice(t('preview.added'));
                   return true;
                 }}
               />
             ) : null}
           </div>
         ) : !source && active.endsWith('.json') ? (
-          <JsonDocument content={content} />
+          <DesignDocument content={content} file={active} />
         ) : !source && active.endsWith('.md') ? (
-          <MarkdownDocument content={content} />
+          active === 'report.md' ? (
+            <ReportDocument
+              content={content}
+              file={active}
+              summary={latest ? null : view.record.summary}
+            />
+          ) : (
+            <article className="mx-auto w-full max-w-[800px] p-7">
+              <MarkdownContent content={content} />
+            </article>
+          )
         ) : (
-          <div className="source-lines">
+          <div className="min-w-0 flex-1 py-3 font-mono text-micro leading-[1.75]">
             {content.split('\n').map((line, index) => (
-              <div className="source-line" key={index}>
-                <span>{index + 1}</span>
-                <code>{line || ' '}</code>
+              <div key={index} className="flex gap-4 px-3 hover:bg-surface-secondary">
+                <span className="w-9 shrink-0 select-none text-right text-muted/60 tabular-nums">
+                  {index + 1}
+                </span>
+                <code className="min-w-0 whitespace-pre-wrap break-all text-foreground/85">
+                  {line || ' '}
+                </code>
               </div>
             ))}
           </div>
         )}
       </div>
-      <footer className="preview-footer">
-        <span className="file-meta">
+
+      <footer className="flex h-9 shrink-0 items-center justify-between gap-2 border-t border-hairline px-3">
+        <span className="flex min-w-0 items-center gap-2 text-micro text-muted">
           {file ? (
             <>
-              <span className="mini-dot" />
-              {active}
-              <span className="file-size">{(file.bytes / 1024).toFixed(1)} KB</span>
+              <span className={cn('size-1.5 rounded-full', page ? 'bg-success' : 'bg-muted/50')} />
+              <span className="truncate">{active}</span>
+              <span className="tabular-nums opacity-70">{(file.bytes / 1024).toFixed(1)} KB</span>
             </>
           ) : (
-            '等待文件'
+            t('artifact.waitingFile')
           )}
         </span>
-        {manifest?.archive ? (
+        <span className="flex shrink-0 items-center gap-1">
+          {manifest?.archive ? (
+            <button
+              type="button"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-micro text-muted transition-colors hover:bg-default hover:text-foreground disabled:opacity-50"
+              disabled={downloading}
+              onClick={async () => {
+                setDownloading(true);
+                setCopyError('');
+                try {
+                  download(
+                    t('artifact.archiveName', { project: view.record.project }),
+                    await api.artifactBytes(scope, manifest.archive as string),
+                    'application/zip',
+                  );
+                } catch (error) {
+                  setCopyError(error instanceof Error ? error.message : String(error));
+                } finally {
+                  setDownloading(false);
+                }
+              }}
+            >
+              <ArrowDownToLine size={12} />
+              {downloading ? t('artifact.downloading') : t('artifact.package')}
+            </button>
+          ) : null}
           <button
             type="button"
-            className="download-button"
-            disabled={downloading}
-            onClick={async () => {
-              setDownloading(true);
-              setCopyError('');
-              try {
-                download(
-                  `${view.record.project}-交付包.zip`,
-                  await api.artifactBytes(scope, manifest.archive as string),
-                  'application/zip',
-                );
-              } catch (error) {
-                setCopyError(error instanceof Error ? error.message : String(error));
-              } finally {
-                setDownloading(false);
-              }
-            }}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-micro text-muted transition-colors hover:bg-default hover:text-foreground disabled:opacity-50"
+            disabled={!ready || !file}
+            onClick={() =>
+              download(active, content, active.endsWith('.html') ? 'text/html' : 'text/plain')
+            }
           >
-            <ArrowDownToLine size={13} />
-            {downloading ? '下载中…' : '交付包'}
+            <ArrowDownToLine size={12} />
+            {t('artifact.download')}
           </button>
-        ) : null}
-        <button
-          type="button"
-          className="download-button"
-          disabled={!ready || !file}
-          onClick={() =>
-            download(active, content, active.endsWith('.html') ? 'text/html' : 'text/plain')
-          }
-        >
-          <ArrowDownToLine size={13} />
-          下载
-        </button>
+        </span>
       </footer>
     </aside>
   );

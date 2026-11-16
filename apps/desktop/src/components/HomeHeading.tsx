@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-const phrases = [
-  '今天，想设计点什么？',
-  '有个新想法？一起画出来。',
-  '让灵感，在这里成形。',
-  '一个页面，也可以更好看。',
-  '下一个好设计，从这里开始。',
-  '给下一次出发，设计点不同。',
-];
 export function HomeHeading() {
-  const [text, setText] = useState(phrases[0]);
+  const { t, i18n } = useTranslation();
+  // `returnObjects` hands back the catalog value; memoise per language so the typewriter effect
+  // does not restart on every render.
+  const list = useMemo(
+    () => t('home.headline', { returnObjects: true }) as string[],
+    // `t` changes identity when the language changes, so the language is the real dependency.
+    [t, i18n.language],
+  );
+  const [text, setText] = useState(list[0]);
   const [reduced, setReduced] = useState(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -20,36 +21,44 @@ export function HomeHeading() {
     return () => query.removeEventListener('change', update);
   }, []);
   useEffect(() => {
+    setText(list[0]);
     if (reduced) return;
-    setText(phrases[0]);
     let index = 0;
-    let length = phrases[0].length;
+    let length = list[0].length;
     let deleting = true;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
-      const phrase = phrases[index];
+      const phrase = list[index];
       length += deleting ? -1 : 1;
       setText(phrase.slice(0, length));
-      let delay = deleting ? 38 : 100;
+      let delay = deleting ? 34 : 95;
       if (length === 0) {
-        index = (index + 1) % phrases.length;
+        index = (index + 1) % list.length;
         deleting = false;
-        delay = 400;
+        delay = 420;
       } else if (length === phrase.length) {
         deleting = true;
-        delay = 3200;
+        delay = 3400;
       }
       timer = setTimeout(tick, delay);
     };
     timer = setTimeout(tick, 3600);
     return () => clearTimeout(timer);
-  }, [reduced]);
+  }, [reduced, list]);
   return (
-    <h1 className="home-heading" aria-label="今天，想设计点什么？">
-      <span aria-hidden="true">
-        {text}
-        <i className="typewriter-caret" />
-      </span>
-    </h1>
+    <div className="min-w-0">
+      <h1
+        className="min-h-[2.7em] text-balance text-[clamp(1.75rem,3.5cqi,2.25rem)] font-semibold leading-[1.35] tracking-[-0.045em] text-foreground @min-[740px]:min-h-[1.35em]"
+        aria-label={list[0]}
+      >
+        <span aria-hidden="true">
+          {text}
+          {reduced ? null : (
+            <i className="ml-0.5 inline-block h-[1.05em] w-[1.5px] translate-y-[0.13em] animate-[caret_1.1s_steps(2,end)_infinite] bg-accent" />
+          )}
+        </span>
+      </h1>
+      <p className="mt-3 text-pretty text-body text-muted">{t('home.subtitle')}</p>
+    </div>
   );
 }

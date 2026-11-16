@@ -1,5 +1,10 @@
+import { Input } from '@heroui/react';
 import { FolderOpen, X } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { cn } from '../lib/utils';
+import { controlClass } from './SettingsFields';
+import { Button, IconButton } from './ui';
 
 export function PathPicker({
   value,
@@ -14,22 +19,29 @@ export function PathPicker({
   id?: string;
   'aria-describedby'?: string;
 }) {
+  const { t } = useTranslation();
   const [error, setError] = useState('');
+  const folder = kind === 'skill-directory';
   return (
-    <span className="path-picker">
-      <span className="path-picker-control">
-        <input
+    <span className="grid min-w-0 gap-1.5">
+      <span className="flex min-w-0 items-center gap-2">
+        <Input
           id={id}
           aria-describedby={describedBy}
           value={value}
           readOnly
-          placeholder={kind === 'skill-directory' ? '选择一个技能文件夹' : '尚未选择文件'}
+          placeholder={
+            folder ? t('settings.pathPicker.folderPlaceholder') : t('settings.pathPicker.noFile')
+          }
           title={value}
+          className={cn(controlClass, 'w-auto flex-1 bg-surface-secondary text-caption text-muted')}
         />
-        <button
+        <Button
           type="button"
-          className="secondary-button"
-          disabled={!window.rendering}
+          variant="outline"
+          size="lg"
+          icon={<FolderOpen size={14} />}
+          isDisabled={!window.rendering}
           onClick={async () => {
             try {
               const path = await window.rendering?.selectPath(kind);
@@ -42,23 +54,29 @@ export function PathPicker({
             }
           }}
         >
-          <FolderOpen size={14} />
-          {value ? '更换' : kind === 'skill-directory' ? '选择文件夹' : '选择文件'}
-        </button>
+          {value
+            ? t('settings.pathPicker.change')
+            : folder
+              ? t('settings.pathPicker.chooseFolder')
+              : t('settings.pathPicker.chooseFile')}
+        </Button>
         {value ? (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="移除所选文件"
+          <IconButton
+            size="md"
+            aria-label={t('settings.pathPicker.remove')}
             onClick={() => onChange(undefined)}
           >
             <X size={14} />
-          </button>
+          </IconButton>
         ) : null}
       </span>
-      {!window.rendering ? <small>请在桌面客户端中选择本机文件。</small> : null}
+      {!window.rendering ? (
+        <small className="text-caption leading-relaxed text-muted">
+          {t('settings.pathPicker.desktopOnly')}
+        </small>
+      ) : null}
       {error ? (
-        <small className="form-error" role="alert">
+        <small role="alert" className="text-caption leading-relaxed text-danger-soft-foreground">
           {error}
         </small>
       ) : null}

@@ -1,0 +1,16 @@
+{
+  "http": "The service returned {{status}}. Try again shortly.",
+  "noEventStream": "The service did not return a run event stream.",
+  "unavailable": "The workbench is unavailable.",
+  "unavailableHint": "The workbench is unavailable. Reopen the app, or look at the example.",
+  "syncFailed": "{{count}} tasks failed to sync: {{list}}",
+  "settingsConflict": "Preferences changed elsewhere. Undo your local edits, then reload the latest.",
+  "settingsSaved": "Saved. New designs will use these preferences.",
+  "modelMissing": "The model being edited no longer exists.",
+  "modelName": "Give the model a unique name.",
+  "credentialSaved": "Connection key saved.",
+  "artifactRead": "Delivery files are unavailable right now.",
+  "draftMissing": "The pending request draft no longer exists.",
+  "desktopOnly": "Skill sources are available in the desktop app.",
+  "demoApplied": "Demo change applied for this example session only."
+}

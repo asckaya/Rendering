@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   app,
@@ -33,6 +33,34 @@ app.on('second-instance', () => {
   mainWindow?.focus();
 });
 const boundsFile = () => join(app.getPath('userData'), 'window.json');
+
+/**
+ * Window bounds are disposable UI state. An interrupted write can leave a truncated file, and that
+ * must never stop the app from starting: fall back to the preferred size and overwrite it later.
+ */
+function readWindowBounds() {
+  try {
+    const saved = JSON.parse(readFileSync(boundsFile(), 'utf8'));
+    if (!Number.isFinite(saved.width) || !Number.isFinite(saved.height)) return null;
+    return { width: saved.width, height: saved.height };
+  } catch (error) {
+    if (error.code !== 'ENOENT')
+      console.warn('[rendering] ignoring unreadable window state:', error.message);
+    return null;
+  }
+}
+
+/** Write through a temporary file so a crash mid-write cannot truncate the real record. */
+function saveWindowBounds(bounds) {
+  try {
+    mkdirSync(app.getPath('userData'), { recursive: true });
+    const file = boundsFile();
+    writeFileSync(`${file}.tmp`, JSON.stringify({ width: bounds.width, height: bounds.height }));
+    renameSync(`${file}.tmp`, file);
+  } catch (error) {
+    console.warn('[rendering] could not save window state:', error.message);
+  }
+}
 
 async function ensureBackend() {
   const { startBackend } = await import('../dist-main/backend.mjs');
@@ -162,14 +190,7 @@ ipcMain.on('rendering:cancel', (event, id) => {
 async function createWindow() {
   const available = screen.getPrimaryDisplay().workAreaSize;
   const preferred = { width: 1440, height: 920 };
-  let saved;
-  try {
-    saved = JSON.parse(await readFile(boundsFile(), 'utf8'));
-    if (!Number.isFinite(saved.width) || !Number.isFinite(saved.height))
-      throw new Error('窗口尺寸记录无效');
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
+  const saved = readWindowBounds();
   const comfortable = saved && saved.width >= 1100 && saved.height >= 740 ? saved : preferred;
   const bounds = {
     width: Math.min(comfortable.width, available.width - 32),
@@ -184,9 +205,9 @@ async function createWindow() {
     trafficLightPosition: { x: 16, y: 17 },
     // Opaque window: no vibrancy or translucency, so the first paint matches the canvas instead of showing desktop content.
     ...(process.platform !== 'darwin'
-      ? { titleBarOverlay: { color: '#212121', symbolColor: '#ececec', height: 54 } }
+      ? { titleBarOverlay: { color: '#151518', symbolColor: '#ececec', height: 54 } }
       : {}),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#202124' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#151518' : '#ffffff',
     show: false,
     webPreferences: {
       preload: join(import.meta.dirname, 'preload.cjs'),
@@ -208,10 +229,7 @@ async function createWindow() {
   );
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('close', () => {
-    const bounds = mainWindow.getNormalBounds();
-    void mkdir(app.getPath('userData'), { recursive: true }).then(() =>
-      writeFile(boundsFile(), JSON.stringify({ width: bounds.width, height: bounds.height })),
-    );
+    saveWindowBounds(mainWindow.getNormalBounds());
   });
   mainWindow.on('closed', () => {
     // On macOS the app keeps running after the window closes; the service keeps owning active runs.

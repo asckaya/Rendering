@@ -1,36 +1,52 @@
-import { Check, Search, X } from 'lucide-react';
+import { Checkbox, Input } from '@heroui/react';
+import { Search, X } from 'lucide-react';
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { SkillInfo } from '../types';
 
-const titles: Record<string, string> = {
-  'frontend-design': '界面视觉设计',
-  'responsive-design': '响应式布局',
-  'svg-logo-designer': 'SVG 标志设计',
-  'extract-design-system': '提取设计系统',
-  'web-artifacts-builder': '页面与组件构建',
-  'webapp-testing': '页面与交互测试',
-  'electron-development': 'Electron 客户端开发',
-  'vercel-react-best-practices': 'React 最佳实践',
-  'vercel-composition-patterns': 'React 组件组合',
-  'typescript-advanced-types': 'TypeScript 类型设计',
-  'tailwind-design-system': 'Tailwind 设计系统',
-  shadcn: 'shadcn 组件设计',
+const knownSkillNames: Record<string, string> = {
+  'frontend-design': 'frontendDesign',
+  'responsive-design': 'responsiveDesign',
+  'svg-logo-designer': 'svgLogoDesigner',
+  'extract-design-system': 'extractDesignSystem',
+  'web-artifacts-builder': 'webArtifactsBuilder',
+  'webapp-testing': 'webappTesting',
+  'electron-development': 'electronDevelopment',
+  'vercel-react-best-practices': 'vercelReactBestPractices',
+  'vercel-composition-patterns': 'vercelCompositionPatterns',
+  'typescript-advanced-types': 'typescriptAdvancedTypes',
+  'tailwind-design-system': 'tailwindDesignSystem',
+  shadcn: 'shadcn',
 };
-export const skillTitle = (name: string) => titles[name] ?? name;
+
+/**
+ * Bundled and marketplace skills keep their real ids; only names the workspace ships with get a
+ * readable title. Unknown ids are shown as-is rather than guessed.
+ */
+export function useSkillTitle() {
+  const { t } = useTranslation();
+  return (name: string) => {
+    const key = knownSkillNames[name];
+    return key ? t(`library.skillNames.${key}`) : name;
+  };
+}
 
 export function SkillPicker({
   skills,
   value,
   onChange,
-  label = '选择技能',
+  label,
 }: {
   skills: readonly SkillInfo[];
   value: readonly string[];
   onChange: (value: string[]) => void;
   label?: string;
 }) {
+  const { t } = useTranslation();
+  const skillTitle = useSkillTitle();
   const [query, setQuery] = useState('');
   const id = useId();
+  const title = label ?? t('library.picker.label');
   const term = query.trim().toLocaleLowerCase();
   const choices = skills.filter((skill) =>
     `${skillTitle(skill.name)} ${skill.name} ${skill.description}`
@@ -38,66 +54,79 @@ export function SkillPicker({
       .includes(term),
   );
   return (
-    <section className="skill-picker" aria-label={label}>
+    <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
       {value.length ? (
-        <div className="selected-skills">
+        <ul className="flex flex-wrap gap-1.5">
           {value.map((name) => (
-            <span key={name}>
-              {skillTitle(name)}
+            <li
+              key={name}
+              className="inline-flex h-7 max-w-full items-center gap-1 rounded-sm border border-hairline bg-surface-secondary pl-2 pr-1 text-caption text-foreground"
+            >
+              <span className="truncate">{skillTitle(name)}</span>
               <button
                 type="button"
-                aria-label={`移除${skillTitle(name)}`}
+                aria-label={t('library.picker.removeLabel', { name: skillTitle(name) })}
+                className="grid size-5 shrink-0 place-items-center rounded-xs text-muted transition-colors duration-150 ease-standard hover:bg-default hover:text-foreground"
                 onClick={() => onChange(value.filter((item) => item !== name))}
               >
                 <X size={12} />
               </button>
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : null}
-      <search className="skill-search">
-        <Search size={15} />
-        <input
+      <search className="flex h-9 items-center gap-2 rounded-lg border border-field-border bg-field pl-2.5 pr-2 transition-colors duration-150 ease-standard has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus">
+        <Search size={14} className="shrink-0 text-muted" />
+        <Input
           id={id}
           type="search"
-          aria-label={`搜索${label}`}
+          aria-label={t('library.picker.searchLabel', { label: title })}
+          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-label shadow-none text-foreground outline-none placeholder:text-field-placeholder focus:outline-none focus:ring-0 focus:shadow-none"
           value={query}
-          placeholder="搜索技能名称或用途"
+          placeholder={t('library.picker.placeholder')}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.preventDefault();
           }}
         />
       </search>
-      <div className="skill-choices">
-        {choices.map((skill) => (
-          <label key={skill.name} className={value.includes(skill.name) ? 'checked' : ''}>
-            <input
-              type="checkbox"
-              checked={value.includes(skill.name)}
-              onChange={(event) =>
+      <fieldset className="m-0 max-h-70 min-w-0 overflow-y-auto border-0 p-0">
+        <legend className="sr-only">{title}</legend>
+        {choices.map((skill) => {
+          const checked = value.includes(skill.name);
+          return (
+            <Checkbox
+              key={skill.name}
+              isSelected={checked}
+              onChange={(selected) =>
                 onChange(
-                  event.target.checked
-                    ? [...value, skill.name]
-                    : value.filter((item) => item !== skill.name),
+                  selected ? [...value, skill.name] : value.filter((item) => item !== skill.name),
                 )
               }
-            />
-            <span className="choice-check" aria-hidden="true">
-              {value.includes(skill.name) ? <Check size={12} /> : null}
-            </span>
-            <span>
-              <strong>{skillTitle(skill.name)}</strong>
-              <small title={skill.description}>{skill.description}</small>
-            </span>
-          </label>
-        ))}
+              className="w-full rounded-xl border border-transparent p-3 transition-colors data-[selected]:border-accent/20 data-[selected]:bg-accent-soft hover:bg-surface-secondary"
+            >
+              <Checkbox.Content className="w-full items-start gap-3">
+                <Checkbox.Control className="mt-0.5">
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <span className="min-w-0 flex-1">
+                  <strong className="block text-label font-medium text-foreground">
+                    {skillTitle(skill.name)}
+                  </strong>
+                  <small className="mt-1 line-clamp-2 block text-caption leading-relaxed text-muted">
+                    {skill.description}
+                  </small>
+                </span>
+              </Checkbox.Content>
+            </Checkbox>
+          );
+        })}
         {!choices.length ? (
-          <p className="picker-empty">
-            {skills.length ? '没有找到匹配的技能，换个关键词试试。' : '技能库目前为空。'}
+          <p className="px-2 py-3 text-caption leading-relaxed text-muted">
+            {skills.length ? t('library.picker.noMatch') : t('library.picker.empty')}
           </p>
         ) : null}
-      </div>
+      </fieldset>
     </section>
   );
 }

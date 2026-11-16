@@ -1,3 +1,4 @@
+import i18n from './i18n';
 import { createSseDecoder } from './lib/sse.mjs';
 import type {
   ActiveRun,
@@ -29,7 +30,7 @@ async function failure(response: Response) {
     title?: string;
   };
   return new ApiError(
-    body.detail || body.error || body.title || `服务返回 ${response.status}，请稍后重试。`,
+    body.detail || body.error || body.title || i18n.t('errors.http', { status: response.status }),
     response.status,
   );
 }
@@ -131,7 +132,7 @@ export async function stream(
     signal,
   });
   if (!response.ok) throw await failure(response);
-  if (!response.body) throw new Error('服务未返回运行事件。');
+  if (!response.body) throw new Error(i18n.t('errors.noEventStream'));
   const reader = response.body.getReader();
   const text = new TextDecoder();
   const events = createSseDecoder<StreamEvent>(onEvent);

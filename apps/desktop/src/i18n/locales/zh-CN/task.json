@@ -1,0 +1,91 @@
+{
+  "title": "本次设计",
+  "tabsLabel": "任务选项",
+  "sections": {
+    "design": "设计与交付",
+    "skills": "技能与规则"
+  },
+  "loading": "正在读取可用选项…",
+  "loadError": "请重新读取任务选项。",
+  "reload": "重新读取",
+  "design": {
+    "title": "设计与交付",
+    "description": "为这一次设计选择表达方式与交付形式。"
+  },
+  "advanced": {
+    "summary": "设计参考与高级选项"
+  },
+  "fields": {
+    "target": "交付形式",
+    "workflow": "协作团队",
+    "designSystem": "品牌与设计系统",
+    "template": "起始模板",
+    "theme": "配色方案",
+    "themeMode": "页面外观",
+    "fontScale": "页面字号",
+    "uiKit": "组件库",
+    "orchestrator": "协作方式",
+    "designProvider": "设计参考来源",
+    "figmaRef": "Figma 文件链接或标识",
+    "designRef": "设计文件标识",
+    "baseUrl": "设计服务地址",
+    "tokensFile": "导入设计规范文件",
+    "tokensHint": "可选，使用本机的设计 Token JSON 文件。"
+  },
+  "option": {
+    "auto": "自动选择",
+    "unavailable": "（暂不可用）"
+  },
+  "provider": {
+    "auto": "由专家根据需求设计"
+  },
+  "designSystems": {
+    "eastern": "东方航空"
+  },
+  "templates": {
+    "landingPage": "品牌与产品首页",
+    "dashboard": "管理工作台",
+    "mobileApp": "移动应用"
+  },
+  "themeModes": {
+    "light": "浅色",
+    "dark": "深色",
+    "auto": "跟随系统"
+  },
+  "fontScales": {
+    "sm": "紧凑",
+    "md": "标准",
+    "lg": "大字"
+  },
+  "orchestrators": {
+    "parallel": "并行协作",
+    "sequential": "依次执行",
+    "delegate": "委派子代理"
+  },
+  "skills": {
+    "title": "技能与规则",
+    "manage": "发现与管理技能",
+    "description": "专家保留各自的基础技能，你可以为这次任务补充专长与要求。",
+    "additional": "补充技能",
+    "instructions": "补充要求",
+    "instructionsDescription": "这些要求会随需求一起交给本次协作团队。"
+  },
+  "instructions": {
+    "label": "设计要求 {{index}}",
+    "removeLabel": "移除设计要求 {{index}}",
+    "placeholder": "例如：优先复用已有组件，支持键盘操作",
+    "add": "添加一条要求"
+  },
+  "errors": {
+    "designProvider": "请填写完整的设计参考信息，或取消外部设计参考。",
+    "instructions": "请补全空白的设计要求，或移除这一项。",
+    "generic": "请检查本次设计选项是否填写完整。"
+  },
+  "footer": {
+    "note": "仅用于本次发送，不修改全局偏好。",
+    "reset": "恢复默认",
+    "cancel": "取消",
+    "apply": "应用选项"
+  },
+  "demoUnavailable": "示例模式不读取任务参数。真实任务会在这里选择交付目标、品牌、模板、协作团队与技能规则。"
+}

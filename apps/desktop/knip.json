@@ -3,6 +3,7 @@
   "entry": ["index.html", "electron/backend.ts", "electron/preload.cjs", "public/theme-init.js"],
   "project": ["src/**/*.{ts,tsx}", "electron/**/*.{ts,mjs,cjs}", "tests/**/*.ts"],
   "ignoreBinaries": ["biome", "knip"],
+  "ignoreDependencies": ["@heroui/styles"],
   "rules": {
     "dependencies": "error",
     "unlisted": "error",

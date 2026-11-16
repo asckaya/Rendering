@@ -1,0 +1,127 @@
+{
+  "title": "Skill library",
+  "tabsLabel": "Skill library sections",
+  "tabs": {
+    "discover": "Discover",
+    "installed": "Installed"
+  },
+  "origins": {
+    "all": "All sources",
+    "builtin": "Built-in",
+    "marketplace": "Community",
+    "local": "Local folder"
+  },
+  "filters": {
+    "label": "Filter by skill source"
+  },
+  "source": {
+    "back": "Back to search results",
+    "count": "{{count}} skills",
+    "meta": "{{count}} skills · {{commit}}",
+    "open": "View source",
+    "opening": "Opening…"
+  },
+  "search": {
+    "discoverLabel": "Search skills or repositories",
+    "installedLabel": "Filter your library",
+    "discoverForm": "Search open skills",
+    "installedForm": "Filter installed skills",
+    "discoverPlaceholder": "e.g. animation, or a GitHub repository",
+    "installedPlaceholder": "Filter by name, purpose or source",
+    "submit": "Search",
+    "submitLabel": "Search skills",
+    "clear": "Clear filter",
+    "discoverHint": "Read the description and pick a specific skill before installing it into Rendering.",
+    "installedHint": "Installed skills can be assigned to experts or this design; they never enable themselves."
+  },
+  "results": {
+    "heading": "Results for “{{query}}”",
+    "count": "{{count}} results",
+    "installs": "{{installs}} installs",
+    "installed": "Installed",
+    "sameName": "Same name exists",
+    "view": "View",
+    "viewLabel": "View description and install options for {{name}}",
+    "emptyTitle": "No matching skills",
+    "emptyBody": "Try a shorter keyword, or paste a GitHub repository address."
+  },
+  "intro": {
+    "title": "Add one more craft to the team.",
+    "body": "Find a method, a tool, or a new creative direction."
+  },
+  "loading": {
+    "resolve": "Reading the source and skill descriptions…",
+    "search": "Searching for skills…"
+  },
+  "review": {
+    "expired": "The source preview expired; read it again to keep installing.",
+    "invalidated": "The last install did not finish. Read the source again to confirm its real state.",
+    "reload": "Reload",
+    "caption": "Tick the skills you need, and click a name to read its full description.",
+    "selected": "{{count}} selected",
+    "listLabel": "Skills in this source",
+    "checkboxLabel": "Install {{name}}",
+    "readmeLabel": "Skill description",
+    "pick": "Select a skill",
+    "readmeEmpty": "Select a skill on the left to read what the source provides.",
+    "duplicates": "The source contains {{count}} duplicate names; those entries cannot be installed. Resolve the conflict in the source first."
+  },
+  "installed": {
+    "heading": "Your skills",
+    "headingFiltered": "Filtered results",
+    "count": "{{count}} items",
+    "refreshing": "· Refreshing",
+    "error": "Could not read the skill library: {{error}}",
+    "loading": "Reading your skill library…",
+    "removeLabel": "Uninstall {{name}}",
+    "removeTitle": "Uninstall skill",
+    "usedBy": "In use by {{experts}}",
+    "usedBySeparator": ", ",
+    "noMatchTitle": "No matching skills",
+    "noMatchBody": "Change the keyword or source; installed skills stay in the library.",
+    "emptyTitle": "Your library is empty",
+    "emptyBody": "Read the descriptions under Discover and pick the skills your team needs.",
+    "clear": "Clear filter",
+    "discover": "Discover skills"
+  },
+  "retry": "Retry",
+  "notice": {
+    "installed": "Installed {{count}} skills; choose them for an expert or this task.",
+    "removed": "Uninstalled {{name}}."
+  },
+  "footer": {
+    "removeConfirm": "Uninstall “{{name}}”? You can install it again from its source.",
+    "installing": "Installing; you can keep watching the library after closing.",
+    "removing": "Uninstalling…",
+    "selectedNote": "Only the {{count}} selected skills are installed; none are assigned to experts automatically.",
+    "idle": "Skills live in the Rendering library; you decide when to use them.",
+    "cancel": "Cancel",
+    "remove": "Uninstall",
+    "removingShort": "Uninstalling…",
+    "install": "Install {{count}}",
+    "installingShort": "Installing…",
+    "done": "Done"
+  },
+  "picker": {
+    "label": "Choose skills",
+    "searchLabel": "Search {{label}}",
+    "placeholder": "Search a skill name or purpose",
+    "removeLabel": "Remove {{name}}",
+    "noMatch": "No matching skills; try another keyword.",
+    "empty": "The skill library is empty."
+  },
+  "skillNames": {
+    "frontendDesign": "Frontend Visual Design",
+    "responsiveDesign": "Responsive Layout",
+    "svgLogoDesigner": "SVG Logo Design",
+    "extractDesignSystem": "Extract Design System",
+    "webArtifactsBuilder": "Pages & Components",
+    "webappTesting": "Page & Interaction Testing",
+    "electronDevelopment": "Electron App Development",
+    "vercelReactBestPractices": "React Best Practices",
+    "vercelCompositionPatterns": "React Composition Patterns",
+    "typescriptAdvancedTypes": "TypeScript Type Design",
+    "tailwindDesignSystem": "Tailwind Design System",
+    "shadcn": "shadcn Component Design"
+  }
+}

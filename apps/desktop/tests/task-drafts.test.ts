@@ -3,12 +3,24 @@ import { acknowledgeDraft, rejectDraft } from '../src/lib/task-drafts.ts';
 
 describe('task drafts during submit', () => {
   it('sent region comments are not carried twice into the next round, while new ones typed during submit survive', () => {
-    const feedback = { sourceRunId: 'source', scope: 'run' as const, file: 'page.html', uiId: 'hero', comment: '压低标题' };
+    const feedback = {
+      sourceRunId: 'source',
+      scope: 'run' as const,
+      file: 'page.html',
+      uiId: 'hero',
+      comment: '压低标题',
+    };
     const later = { ...feedback, uiId: 'footer', comment: '增加间距' };
-    const next = acknowledgeDraft({
-      source: { text: '已发送', options: { feedback: [feedback], themeMode: 'dark' } },
-      pending: { text: '下一轮', options: { feedback: [feedback, later], themeMode: 'dark' } },
-    }, 'source', 'pending', 'actual', '已发送');
+    const next = acknowledgeDraft(
+      {
+        source: { text: '已发送', options: { feedback: [feedback], themeMode: 'dark' } },
+        pending: { text: '下一轮', options: { feedback: [feedback, later], themeMode: 'dark' } },
+      },
+      'source',
+      'pending',
+      'actual',
+      '已发送',
+    );
     expect(next.source?.options).toEqual({ themeMode: 'dark' });
     expect(next.actual?.options).toEqual({ feedback: [later], themeMode: 'dark' });
   });

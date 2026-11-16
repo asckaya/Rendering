@@ -1,12 +1,19 @@
+import { Checkbox, Input, TextArea } from '@heroui/react';
 import type { EditableSettings, SettingsSnapshot } from '@rendering/backend/contracts';
 import { Bot, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import { cn } from '../lib/utils';
 import { PathPicker } from './PathPicker';
-import { Select } from './Select';
 import { Field } from './SettingsFields';
 import { SkillPicker } from './SkillPicker';
+import { Button, IconButton } from './ui';
+import { Select } from './ui/Select';
 
 export type EditableExpert = NonNullable<EditableSettings['experts']>[number];
+
+const disclosure =
+  'flex cursor-pointer list-none items-center justify-between gap-2 py-2 text-caption font-medium text-muted transition-colors duration-150 ease-standard hover:text-foreground [&::-webkit-details-marker]:hidden';
 
 export function ExpertSettings({
   experts,
@@ -33,6 +40,7 @@ export function ExpertSettings({
   workflowUsage: Readonly<Record<string, readonly string[]>>;
   demo: boolean;
 }) {
+  const { t } = useTranslation();
   const detailId = useId();
   const expert = experts.find((item) => item.id === selected) ?? experts[0];
   const usage = expert ? (workflowUsage[expert.id] ?? []) : [];
@@ -41,235 +49,311 @@ export function ExpertSettings({
     onChange(experts.map((item) => (item.id === expert.id ? { ...item, ...patch } : item)));
   };
   return (
-    <div className="expert-manager-layout">
-      <div className="expert-manager-sidebar">
-        <div className="expert-manager-list-heading">
-          <span>专家</span>
-          <span>{experts.length}</span>
-        </div>
-        <nav className="expert-manager-list" aria-label="选择要编辑的专家">
-          {experts.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              className={item.id === expert?.id ? 'selected' : ''}
-              aria-current={item.id === expert?.id ? 'true' : undefined}
-              aria-controls={detailId}
-              onClick={() => onSelect(item.id)}
-            >
-              <span className="expert-manager-avatar">
-                <Bot size={17} aria-hidden="true" />
-              </span>
-              <span>
-                <strong>{item.title || '未命名专家'}</strong>
-                <small>
-                  {item.skills.length} 项技能 · {item.model || '默认模型'}
-                </small>
-              </span>
-            </button>
-          ))}
-        </nav>
-        <button
-          type="button"
-          className="secondary-button expert-add-button"
-          onClick={() => {
-            const id = `expert-${crypto.randomUUID().slice(0, 8)}`;
-            onChange([...experts, { id, title: '新专家', brief: '', skills: [], mcp: [] }]);
-            onSelect(id);
-          }}
-        >
-          <Plus size={15} aria-hidden="true" />
-          新建专家
-        </button>
-      </div>
-      <div className="expert-manager-content" id={detailId}>
-        {expert ? (
-          <div key={expert.id} className="expert-editor">
-            <header className="expert-editor-heading">
-              <span className="expert-editor-symbol">
-                <Bot size={24} strokeWidth={1.5} aria-hidden="true" />
-              </span>
-              <div>
-                <h3>{expert.title || '未命名专家'}</h3>
-                <p>为团队分配专长、模型与技能。</p>
-              </div>
-            </header>
-            <Field label="专家名称（必填）">
-              <input
-                required
-                name="expert-title"
-                value={expert.title}
-                onChange={(event) => change({ title: event.target.value })}
-              />
-            </Field>
-            <Field
-              label="职责说明（必填）"
-              hint="描述这位专家负责什么，以及完成任务时应该关注什么。"
-            >
-              <textarea
-                required
-                name="expert-brief"
-                rows={3}
-                value={expert.brief}
-                onChange={(event) => change({ brief: event.target.value })}
-              />
-            </Field>
-            <div className="config-grid">
-              <Field label="使用模型">
-                <Select
-                  name="expert-model"
-                  value={expert.model ?? ''}
-                  onChange={(event) => change({ model: event.target.value || undefined })}
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(220px,280px)_minmax(0,1fr)] @max-[560px]:grid-cols-1 @max-[560px]:grid-rows-[auto_minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col border-r border-hairline bg-background-secondary p-4 @max-[560px]:flex-row @max-[560px]:items-center @max-[560px]:gap-1 @max-[560px]:border-b @max-[560px]:border-r-0 @max-[560px]:py-2">
+          <div className="flex items-center justify-between gap-2 px-2 pb-1.5 @max-[560px]:hidden">
+            <span className="text-micro font-medium text-muted">{t('experts.list.title')}</span>
+            <span className="text-micro tabular-nums text-muted">{experts.length}</span>
+          </div>
+          <nav
+            className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto @max-[560px]:flex-row @max-[560px]:overflow-x-auto @max-[560px]:overflow-y-visible"
+            aria-label={t('experts.list.selectLabel')}
+          >
+            {experts.map((item) => {
+              const current = item.id === expert?.id;
+              return (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={cn(
+                    'flex min-h-20 w-full items-center gap-3 rounded-xl border px-3 py-3 text-left',
+                    'transition-[background-color,color] duration-150 ease-standard',
+                    current
+                      ? 'border-accent/25 bg-surface text-foreground shadow-card'
+                      : 'border-transparent text-foreground/85 hover:bg-surface-secondary',
+                    '@max-[560px]:w-auto @max-[560px]:shrink-0',
+                  )}
+                  aria-current={current ? 'true' : undefined}
+                  aria-controls={detailId}
+                  onClick={() => onSelect(item.id)}
                 >
-                  <option value="">默认模型</option>
-                  {models.map((model) => (
-                    <option key={model.alias}>{model.alias}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="思考程度">
-                <Select
-                  name="expert-thinking"
-                  value={expert.thinkingLevel ?? ''}
-                  onChange={(event) =>
-                    change({
-                      thinkingLevel: (event.target.value ||
-                        undefined) as EditableExpert['thinkingLevel'],
-                    })
-                  }
-                >
-                  <option value="">跟随默认</option>
-                  <option value="off">关闭</option>
-                  <option value="minimal">最少</option>
-                  <option value="low">较低</option>
-                  <option value="medium">中等</option>
-                  <option value="high">较高</option>
-                </Select>
-              </Field>
-            </div>
-            <section className="expert-skills-section" aria-labelledby={`${detailId}-skills`}>
-              <div className="expert-section-heading">
-                <h4 id={`${detailId}-skills`}>专业技能</h4>
-                <button type="button" className="text-button" onClick={onLibrary}>
-                  管理技能库
+                  <span
+                    className={cn(
+                      'grid size-10 shrink-0 place-items-center rounded-xl transition-colors duration-150 ease-standard @max-[560px]:hidden',
+                      current
+                        ? 'bg-accent-soft text-accent-soft-foreground'
+                        : 'bg-surface-secondary text-muted',
+                    )}
+                  >
+                    <Bot size={15} strokeWidth={1.6} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-label font-medium">
+                      {item.title || t('experts.list.unnamed')}
+                    </strong>
+                    <small className="mt-0.5 block truncate text-micro text-muted @max-[560px]:hidden">
+                      {t('experts.list.meta', {
+                        count: item.skills.length,
+                        model: item.model || t('experts.list.defaultModel'),
+                      })}
+                    </small>
+                  </span>
                 </button>
+              );
+            })}
+          </nav>
+          <div className="mt-1.5 shrink-0 @max-[560px]:mt-0">
+            <Button
+              variant="soft"
+              size="sm"
+              className="w-full justify-center @max-[560px]:w-auto"
+              icon={<Plus size={14} aria-hidden="true" />}
+              onPress={() => {
+                const id = `expert-${crypto.randomUUID().slice(0, 8)}`;
+                onChange([
+                  ...experts,
+                  { id, title: t('experts.list.newTitle'), brief: '', skills: [], mcp: [] },
+                ]);
+                onSelect(id);
+              }}
+            >
+              {t('experts.list.add')}
+            </Button>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-col overflow-y-auto" id={detailId}>
+          {expert ? (
+            <div
+              key={expert.id}
+              className="mx-auto flex w-full max-w-[760px] flex-col px-8 py-7 @max-[560px]:px-5"
+            >
+              <header className="mb-7 flex items-start gap-4 border-b border-hairline pb-6">
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-accent/20 bg-accent-soft text-accent">
+                  <Bot size={18} strokeWidth={1.5} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-section font-semibold tracking-tight text-foreground">
+                    {expert.title || t('experts.list.unnamed')}
+                  </h3>
+                  <p className="mt-0.5 text-caption leading-relaxed text-muted">
+                    {t('experts.editor.subtitle')}
+                  </p>
+                </div>
+              </header>
+              <Field label={t('experts.fields.title')}>
+                <Input
+                  required
+                  name="expert-title"
+                  value={expert.title}
+                  onChange={(event) => change({ title: event.target.value })}
+                />
+              </Field>
+              <Field label={t('experts.fields.brief')} hint={t('experts.fields.briefHint')}>
+                <TextArea
+                  required
+                  name="expert-brief"
+                  rows={3}
+                  className="min-h-20 resize-y"
+                  value={expert.brief}
+                  onChange={(event) => change({ brief: event.target.value })}
+                />
+              </Field>
+              <div className="grid grid-cols-2 gap-x-4 @max-[420px]:grid-cols-1">
+                <Field label={t('experts.fields.model')}>
+                  <Select
+                    name="expert-model"
+                    value={expert.model ?? ''}
+                    onChange={(value) => change({ model: value || undefined })}
+                    options={[
+                      { value: '', label: t('experts.list.defaultModel') },
+                      ...models.map((model) => ({ value: model.alias, label: model.alias })),
+                    ]}
+                  />
+                </Field>
+                <Field label={t('experts.fields.thinking')}>
+                  <Select<NonNullable<EditableExpert['thinkingLevel']> | ''>
+                    name="expert-thinking"
+                    value={expert.thinkingLevel ?? ''}
+                    onChange={(value) => change({ thinkingLevel: value || undefined })}
+                    options={[
+                      { value: '', label: t('experts.thinking.inherit') },
+                      ...(['off', 'minimal', 'low', 'medium', 'high'] as const).map((value) => ({
+                        value,
+                        label: t(`experts.thinking.${value}`),
+                      })),
+                    ]}
+                  />
+                </Field>
               </div>
-              <SkillPicker
-                label="专家技能"
-                skills={catalog.skills}
-                value={expert.skills}
-                onChange={(skills) => change({ skills })}
-              />
-            </section>
-            <details className="settings-advanced expert-tools">
-              <summary>
-                允许使用的设计工具
-                <ChevronDown size={14} aria-hidden="true" />
-              </summary>
-              {catalog.designProviders.length ? (
-                <div className="choice-list">
-                  {catalog.designProviders.map((provider) => (
-                    <label key={provider.id}>
-                      <input
-                        type="checkbox"
-                        disabled={!provider.available && !expert.designTools?.includes(provider.id)}
-                        checked={expert.designTools?.includes(provider.id) ?? false}
-                        onChange={(event) =>
+              <section aria-labelledby={`${detailId}-skills`} className="mt-1 flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-3 pb-1">
+                  <h4 id={`${detailId}-skills`} className="text-label font-medium text-foreground">
+                    {t('experts.skills.title')}
+                  </h4>
+                  <button
+                    type="button"
+                    className="rounded-xs px-1 py-0.5 text-caption font-medium text-accent transition-colors duration-150 ease-standard hover:text-accent-hover"
+                    onClick={onLibrary}
+                  >
+                    {t('experts.skills.manage')}
+                  </button>
+                </div>
+                <SkillPicker
+                  label={t('experts.skills.pickerLabel')}
+                  skills={catalog.skills}
+                  value={expert.skills}
+                  onChange={(skills) => change({ skills })}
+                />
+              </section>
+              <details className="group mt-2 border-t border-hairline pt-1">
+                <summary className={disclosure}>
+                  {t('experts.tools.summary')}
+                  <ChevronDown
+                    size={14}
+                    aria-hidden="true"
+                    className="shrink-0 text-muted transition-transform duration-150 ease-standard group-open:rotate-180"
+                  />
+                </summary>
+                {catalog.designProviders.length ? (
+                  <div className="flex flex-col gap-0.5 pb-1">
+                    {catalog.designProviders.map((provider) => (
+                      <Checkbox
+                        key={provider.id}
+                        isDisabled={
+                          !provider.available && !expert.designTools?.includes(provider.id)
+                        }
+                        isSelected={expert.designTools?.includes(provider.id) ?? false}
+                        onChange={(selected) =>
                           change({
-                            designTools: event.target.checked
+                            designTools: selected
                               ? [...(expert.designTools ?? []), provider.id]
                               : expert.designTools?.filter((id) => id !== provider.id),
                           })
                         }
-                      />
-                      <span>
-                        {provider.title}
-                        {!provider.available ? (
-                          <small> · {provider.unavailableReason}</small>
-                        ) : null}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="expert-field-note">
-                  {demo ? '示例不连接外部设计工具。' : '没有可配置的设计工具。'}
+                        className="rounded-lg px-2 py-2"
+                      >
+                        <Checkbox.Content className="items-start gap-3">
+                          <Checkbox.Control>
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                          <span>
+                            <span className="block text-label text-foreground">
+                              {provider.title}
+                            </span>
+                            {!provider.available ? (
+                              <span className="mt-1 block text-caption text-muted">
+                                {provider.unavailableReason}
+                              </span>
+                            ) : null}
+                          </span>
+                        </Checkbox.Content>
+                      </Checkbox>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="px-2 pb-1 text-caption leading-relaxed text-muted">
+                    {demo ? t('experts.tools.demo') : t('experts.tools.none')}
+                  </p>
+                )}
+                <p className="px-2 pt-1 text-caption leading-relaxed text-muted">
+                  {expert.mcp.length
+                    ? t('experts.tools.connections', { list: expert.mcp.join(', ') })
+                    : t('experts.tools.connectionsNone')}
                 </p>
-              )}
-              <p className="expert-field-note">
-                {expert.mcp.length
-                  ? `运行环境提供的连接：${expert.mcp.join('、')}`
-                  : '外部连接由运行环境统一管理。'}
-              </p>
-            </details>
-            <section className="expert-remove-section">
-              {usage.length ? (
-                <p id={`${detailId}-usage`} className="expert-field-note">
-                  正在被「{usage.join('」「')}」使用。先调整协作流程中的分工，再移除这位专家。
-                </p>
-              ) : null}
-              <button
-                type="button"
-                className="settings-remove"
-                disabled={usage.length > 0}
-                aria-describedby={usage.length ? `${detailId}-usage` : undefined}
-                onClick={() => {
-                  const remaining = experts.filter((item) => item.id !== expert.id);
-                  onChange(remaining);
-                  onSelect(remaining[0]?.id ?? '');
-                }}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-                移除专家
-              </button>
-              <small>保存前可撤销所有修改。</small>
-            </section>
-            {!demo ? (
-              <details className="settings-advanced skill-library-settings">
-                <summary>
-                  技能库来源
-                  <ChevronDown size={14} aria-hidden="true" />
-                </summary>
-                <p className="expert-field-note">
-                  读取文件夹中的技能，保存后即可供专家与本次设计选择。
-                </p>
-                <ul className="skill-root-list">
-                  {skillRoots.map((root) => (
-                    <li key={root}>
-                      <span title={root}>
-                        {root === catalog.builtinSkillRoot ? 'Rendering 内置技能' : root}
-                      </span>
-                      {root !== catalog.builtinSkillRoot ? (
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={`移除技能目录 ${root}`}
-                          onClick={() => onSkillRoots(skillRoots.filter((item) => item !== root))}
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                        </button>
-                      ) : (
-                        <small>内置</small>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <PathPicker
-                  value=""
-                  kind="skill-directory"
-                  onChange={(path) => {
-                    if (path && !skillRoots.includes(path)) onSkillRoots([...skillRoots, path]);
-                  }}
-                />
               </details>
-            ) : null}
-          </div>
-        ) : (
-          <div className="pane-state">
-            <Bot size={28} aria-hidden="true" />
-            <p>从一位专家开始，建立自己的协作团队。</p>
-          </div>
-        )}
+              <section className="mt-4 flex flex-col gap-2 border-t border-hairline pt-4">
+                {usage.length ? (
+                  <p
+                    id={`${detailId}-usage`}
+                    className="text-caption leading-relaxed text-warning-soft-foreground"
+                  >
+                    {t('experts.remove.usage', {
+                      teams: usage.join(t('experts.remove.separator')),
+                    })}
+                  </p>
+                ) : null}
+                <Button
+                  variant="danger"
+                  size="sm"
+                  className="self-start"
+                  isDisabled={usage.length > 0}
+                  aria-describedby={usage.length ? `${detailId}-usage` : undefined}
+                  icon={<Trash2 size={14} aria-hidden="true" />}
+                  onPress={() => {
+                    const remaining = experts.filter((item) => item.id !== expert.id);
+                    onChange(remaining);
+                    onSelect(remaining[0]?.id ?? '');
+                  }}
+                >
+                  {t('experts.remove.action')}
+                </Button>
+                <small className="text-micro leading-relaxed text-muted">
+                  {t('experts.remove.note')}
+                </small>
+              </section>
+              {!demo ? (
+                <details className="group mt-2 border-t border-hairline pt-1">
+                  <summary className={disclosure}>
+                    {t('experts.roots.summary')}
+                    <ChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      className="shrink-0 text-muted transition-transform duration-150 ease-standard group-open:rotate-180"
+                    />
+                  </summary>
+                  <p className="px-2 pb-2 text-caption leading-relaxed text-muted">
+                    {t('experts.roots.description')}
+                  </p>
+                  <ul className="flex flex-col gap-1 pb-2">
+                    {skillRoots.map((root) => (
+                      <li
+                        key={root}
+                        className="flex items-center gap-2 rounded-md bg-surface-secondary px-2.5 py-1.5"
+                      >
+                        <span
+                          className="min-w-0 flex-1 truncate text-caption text-muted"
+                          title={root}
+                        >
+                          {root === catalog.builtinSkillRoot ? t('experts.roots.builtin') : root}
+                        </span>
+                        {root !== catalog.builtinSkillRoot ? (
+                          <IconButton
+                            size="xs"
+                            aria-label={t('experts.roots.removeLabel', { path: root })}
+                            onPress={() => onSkillRoots(skillRoots.filter((item) => item !== root))}
+                          >
+                            <Trash2 size={13} aria-hidden="true" />
+                          </IconButton>
+                        ) : (
+                          <small className="shrink-0 text-micro text-muted">
+                            {t('experts.roots.builtinTag')}
+                          </small>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <PathPicker
+                    value=""
+                    kind="skill-directory"
+                    onChange={(path) => {
+                      if (path && !skillRoots.includes(path)) onSkillRoots([...skillRoots, path]);
+                    }}
+                  />
+                </details>
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 py-16 text-center">
+              <span className="grid size-11 place-items-center rounded-xl border border-hairline bg-surface-secondary text-muted">
+                <Bot size={20} strokeWidth={1.5} aria-hidden="true" />
+              </span>
+              <p className="max-w-72 text-caption leading-relaxed text-muted">
+                {t('experts.empty')}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

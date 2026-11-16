@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { EditableExpert } from './components/ExpertSettings';
+import i18n from './i18n';
 
 /** The example workspace owns a session-only draft; it never reaches /settings. */
 export function useDemoExperts() {
@@ -17,7 +18,7 @@ export function useDemoExperts() {
     apply(value: EditableExpert[]) {
       setBaseline(value);
       setDraft(null);
-      setNotice('示例改动已应用，仅在本次示例会话生效。');
+      setNotice(i18n.t('errors.demoApplied'));
     },
     reset() {
       setDraft(null);

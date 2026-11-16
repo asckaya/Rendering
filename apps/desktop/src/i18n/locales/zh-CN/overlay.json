@@ -1,0 +1,43 @@
+{
+  "close": "关闭",
+  "catalog": {
+    "loading": "正在读取配置…",
+    "error": "配置暂时无法读取，请重新打开客户端。",
+    "retry": "重新读取"
+  },
+  "experts": {
+    "title": "专家团队"
+  },
+  "workflow": {
+    "title": "协作流程",
+    "description": "查看团队的配置与分工。实际执行进度显示在对话中。",
+    "demoConfig": "示例配置",
+    "disabled": "已停用",
+    "steps": "{{count}} 个启用步骤",
+    "empty": "尚未配置协作流程。"
+  },
+  "project": {
+    "title": "新建项目",
+    "description": "给相关的设计一个共同的地方。",
+    "name": "项目名称",
+    "placeholder": "例如：品牌官网",
+    "nameError": "名称需要包含文字或数字。",
+    "exists": "已有同名项目，请换一个名称。",
+    "hint": "开始设计后，运行与产物会归入这个项目。",
+    "create": "创建项目"
+  },
+  "commands": {
+    "title": "搜索与命令",
+    "ariaLabel": "搜索任务或输入命令",
+    "placeholder": "搜索任务，或输入命令…",
+    "noResults": "没有找到“{{query}}”，换个关键词试试。",
+    "loadMore": "载入更早的任务",
+    "select": "选择",
+    "open": "打开",
+    "close": "关闭",
+    "new": "新建设计",
+    "experts": "查看专家团队",
+    "workflow": "查看工作流",
+    "settings": "打开设置"
+  }
+}

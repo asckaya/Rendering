@@ -1,0 +1,16 @@
+{
+  "http": "服务返回 {{status}}，请稍后重试。",
+  "noEventStream": "服务未返回运行事件。",
+  "unavailable": "工作台暂时不可用。",
+  "unavailableHint": "工作台暂时不可用，请重新打开客户端，或先查看示例。",
+  "syncFailed": "{{count}} 个任务同步失败：{{list}}",
+  "settingsConflict": "偏好已在其他位置更新。请先撤销本地修改，再读取最新偏好。",
+  "settingsSaved": "已保存，新的设计会使用这些偏好。",
+  "modelMissing": "正在编辑的模型已不存在",
+  "modelName": "请为模型填写一个不重复的名称。",
+  "credentialSaved": "连接密钥已保存。",
+  "artifactRead": "暂时无法读取交付文件。",
+  "draftMissing": "待提交的需求草稿不存在",
+  "desktopOnly": "请在桌面客户端中查看技能来源。",
+  "demoApplied": "示例改动已应用，仅在本次示例会话生效。"
+}

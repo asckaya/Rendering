@@ -76,20 +76,6 @@ declare global {
   }
 }
 
-export const statusLabels = {
-  queued: '排队中',
-  running: '正在设计',
-  done: '已完成',
-  failed: '运行失败',
-  cancelled: '已停止',
-};
-export function duration(ms: number | null) {
-  if (ms === null) return '进行中';
-  return ms < 60_000
-    ? `${Math.max(1, Math.round(ms / 1000))} 秒`
-    : `${Math.floor(ms / 60_000)} 分 ${Math.round((ms % 60_000) / 1000)} 秒`;
-}
-
 export function download(name: string, contents: string | Uint8Array, type = 'text/plain') {
   const data = typeof contents === 'string' ? contents : new Uint8Array(contents).buffer;
   const url = URL.createObjectURL(new Blob([data], { type }));

@@ -1,23 +1,24 @@
+import { Checkbox, CheckboxGroup, Radio, RadioGroup } from '@heroui/react';
 import {
   ArrowDown,
   ArrowUpRight,
   Check,
-  CheckCheck,
   ChevronDown,
   ChevronRight,
   CircleAlert,
-  Code2,
   Copy,
   FileCode2,
   FileJson2,
   FileText,
   RotateCcw,
-  Sparkles,
-  TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { type Artifact, duration, type RenderingEvent, type RunView, statusLabels } from '../types';
+import { useTranslation } from 'react-i18next';
+import { duration } from '../lib/format';
+import type { Artifact, RenderingEvent, RunView } from '../types';
 import { BrandMark as Mark } from './BrandMark';
+import { RunActivity } from './RunActivity';
+import { Button, IconButton, Textarea } from './ui';
 
 type QuestionEvent = Extract<RenderingEvent, { type: 'question:asked' }>;
 
@@ -28,42 +29,35 @@ function QuestionForm({
   question: QuestionEvent;
   onAnswer: (answers: Record<string, string>) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       question.questions
         .filter((item) => item.default)
-        .map((item) => [item.id, item.default ?? '']),
+        .map((item) => [item.id, item.default as string]),
     ),
   );
   const [later, setLater] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const valid = question.questions.every((item) => !item.required || answers[item.id]?.trim());
+
   if (later)
     return (
-      <button type="button" className="question-later" onClick={() => setLater(false)}>
-        <CircleAlert size={16} />
-        {question.questions.length} 个待回答问题
-        <ChevronDown size={14} />
+      <button
+        type="button"
+        className="mt-4 flex h-9 w-full items-center gap-2 rounded-lg border border-hairline bg-surface px-3 text-caption text-muted transition-colors hover:bg-surface-secondary hover:text-foreground"
+        onClick={() => setLater(false)}
+      >
+        <CircleAlert size={14} />
+        {t('conversation.questionsPending', { count: question.questions.length })}
+        <ChevronDown size={13} className="ml-auto opacity-70" />
       </button>
     );
+
   return (
     <form
-      className="question-form"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          setLater(true);
-        }
-        if (
-          (event.metaKey || event.ctrlKey) &&
-          event.key === 'Enter' &&
-          !event.nativeEvent.isComposing
-        ) {
-          event.preventDefault();
-          if (valid && !saving) event.currentTarget.requestSubmit();
-        }
-      }}
+      className="mt-5 rounded-xl border border-hairline bg-surface p-4"
       onSubmit={async (event) => {
         event.preventDefault();
         if (!valid || saving) return;
@@ -78,228 +72,99 @@ function QuestionForm({
         }
       }}
     >
-      <div className="question-heading">
-        <span className="question-symbol">
-          <Sparkles size={16} />
+      <div className="flex items-start gap-2.5">
+        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-soft-foreground">
+          <CircleAlert size={13} />
         </span>
-        <div>
-          <strong>{question.title}</strong>
-          <small>你的选择会帮助我们确定设计方向。</small>
+        <div className="min-w-0">
+          <strong className="block text-label font-medium text-foreground">{question.title}</strong>
+          <small className="mt-0.5 block text-micro leading-relaxed text-muted">
+            {t('conversation.answeringHelp')}
+          </small>
         </div>
       </div>
+
       {question.questions.map((item, index) => (
-        <fieldset key={item.id}>
-          <legend>
+        <fieldset className="mt-4 border-0 p-0" key={item.id}>
+          <legend className="text-caption font-medium text-foreground">
             {question.questions.length > 1 ? `${index + 1}. ` : ''}
             {item.label}
-            {!item.required ? <span className="muted">（可选）</span> : null}
+            {!item.required ? (
+              <span className="ml-1 font-normal text-muted">{t('conversation.optional')}</span>
+            ) : null}
           </legend>
           {item.type === 'text' ? (
-            <textarea
+            <Textarea
+              className="mt-2"
               maxLength={500}
               rows={3}
               value={answers[item.id] ?? ''}
-              placeholder={item.placeholder ?? '说说你的想法…'}
+              placeholder={item.placeholder ?? t('conversation.answerPlaceholder')}
               onChange={(event) => setAnswers({ ...answers, [item.id]: event.target.value })}
             />
+          ) : item.type === 'multi' ? (
+            <CheckboxGroup
+              aria-label={item.label}
+              value={(answers[item.id] ?? '').split('\n').filter(Boolean)}
+              onChange={(values) => setAnswers({ ...answers, [item.id]: values.join('\n') })}
+              className="mt-3 gap-2"
+            >
+              {item.options.map((option) => (
+                <Checkbox
+                  key={option}
+                  value={option}
+                  className="rounded-xl border border-hairline-strong bg-surface p-3 data-[selected]:border-accent/40 data-[selected]:bg-accent-soft"
+                >
+                  <Checkbox.Content className="items-center gap-3">
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <span className="text-label">{option}</span>
+                  </Checkbox.Content>
+                </Checkbox>
+              ))}
+            </CheckboxGroup>
           ) : (
-            item.options.map((option) => (
-              <label
-                className={`question-option ${(item.type === 'multi' ? (answers[item.id] ?? '').split('\n').includes(option) : answers[item.id] === option) ? 'checked' : ''}`}
-                key={option}
-              >
-                <input
-                  type={item.type === 'multi' ? 'checkbox' : 'radio'}
-                  name={item.id}
-                  checked={
-                    item.type === 'multi'
-                      ? (answers[item.id] ?? '').split('\n').includes(option)
-                      : answers[item.id] === option
-                  }
-                  onChange={(event) =>
-                    setAnswers({
-                      ...answers,
-                      [item.id]:
-                        item.type === 'multi'
-                          ? (event.target.checked
-                              ? [...(answers[item.id]?.split('\n').filter(Boolean) ?? []), option]
-                              : (answers[item.id] ?? '')
-                                  .split('\n')
-                                  .filter((value) => value !== option)
-                            ).join('\n')
-                          : option,
-                    })
-                  }
-                />
-                <span>{option}</span>
-              </label>
-            ))
+            <RadioGroup
+              aria-label={item.label}
+              value={answers[item.id] ?? ''}
+              onChange={(value) => setAnswers({ ...answers, [item.id]: value })}
+              className="mt-3 gap-2"
+            >
+              {item.options.map((option) => (
+                <Radio
+                  key={option}
+                  value={option}
+                  className="rounded-xl border border-hairline-strong bg-surface p-3 data-[selected]:border-accent/40 data-[selected]:bg-accent-soft"
+                >
+                  <Radio.Content className="items-center gap-3">
+                    <Radio.Control>
+                      <Radio.Indicator />
+                    </Radio.Control>
+                    <span className="text-label">{option}</span>
+                  </Radio.Content>
+                </Radio>
+              ))}
+            </RadioGroup>
           )}
         </fieldset>
       ))}
+
       {error ? (
-        <p role="alert" className="form-error">
+        <p className="mt-3 text-caption text-danger" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="question-actions">
-        <button type="button" className="text-button" onClick={() => setLater(true)}>
-          稍后回答
-        </button>
-        <button type="submit" className="primary-button" disabled={!valid || saving}>
-          {saving ? '提交中…' : '提交并继续'}
-          <ArrowUpRight size={15} />
-        </button>
+      <div className="mt-4 flex items-center justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onPress={() => setLater(true)}>
+          {t('conversation.answerLater')}
+        </Button>
+        <Button type="submit" variant="ink" size="sm" isDisabled={!valid || saving}>
+          {saving ? t('conversation.submitting') : t('conversation.submitAndContinue')}
+          <ArrowUpRight size={14} />
+        </Button>
       </div>
     </form>
-  );
-}
-
-function StepDetails({ events, showTech }: { events: RenderingEvent[]; showTech: boolean }) {
-  const starts = events.filter(
-    (event): event is Extract<RenderingEvent, { type: 'step:start' }> =>
-      event.type === 'step:start',
-  );
-  const unique = starts.filter(
-    (event, index) => starts.findIndex((item) => item.step === event.step) === index,
-  );
-  return (
-    <div className="step-details">
-      {unique.map((step) => {
-        const terminal = events.findLast(
-          (event) =>
-            (event.type === 'step:done' ||
-              event.type === 'step:fail' ||
-              event.type === 'step:skip') &&
-            event.step === step.step,
-        );
-        const isDone = terminal?.type === 'step:done';
-        const deltas = events
-          .filter(
-            (event): event is Extract<RenderingEvent, { type: 'agent:delta' }> =>
-              event.type === 'agent:delta' && event.step === step.step,
-          )
-          .map((event) => event.text)
-          .join('');
-        const tools = events.filter(
-          (event): event is Extract<RenderingEvent, { type: 'agent:tool' }> =>
-            event.type === 'agent:tool' && event.step === step.step,
-        );
-        return (
-          <details className="step-detail" key={step.step} open={!terminal || undefined}>
-            <summary>
-              <span
-                className={`step-shape ${isDone ? 'done' : terminal?.type === 'step:fail' ? 'failed' : terminal?.type === 'step:skip' ? 'skipped' : 'active'}`}
-              >
-                {isDone ? <Check size={11} /> : null}
-              </span>
-              <span>{step.title}</span>
-              <small className="step-time">
-                {terminal?.type === 'step:done'
-                  ? duration(terminal.ms)
-                  : terminal?.type === 'step:skip'
-                    ? '已跳过'
-                    : terminal?.type === 'step:fail'
-                      ? '未完成'
-                      : '进行中'}
-              </small>
-              <ChevronDown size={13} className="step-chevron" />
-            </summary>
-            {deltas ? (
-              <pre className="stream-text">
-                {deltas.replace(/<question-form\b[\s\S]*?(?:<\/question-form>|$)/g, '')}
-              </pre>
-            ) : (
-              <p className="step-summary">
-                {isDone
-                  ? '此步骤已完成。'
-                  : terminal?.type === 'step:fail'
-                    ? terminal.error
-                    : terminal?.type === 'step:skip'
-                      ? terminal.reason
-                      : '正在处理…'}
-              </p>
-            )}
-            {tools.length ? (
-              <details className="tool-group">
-                <summary>
-                  <Code2 size={13} />
-                  {tools.length} 次工具调用
-                  <ChevronRight size={12} />
-                </summary>
-                <div>
-                  {tools.map((tool, index) => (
-                    <code key={`${tool.name}-${index}`}>{tool.name}</code>
-                  ))}
-                </div>
-              </details>
-            ) : null}
-          </details>
-        );
-      })}
-      {events
-        .filter(
-          (event) =>
-            event.type === 'step:skip' && !starts.some((start) => start.step === event.step),
-        )
-        .map((event) =>
-          event.type === 'step:skip' ? (
-            <div className="skipped-step" key={event.step}>
-              {event.step} · 跳过 · {event.reason}
-            </div>
-          ) : null,
-        )}
-      {showTech ? (
-        <pre className="tech-events">
-          {events
-            .filter((event) => event.type === 'prompt:cache')
-            .map((event) => JSON.stringify(event))
-            .join('\n') || '暂无缓存事件。'}
-        </pre>
-      ) : null}
-    </div>
-  );
-}
-
-function ExecutionProgress({ view, onOpen }: { view: RunView; onOpen: () => void }) {
-  const steps = new Map<
-    string,
-    { title: string; status: 'running' | 'done' | 'failed' | 'skipped' }
-  >();
-  for (const event of view.events) {
-    if (event.type === 'step:start')
-      steps.set(event.step, { title: event.title, status: 'running' });
-    else if (
-      event.type === 'step:done' ||
-      event.type === 'step:fail' ||
-      event.type === 'step:skip'
-    ) {
-      const previous = steps.get(event.step);
-      steps.set(event.step, {
-        title: previous?.title ?? event.step,
-        status:
-          event.type === 'step:done' ? 'done' : event.type === 'step:fail' ? 'failed' : 'skipped',
-      });
-    }
-  }
-  if (!steps.size) return null;
-  return (
-    <button
-      type="button"
-      className="execution-progress"
-      onClick={onOpen}
-      aria-label="展开实际执行步骤"
-    >
-      <span className="execution-tracks">
-        {[...steps].map(([id, step]) => (
-          <i key={id} className={step.status} title={step.title} />
-        ))}
-      </span>
-      <span>
-        查看协作过程
-        <ChevronRight size={12} />
-      </span>
-    </button>
   );
 }
 
@@ -313,6 +178,7 @@ interface Props {
   previewOpen: boolean;
   controllable: boolean;
 }
+
 export function Conversation({
   view,
   artifacts,
@@ -320,16 +186,17 @@ export function Conversation({
   onAnswer,
   onRetry,
   showTech,
-  previewOpen,
   controllable,
 }: Props) {
-  const [stepsOpen, setStepsOpen] = useState(false);
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
+  // A finished run opens at its beginning; a live one keeps the latest step in view.
   const [following, setFollowing] = useState(
     view.record.status === 'running' || view.record.status === 'queued',
   );
   const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const { record, events } = view;
   const demo = record.id.startsWith('demo-');
   const question = events.findLast(
@@ -347,8 +214,6 @@ export function Conversation({
     !answered &&
     controllable &&
     (record.status === 'running' || record.status === 'queued');
-  const doneCount = events.filter((event) => event.type === 'step:done').length;
-  const latest = events.findLast((event) => event.type === 'step:start');
   const busy = controllable && (record.status === 'running' || record.status === 'queued');
   const detached = !controllable && (record.status === 'running' || record.status === 'queued');
   const delivered = events.findLast((event) => event.type === 'run:done');
@@ -362,32 +227,45 @@ export function Conversation({
   const primaryFile = deliveredNames.find((name) => name.endsWith('.html')) ?? deliveredNames[0];
   const primaryArtifact = artifacts.find((file) => file.name === primaryFile);
   const fileLabels: Record<string, string> = {
-    'tokens.json': '设计规范',
-    'report.md': '检查报告',
-    'conflicts.md': '协作分歧',
-    'design.json': '设计源',
+    'tokens.json': t('conversation.tokensSpec'),
+    'report.md': t('conversation.checkReport'),
+    'conflicts.md': t('conversation.conflictNotes'),
+    'design.json': t('conversation.designSource'),
   };
   const conclusion =
     record.status === 'done'
       ? hasFiles
-        ? '这一轮的结果已准备好。'
-        : '这一轮已完成。'
+        ? t('conversation.resultReady')
+        : t('conversation.roundCompleted')
       : record.status === 'cancelled'
-        ? '设计已停止。'
+        ? t('conversation.designStopped')
         : record.status === 'failed'
-          ? '这一轮暂时没能完成。'
+          ? t('conversation.roundFailed')
           : detached
-            ? '这条历史任务没有正在执行的进程。'
+            ? t('conversation.noProcess')
             : pending
-              ? '开始之前，想和你确认一下。'
+              ? t('conversation.waitingAnswer')
               : record.status === 'queued'
-                ? '已加入项目队列。'
-                : '团队正在根据任务协作处理。你可以随时展开查看实际执行的步骤。';
+                ? t('conversation.queued')
+                : t('conversation.expertsDone');
 
+  // While the reader stays at the bottom, new content and late layout (dock measurement, fonts)
+  // keep the latest state in view. Scrolling up releases the follow until they return.
   useEffect(() => {
-    if (following && busy && scroller.current)
-      scroller.current.scrollTop = scroller.current.scrollHeight;
+    const element = scroller.current;
+    if (following && element) element.scrollTop = element.scrollHeight;
   }, [events.length, following, busy]);
+  useEffect(() => {
+    const target = content.current;
+    if (!target) return;
+    const observer = new ResizeObserver(() => {
+      const element = scroller.current;
+      if (following && element) element.scrollTop = element.scrollHeight;
+    });
+    // Border-box matters: the dock's measured height arrives as padding, which the content box ignores.
+    observer.observe(target, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, [following]);
 
   async function copy() {
     try {
@@ -400,10 +278,11 @@ export function Conversation({
       setCopyError(error instanceof Error ? error.message : String(error));
     }
   }
+
   return (
-    <div className={`conversation ${previewOpen ? 'with-preview' : ''}`}>
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div
-        className="conversation-scroll"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
         ref={scroller}
         onScroll={() => {
           const element = scroller.current;
@@ -411,218 +290,218 @@ export function Conversation({
             setFollowing(element.scrollHeight - element.scrollTop - element.clientHeight < 80);
         }}
       >
-        <div className="conversation-content">
+        <div
+          ref={content}
+          className="scene-enter mx-auto w-full max-w-[748px] px-8 pb-[calc(28px_+_var(--composer-dock,0px))] pt-7"
+        >
           {demo ? (
-            <div className="demo-indicator">
-              <span className="mini-dot" />
-              演示任务 · 不会调用模型或消耗额度
+            <div className="mb-6 flex items-center gap-1.5 text-micro text-muted">
+              <span className="size-1 rounded-full bg-accent" />
+              {t('conversation.demoIndicator')}
             </div>
           ) : null}
-          <div className="user-message">
-            <p>{record.input}</p>
+
+          <div className="mb-8 rounded-xl border border-hairline bg-surface-secondary px-5 py-4">
+            <p className="whitespace-pre-wrap text-body text-foreground">
+              {record.id === 'demo-airline'
+                ? t('conversation.demoRequestAirline')
+                : record.id === 'demo-question'
+                  ? t('conversation.demoRequestPortfolio')
+                  : record.input}
+            </p>
           </div>
-          <article className="assistant-message">
-            <div className="assistant-name">
-              <Mark size={25} />
-              <strong>Rendering</strong>
-              <span>设计伙伴</span>
+
+          <article>
+            <div className="mb-5 flex items-center gap-2.5">
+              <Mark size={20} />
+              <strong className="text-label font-semibold tracking-[-0.01em]">Rendering</strong>
+              <span className="text-micro text-muted">{t('conversation.designPartner')}</span>
             </div>
-            <h2>{conclusion}</h2>
+
+            <h2 className="text-balance text-title font-semibold leading-snug tracking-[-0.018em]">
+              {conclusion}
+            </h2>
             {record.status === 'done' && hasFiles ? (
-              <p className="assistant-intro">
-                {demo
-                  ? '我以东航的品牌红为点睛，用更轻盈的留白和自然色彩，让航班预订与旅行灵感各得其所。'
-                  : '这一轮的设计与检查已完成。你可以打开交付文件查看结果，或描述想调整的地方，开始下一轮。'}
+              <p className="mt-2 max-w-[620px] text-pretty text-body leading-[1.75] text-muted">
+                {demo ? t('conversation.demoAirlineConclusion') : t('conversation.doneConclusion')}
               </p>
             ) : busy ? (
-              <p className="assistant-intro">
+              <p className="mt-2 max-w-[620px] text-pretty text-body leading-[1.75] text-muted">
                 {pending
-                  ? '这个选择会影响页面的整体表达。选一个更接近你想法的方向就好。'
+                  ? t('conversation.answeringHelp')
                   : record.status === 'queued'
-                    ? '同一项目的上一轮结束后，会自动开始这一轮设计。'
-                    : '团队会依次理解需求、制定视觉方案、实现页面，再一起检查细节。你可以随时展开查看进度。'}
+                    ? t('conversation.queued')
+                    : t('conversation.busyIntro')}
               </p>
             ) : (
-              <p className="assistant-intro">
+              <p className="mt-2 max-w-[620px] text-pretty text-body leading-[1.75] text-muted">
                 {detached
-                  ? '客户端已不再执行这条旧任务。你可以查看已记录的步骤，或将需求填回输入框后重新发起。'
+                  ? t('conversation.noProcess')
                   : record.status === 'cancelled'
-                    ? '已保留停止前的内容。准备好以后，可以重新发起一轮设计。'
+                    ? t('conversation.designStopped')
                     : record.status === 'done'
-                      ? demo
-                        ? '澄清表单的演示已完成。真实运行会根据你的选择，继续后面的页面设计。'
-                        : '这一轮已完成，当前没有可预览的文件。你可以展开步骤查看详情。'
-                      : record.error || '你可以调整需求，再试一次。'}
+                      ? t('conversation.roundCompleted')
+                      : record.error || t('conversation.retryHint')}
               </p>
             )}
-            <div className="process-card">
-              <button
-                type="button"
-                className="process-summary"
-                onClick={() => setStepsOpen(!stepsOpen)}
-                aria-expanded={stepsOpen}
-              >
-                <span className={`process-icon ${busy ? 'processing' : ''}`}>
-                  {record.status === 'done' ? (
-                    <CheckCheck size={17} />
-                  ) : record.status === 'failed' ? (
-                    <TriangleAlert size={17} />
-                  ) : (
-                    <Sparkles size={17} />
-                  )}
-                </span>
-                <span>
-                  {pending
-                    ? '等待你的选择'
-                    : record.status === 'done'
-                      ? demo && !hasFiles
-                        ? '澄清演示已完成'
-                        : '专家团队已完成协作'
-                      : latest?.type === 'step:start'
-                        ? latest.title
-                        : statusLabels[record.status]}
-                  <small>
-                    {record.status === 'done'
-                      ? `${doneCount} 个步骤 · ${duration(record.durationMs)}`
-                      : `${doneCount} 个步骤已完成`}
-                  </small>
-                </span>
-                <ChevronDown size={15} className={stepsOpen ? 'rotate' : ''} />
-              </button>
-              <ExecutionProgress view={view} onOpen={() => setStepsOpen(!stepsOpen)} />
-              {stepsOpen ? <StepDetails events={events} showTech={showTech} /> : null}
-            </div>
+
+            <RunActivity view={view} showTech={showTech} controllable={controllable} />
+
             {pending ? (
               <QuestionForm key={question.formId} question={question} onAnswer={onAnswer} />
             ) : answered ? (
-              <div className="answered-note">
-                <Check size={14} />
+              <div className="mt-4 flex items-center gap-1.5 text-caption text-success">
+                <Check size={13} />
                 {events.some(
                   (event) =>
                     event.type === 'question:answered' && event.formId === question?.formId,
                 )
-                  ? '已收到你的选择，设计方向已对齐。'
-                  : '澄清已跳过，按已有需求继续。'}
+                  ? t('conversation.answeredAligned')
+                  : t('conversation.skippedContinue')}
               </div>
             ) : null}
+
             {record.status === 'done' && hasFiles ? (
               <>
                 {demo ? (
-                  <div className="design-notes">
-                    <h3>这次设计的几个重点</h3>
-                    <ul>
-                      <li>
-                        <strong>品牌感，更克制。</strong>{' '}
-                        让东航红出现在关键操作上，保留熟悉的品牌辨识度。
-                      </li>
-                      <li>
-                        <strong>预订，一步到位。</strong> 搜索区前置，减少找到航班前的操作。
-                      </li>
-                      <li>
-                        <strong>给旅行一点想象。</strong> 用目的地卡片，把功能与出发的期待连起来。
-                      </li>
+                  <div className="mt-6">
+                    <h3 className="text-label font-medium">{t('conversation.highlights')}</h3>
+                    <ul className="mt-2.5 flex flex-col gap-1.5">
+                      {(['brand', 'booking', 'journey'] as const).map((item) => (
+                        <li
+                          key={item}
+                          className="relative pl-3.5 text-body leading-[1.85] text-muted before:absolute before:left-0 before:top-[0.62em] before:size-[3px] before:rounded-full before:bg-muted/50"
+                        >
+                          <strong className="font-medium text-foreground">
+                            {t(`conversation.highlight.${item}.title`)}
+                          </strong>{' '}
+                          {t(`conversation.highlight.${item}.body`)}
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 ) : null}
+
                 <button
                   type="button"
-                  className="artifact-card"
+                  className="group mt-5 flex w-full items-center gap-3.5 rounded-xl border border-hairline bg-surface p-3 text-left transition-[background-color,border-color] duration-150 hover:border-hairline-strong hover:bg-surface-secondary"
                   onClick={() => onArtifact(primaryFile)}
                 >
-                  <span className="file-icon">
-                    <FileCode2 size={24} strokeWidth={1.5} />
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-hairline bg-surface-secondary text-muted transition-colors group-hover:text-foreground">
+                    <FileCode2 size={19} strokeWidth={1.6} />
                   </span>
-                  <span>
-                    <strong>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-label font-medium">
                       {demo
-                        ? '东方航空 · 官网首页'
+                        ? t('nav.demoAirline')
                         : primaryFile?.endsWith('.html')
-                          ? '查看生成页面'
+                          ? t('conversation.openPreview')
                           : primaryFile}
-                    </strong>
-                    <small>
-                      {primaryFile}
+                    </span>
+                    <small className="mt-0.5 flex items-center gap-1.5 text-micro text-muted">
+                      <span>{primaryFile}</span>
                       {primaryArtifact ? (
                         <>
-                          {' '}
-                          <span>·</span> {(primaryArtifact.bytes / 1024).toFixed(1)} KB
+                          <span className="opacity-50">·</span>
+                          <span>{(primaryArtifact.bytes / 1024).toFixed(1)} KB</span>
                         </>
                       ) : null}
                     </small>
                   </span>
-                  <ArrowUpRight size={18} />
+                  <span className="flex shrink-0 items-center gap-1 text-caption text-muted transition-colors group-hover:text-foreground">
+                    {t('workspace.preview')}
+                    <ArrowUpRight size={13} />
+                  </span>
                 </button>
-                <div className="attachment-row">
-                  {deliveredNames
-                    .filter((name) => name !== primaryFile)
-                    .map((name) => (
-                      <button type="button" key={name} onClick={() => onArtifact(name)}>
-                        {name.endsWith('.json') ? <FileJson2 size={15} /> : <FileText size={15} />}
-                        {fileLabels[name] ?? name}
-                        <ArrowUpRight size={12} />
-                      </button>
-                    ))}
-                </div>
+
+                {deliveredNames.filter((name) => name !== primaryFile).length ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {deliveredNames
+                      .filter((name) => name !== primaryFile)
+                      .map((name) => (
+                        <button
+                          type="button"
+                          key={name}
+                          onClick={() => onArtifact(name)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-caption text-muted transition-colors hover:border-hairline-strong hover:text-foreground"
+                        >
+                          {name.endsWith('.json') ? (
+                            <FileJson2 size={13} strokeWidth={1.7} />
+                          ) : (
+                            <FileText size={13} strokeWidth={1.7} />
+                          )}
+                          <span>{fileLabels[name] ?? name}</span>
+                        </button>
+                      ))}
+                  </div>
+                ) : null}
+
                 {record.summary && deliveredNames.includes('report.md') ? (
                   <button
                     type="button"
-                    className="check-summary"
+                    className="mt-2 flex h-8 items-center gap-2 rounded-lg px-1 text-caption transition-colors hover:text-foreground"
                     onClick={() => onArtifact('report.md')}
                   >
-                    <Check size={14} />
-                    {record.summary.pass} 项检查通过
+                    <Check size={13} className="text-success" />
+                    <span className="text-success">
+                      {t('conversation.checksPassed', { count: record.summary.pass })}
+                    </span>
                     {record.summary.warn ? (
                       <>
-                        <span className="check-separator">·</span>
-                        <span className="warning-text">{record.summary.warn} 项待确认</span>
+                        <span className="text-muted/50">·</span>
+                        <span className="text-warning">
+                          {t('conversation.checksWarn', { count: record.summary.warn })}
+                        </span>
                       </>
                     ) : null}
                     {record.summary.fail ? (
                       <>
-                        <span className="check-separator">·</span>
-                        <span className="failure-text">{record.summary.fail} 项未通过</span>
+                        <span className="text-muted/50">·</span>
+                        <span className="text-danger">
+                          {t('conversation.checksFail', { count: record.summary.fail })}
+                        </span>
                       </>
                     ) : null}
-                    <ChevronRight size={13} />
+                    <ChevronRight size={12} className="text-muted" />
                   </button>
                 ) : null}
-                <p className="closing-text">
-                  {demo
-                    ? '你可以在右侧预览页面，也可以告诉我哪里还想再打磨。'
-                    : '打开预览看看吧。需要调整时，直接在下面告诉我。'}
+
+                <p className="mt-5 text-caption leading-[1.8] text-muted">
+                  {t('conversation.closingPrompt')}
                 </p>
               </>
             ) : record.status === 'failed' || record.status === 'cancelled' ? (
-              <button type="button" className="secondary-button" onClick={onRetry}>
-                <RotateCcw size={15} />
-                编辑后重试
-              </button>
+              <Button className="mt-4" variant="outline" size="sm" onPress={onRetry}>
+                <RotateCcw size={13} />
+                {t('conversation.retryEdit')}
+              </Button>
             ) : null}
+
             {!busy ? (
-              <div className="message-actions">
-                <button
-                  type="button"
-                  className="icon-button"
-                  title={copied ? '已复制' : '复制结果摘要'}
-                  aria-label="复制结果摘要"
-                  onClick={copy}
+              <div className="mt-4 flex items-center gap-0.5">
+                <IconButton
+                  size="xs"
+                  title={copied ? t('conversation.copied') : t('conversation.copySummary')}
+                  aria-label={t('conversation.copySummary')}
+                  onPress={copy}
                 >
-                  {copied ? <Check size={15} /> : <Copy size={15} />}
-                </button>
-                <button
-                  type="button"
-                  className="icon-button"
-                  title="将需求填回输入框"
-                  aria-label="重新编辑需求"
-                  onClick={onRetry}
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                </IconButton>
+                <IconButton
+                  size="xs"
+                  title={t('conversation.refillInput')}
+                  aria-label={t('conversation.refillInput')}
+                  onPress={onRetry}
                 >
-                  <RotateCcw size={15} />
-                </button>
-                <span>{duration(record.durationMs)}</span>
+                  <RotateCcw size={13} />
+                </IconButton>
+                <span className="ml-1.5 text-micro text-muted">
+                  {duration(record.durationMs, t)}
+                </span>
               </div>
             ) : null}
             {copyError ? (
-              <p className="form-error" role="alert">
+              <p className="mt-2 text-caption text-danger" role="alert">
                 {copyError}
               </p>
             ) : null}
@@ -632,11 +511,11 @@ export function Conversation({
       {!following && busy ? (
         <button
           type="button"
-          className="jump-latest secondary-button"
+          className="absolute bottom-[calc(var(--composer-dock,0px)+14px)] left-1/2 z-10 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 text-caption text-muted shadow-[0_8px_24px_rgb(0_0_0/0.12)] transition-colors hover:text-foreground"
           onClick={() => setFollowing(true)}
         >
-          <ArrowDown size={14} />
-          回到最新进度
+          <ArrowDown size={13} />
+          {t('conversation.backToLatest')}
         </button>
       ) : null}
     </div>

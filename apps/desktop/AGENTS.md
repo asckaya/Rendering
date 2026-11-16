@@ -15,7 +15,8 @@ This file lives in `apps/desktop/` and adds renderer and Electron rules to the r
 - Target the modern Chromium, React 19 and strict TypeScript that the pinned Electron provides. Prefer native `dialog`, customizable `select`, `inert`, native form validation, container queries, flex/grid, `clamp()` and CSS semantic variables.
 - No legacy-browser polyfills, compatibility shells or double render trees. Check current official APIs, installed types and actual need before adding a dependency; do not replace a native control with a heavy component library.
 - Design component state and effects around real lifecycles. Requests must not let late responses overwrite a newer selection; cancellation, failure and cleanup are explicit, and no empty catch silences errors.
-- Extract shared tokens and semantic components; do not invent a generic configuration engine for two slightly similar call sites. Keep style layers clear, edit the original rule and delete obsolete overrides instead of appending ever-stronger selectors.
+- Styling is one system: Tailwind CSS v4 utilities over the CSS-first tokens in `src/styles.css`, with HeroUI v3 (React Aria) supplying interactive primitives. `src/components/ui/` holds the only shared wrappers (`Button`, `IconButton`, `Kbd`, `Segmented`, `Textarea`, `Select`, `LanguageSwitcher`). No second stylesheet layer, no hand-written `.component-x` blocks, and no hard-coded colours, radii or durations in components.
+- Extract shared tokens and semantic components; do not invent a generic configuration engine for two slightly similar call sites. Edit the original token and delete obsolete overrides instead of appending ever-stronger selectors.
 
 ## Visuals, layout and motion
 
@@ -31,7 +32,7 @@ This file lives in `apps/desktop/` and adds renderer and Electron rules to the r
 ## Native window, controls and accessibility
 
 - Reserve space for the traffic lights and mark every interactive element no-drag. While a drawer or dialog is open, the title bar behind it stops contributing a drag region; z-index does not replace this.
-- Plain selects keep `<select>` labels, keyboard, `required` and `disabled`, and use the native picker icon — never two arrows. Multi-select skills use search plus checkboxes; never hand-write a name and pretend it exists.
+- Single-choice fields use the shared HeroUI v3 `Select` with a value-based options contract, labels, keyboard selection, required/disabled semantics and one indicator. Popovers inside a native dialog portal into that dialog to preserve top-layer hit-testing. Multi-select skills use search plus checkboxes; never hand-write a name and pretend it exists.
 - Modals use `showModal()` with a single title; the background is inert and focus enters, stays and is restored. Esc acts on the topmost picker or layer and never cascades through several dialogs.
 - Settings categories and file tabs use roving tabindex with correct ARIA wiring and arrow keys. Actions that appear on hover must also be visible on keyboard focus.
 - Never send or submit a model name during IME composition; plain Enter inserts a newline or commits locally, and only an explicit shortcut submits the task.
@@ -60,4 +61,4 @@ Run `pnpm desktop:build` from the repository root and the relevant root checks f
 - Motion and surfaces: normal and reduced motion; watch real timing and hit-testing beyond static screenshots.
 - Behaviour: settings dirty/validation/conflict/reopen, task draft isolation, clarification, file load errors, history snapshots and skill install states.
 
-Keep the screenshots the spec asks for and record size, theme and data mode. A DOM click succeeding, an AX tree containing a button or a CSS rule existing does not prove usability — if the tooling cannot send real input, report the check as unverified. UI verification never calls a real model; E2E scheduling follows the root rules.
+Keep screenshots locally in the ignored `design/qa/` directory and record size, theme and data mode; do not commit screenshots or raw inspection data. A DOM click succeeding, an AX tree containing a button or a CSS rule existing does not prove usability — if the tooling cannot send real input, report the check as unverified. UI verification never calls a real model; E2E scheduling follows the root rules.

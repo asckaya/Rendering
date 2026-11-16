@@ -1,6 +1,7 @@
 import type { EditableSettings, SettingsSnapshot } from '@rendering/backend/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from './api';
+import i18n from './i18n';
 
 export function useSettings(connected: boolean) {
   const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
@@ -30,7 +31,7 @@ export function useSettings(connected: boolean) {
             : previous,
         );
         if (result.revision !== lastSnapshot.current.revision)
-          setError('偏好已在其他位置更新。请先撤销本地修改，再读取最新偏好。');
+          setError(i18n.t('errors.settingsConflict'));
         return;
       }
       lastSnapshot.current = result;
@@ -67,7 +68,7 @@ export function useSettings(connected: boolean) {
       setDraft(result.settings);
       lastSnapshot.current = result;
       unsaved.current = false;
-      setNotice('已保存，新的设计会使用这些偏好。');
+      setNotice(i18n.t('errors.settingsSaved'));
       return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -78,12 +79,12 @@ export function useSettings(connected: boolean) {
   }
   function renameModel(index: number, next: string) {
     const model = draft?.models?.[index];
-    if (!model) throw new Error('正在编辑的模型已不存在');
+    if (!model) throw new Error(i18n.t('errors.modelMissing'));
     if (
       !next.trim() ||
       draft?.models?.some((item, position) => position !== index && item.alias === next)
     ) {
-      setError('请为模型填写一个不重复的名称。');
+      setError(i18n.t('errors.modelName'));
       return;
     }
     const previous = model.alias;
@@ -115,7 +116,7 @@ export function useSettings(connected: boolean) {
           }
         : value,
     );
-    setNotice('连接密钥已保存。');
+    setNotice(i18n.t('errors.credentialSaved'));
   }
   return {
     snapshot,

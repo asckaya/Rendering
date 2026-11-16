@@ -1,0 +1,84 @@
+{
+  "viewLabel": "Expert team view",
+  "views": {
+    "experts": "Experts",
+    "teams": "Teams"
+  },
+  "hint": "Configure team members and their responsibilities here",
+  "demoHint": "Demo editing · real settings stay untouched",
+  "loading": "Loading expert settings…",
+  "loadError": "Expert settings have not been loaded.",
+  "reload": "Reload",
+  "empty": "Start with one expert and build a team of your own.",
+  "validation": {
+    "title": "Enter the expert name.",
+    "brief": "Enter the responsibilities."
+  },
+  "list": {
+    "title": "Experts",
+    "selectLabel": "Select an expert to edit",
+    "unnamed": "Untitled expert",
+    "meta": "{{count}} skills · {{model}}",
+    "defaultModel": "Default model",
+    "add": "New expert",
+    "newTitle": "New expert"
+  },
+  "editor": {
+    "subtitle": "Assign expertise, a model and skills."
+  },
+  "fields": {
+    "title": "Expert name (required)",
+    "brief": "Responsibilities (required)",
+    "briefHint": "Describe what this expert owns and what to focus on when finishing the task.",
+    "model": "Model",
+    "thinking": "Reasoning effort"
+  },
+  "thinking": {
+    "inherit": "Follow default",
+    "off": "Off",
+    "minimal": "Minimal",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High"
+  },
+  "skills": {
+    "title": "Skills",
+    "manage": "Manage library",
+    "pickerLabel": "Expert skills"
+  },
+  "tools": {
+    "summary": "Allowed design tools",
+    "demo": "The demo does not connect external design tools.",
+    "none": "No design tools available to configure.",
+    "connections": "Connections from the runtime: {{list}}",
+    "connectionsNone": "External connections are managed by the runtime."
+  },
+  "remove": {
+    "usage": "Used by “{{teams}}”. Adjust the workflow assignment before removing this expert.",
+    "separator": ", ",
+    "action": "Remove expert",
+    "note": "Every change can be undone before you save."
+  },
+  "roots": {
+    "summary": "Skill library sources",
+    "description": "Skills are read from these folders; after saving, experts and this design can choose them.",
+    "builtin": "Rendering built-in skills",
+    "builtinTag": "Built-in",
+    "removeLabel": "Remove skill folder {{path}}"
+  },
+  "teams": {
+    "meta": "{{count}} configured steps · {{target}}",
+    "empty": "No teams configured yet."
+  },
+  "footer": {
+    "dirtyDemo": "The demo draft is not applied and never touches real settings.",
+    "dirty": "Changes are not saved yet; closing keeps the draft.",
+    "demoIdle": "Try the editor; the demo draft stays in this session.",
+    "idle": "Saved settings apply to new designs; history and running tasks stay unchanged.",
+    "discardAndReload": "Discard and reload",
+    "reset": "Discard changes",
+    "save": "Save changes",
+    "saveDemo": "Apply demo changes",
+    "saving": "Saving…"
+  }
+}

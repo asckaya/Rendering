@@ -1,0 +1,43 @@
+{
+  "close": "Close",
+  "catalog": {
+    "loading": "Reading configuration…",
+    "error": "Configuration is unavailable. Reopen the app to try again.",
+    "retry": "Try again"
+  },
+  "experts": {
+    "title": "Expert team"
+  },
+  "workflow": {
+    "title": "Collaboration flow",
+    "description": "How the team is configured and who does what. Live progress appears in the conversation.",
+    "demoConfig": "Demo config",
+    "disabled": "Disabled",
+    "steps": "{{count}} active steps",
+    "empty": "No collaboration flow configured yet."
+  },
+  "project": {
+    "title": "New project",
+    "description": "Give related designs one shared home.",
+    "name": "Project name",
+    "placeholder": "e.g. Brand website",
+    "nameError": "Use at least one letter or number.",
+    "exists": "A project with that name already exists.",
+    "hint": "Runs and deliveries join this project once you start designing.",
+    "create": "Create project"
+  },
+  "commands": {
+    "title": "Search and commands",
+    "ariaLabel": "Search tasks or type a command",
+    "placeholder": "Search tasks, or type a command…",
+    "noResults": "Nothing matched “{{query}}”. Try another keyword.",
+    "loadMore": "Load earlier tasks",
+    "select": "Select",
+    "open": "Open",
+    "close": "Close",
+    "new": "New design",
+    "experts": "View expert team",
+    "workflow": "View collaboration flow",
+    "settings": "Open settings"
+  }
+}

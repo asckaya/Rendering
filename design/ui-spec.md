@@ -1,6 +1,6 @@
 # Rendering client spec
 
-Version 3.1 · 2026-11-15 · Acceptance baseline for the desktop client. Implementation status and open work live in [ui-review.md](ui-review.md). Product UI copy is Chinese; this document is written in English.
+Version 3.2 · 2026-11-16 · Acceptance baseline for the desktop client. Implementation status and open work live in [ui-review.md](ui-review.md). Product UI copy is Chinese; this document is written in English.
 
 This spec covers the Rendering application only: window, navigation, home, conversation, artifact preview, expert team, skill library, settings and per-task options. It does not describe the websites the agents generate, and it does not modify `design-systems/`, `design-templates/` or the bundled skills.
 
@@ -8,7 +8,9 @@ This spec covers the Rendering application only: window, navigation, home, conve
 
 Home helps start a design; the run view explains collaboration and receives answers; the delivery area lets people inspect the result, check evidence and leave targeted comments. The layout moves from “chat plus a file panel” to “artifact and collaboration in one studio”.
 
-Light theme uses a near-white canvas, cool grey navigation and dark text. Dark theme uses distinguishable charcoal layers. Primary actions use black-and-white contrast; brand blue is reserved for the mark and important selection. **No liquid glass, refraction, backdrop blur or coloured ambient gradients.**
+Light theme uses a near-white canvas, a slightly cooler grey navigation column and near-black text. Dark theme uses a near-black canvas with three clearly separated charcoal layers. Primary actions use black-and-white contrast; brand periwinkle blue (#5668E8 in the mark, `--accent` for interaction) is reserved for the mark, selection, focus and links. **No liquid glass, refraction, backdrop blur or coloured ambient gradients.**
+
+The client is styled with **Tailwind CSS v4 utilities over CSS-first tokens** plus **HeroUI v3** primitives (React Aria based) for interactive controls: buttons, fields, menus, popovers, tooltips, switches and checkboxes. HeroUI supplies behaviour and accessible state; every surface, spacing and typographic decision stays bespoke so the workbench does not read as a component-library demo. One styling system only: a screen never mixes legacy stylesheet classes with the new tokens, and components never hard-code a colour, radius or duration.
 
 The signature experience is inspectable, addressable delivery: the user knows which round they are looking at, which checks need confirmation, and can point at a region of the artifact to request a local change. Without service evidence there is no score, fixed stage count or success state.
 
@@ -21,7 +23,7 @@ The signature experience is inspectable, addressable delivery: the user knows wh
 | Main content | Continuous with the toolbar: no thick top band, no extra top whitespace, no rounded outer shell |
 | Conversation | Reading width capped at 760px; keeps its measure in split view; divider is draggable |
 | Artifact column | About 50% by default, bounded by actual space; file tabs (48px) and view toolbar (36px) stay inside the column |
-| Home | Core width 704–728px on one axis; short windows scroll naturally |
+| Home | Core width 840px including padding on one axis; short windows scroll naturally |
 | Dialogs | Settings capped at 860×650px; title, categories and footer stay visible, body scrolls |
 
 Traffic lights occupy roughly 88×48px in the top-left; no web controls go there. While an overlay is open the drag region behind it must not capture the pointer. Window defaults and restore behaviour stay in the main process.
@@ -36,52 +38,62 @@ UI text uses system fonts plus the bundled local Geist assets; Chinese falls bac
 
 | Role | Size / line height | Weight |
 | --- | --- | --- |
-| Home title | 30–32 / 42px | 500–600 |
-| Dialog title, main conclusion | 20 / 28px | 600 |
-| Body, primary input | 16 / 26–28px | 400 |
-| Navigation, labels, buttons | 15 / 22px | 400–550 |
+| Home typewriter title | 28–36 / 1.35 | 600 |
+| Page title, main conclusion | 24 / 1.35 | 600 |
+| Dialog title, section heading | 18 / 1.5 | 600 |
+| Body, primary input | 15 / 26px | 400 |
+| Navigation, labels, buttons | 14 / 21px | 400–550 |
 | Supporting copy | 14 / 21px | 400 |
-| Time, source, file size | 13 / 20px | 400 |
+| Time, source, file size | 12 / 18px | 400 |
 
 Narrow windows change layout; they never scale the whole application down. Important errors and help text never drop to micro sizes.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| canvas | `#FFFFFF` | `#202124` |
-| sidebar | `#F6F6F7` | `#191A1C` |
-| surface | `#F3F3F5` | `#2B2C30` |
-| raised | `#FFFFFF` | `#292A2E` |
-| hover | `#E9E9EC` | `#35363B` |
-| text | `#242424` | `#ECECEC` |
-| secondary | `#626262` | `#B8B8B8` |
-| muted | `#666666` | `#AAAAAA` |
-| line | `#00000010` | `#FFFFFF12` |
-| line-strong | `#00000020` | `#FFFFFF1A` |
+| canvas (`--background`) | `#FFFFFF` | `#151518` |
+| sidebar | `#F7F7F8` | `#101013` |
+| surface / raised (`--surface`) | `#FFFFFF` | `#1D1D21` |
+| surface-secondary | `#F6F6F7` | `#232328` |
+| surface-tertiary / hover | `#EFEFF1` | `#2B2B31` |
+| default (quiet fill) | `#F1F1F3` | `#26262C` |
+| text (`--foreground`) | `#1A1A1D` | `#ECECEF` |
+| muted | `#70707A` | `#93939D` |
+| border | `#E5E5E9` | `#32323A` |
+| hairline / hairline-strong | `#00000006` / `#00000011` | `#FFFFFF07` / `#FFFFFF13` |
+| accent | `#4F5FD8` | `#8B98FF` |
+| success / warning / danger | `#2F7D5B` / `#9A6512` / `#BB3B33` | `#7CC4A1` / `#E0B075` / `#EF918A` |
+
+Successful, waiting and failed states always pair their semantic colour with text or an icon; colour is never the only carrier. The active theme is one attribute on `<html>` (`data-theme="light|dark"`), so CSS, native form controls and the artifact iframe agree.
 
 Brand blue comes from the existing assets. Success, waiting and failure use the existing semantic colours and always pair with text or an icon.
 
 | Token | Value | Use |
 | --- | --- | --- |
 | radius-xs | 4px | shortcuts, micro labels, checkboxes |
-| radius-sm | 6px | menu rows, compact inline controls |
-| radius-md | 8px | buttons, fields, navigation rows, attachments, icon tiles |
-| radius-lg | 12px | process cards, file cards, menus, segmented control shells |
-| radius-xl | 16px | user messages, large icon tiles |
-| radius-2xl | 20px | composer, dialogs |
+| radius-sm | 8px | compact controls |
+| radius-md | 10px | compact tabs and icon controls |
+| radius-lg | 12px | navigation, buttons and compact cards |
+| radius-xl | 16px | fields, menus, cards and large icon tiles |
+| radius-2xl | 22px | composer and dialogs |
+| radius-3xl | 28px | large composed surfaces |
 
-Choose by role, then check padding. Nested edges stay close to concentric: 12px shell with 8px inner and about 4px separation; a two-layer input uses 20px outside, 16px inside, 4px apart. The default composer shows one visible shell; do not wrap it in a second grey frame. Avatars, send buttons, status dots and switches may stay circular; ordinary horizontal buttons and attachments are not pills. Conversation and preview columns have square outer edges; user messages use symmetric 16px. Settings body does not add another rounded card inside the dialog.
-
-![Radius system](assets/radius-system.png)
+Choose by role, then check padding. Nested edges stay close to concentric. The composer has one opaque shell; its textarea is borderless and its context/actions live inside the same shell. Avatars, send buttons and status dots remain circular. Conversation and preview columns keep square outer edges. Shared class merging explicitly recognises typography and shadow tokens so font sizes cannot erase text colours.
 
 ## 4. Home, conversation and artifact
 
-The home title invites, the input carries the main action. Project and team are input context; delivery and skill/rule options are per-task configuration with lower weight than the request. Suggestions only fill the draft and focus the field; they never send. The demo is labelled explicitly.
+The home title cycles through Rendering slogans with the requested typewriter effect and reserves its line height. A studio eyebrow, brief cards for website/dashboard/mobile directions and an explicitly labelled collaboration demo form one vertical composition. The home title invites, the input carries the main action. Project and team are input context; delivery and skill/rule options are per-task configuration with lower weight than the request. Suggestions only fill the draft and focus the field; they never send. The demo is labelled explicitly.
+
+The application grid owns one `minmax(0,1fr)` row, and navigation/history/content have explicit shrink boundaries. Only history and content scroll; the brand and settings stay fixed. The conversation composer is centred and capped at 700px even when preview is closed.
 
 The composer is a light outline with a small shadow at rest and a stronger edge on focus; do not stack a textarea outline on top. Rotating titles never push the input. Enter inserts a newline, ⌘/Ctrl+Enter sends, IME composition never triggers a send, and demo mode cannot send.
 
+Keyboard focus uses a 2px semantic outline that follows the focused surface's radius. Embedded composer/search inputs suppress their own HeroUI focus ring and delegate the indicator to their outer rounded surface. Native scroll regions use a rounded inset outline; disclosures inherit the shared radius. Keep the indicator visible in forced-colours mode rather than relying on box shadows alone.
+
 ![Studio layout proposal](assets/rendering-layout.png)
 
-Conversation renders requirements, collaboration, questions and delivery from real events. Process detail is summarised by default and expands into experts and steps; there is no fixed stage count and no per-token animation. New content stops auto-following once the user scrolls up.
+Expert team, workflow and skill library are full workspace pages reached through the sidebar. Settings and per-task choices use the shared dialog.
+
+Conversation renders requirements, collaboration, questions and delivery from real events. Activity cards show the latest Markdown output without opening a raw log, retain tool calls and separate repeated attempts. Explicit demo event replay is local to the demo card; real runs never use timed progress. Design token documents render actual palettes, type specimens, radii and spacing. Reports show the selected run summary only in its matching run scope, followed by the original Markdown evidence. Process detail is summarised by default and expands into experts and steps; there is no fixed stage count and no per-token animation. New content stops auto-following once the user scrolls up.
 
 The artifact column shows only the current manifest. File tabs are a compact segmented group where the active item differs by brightness and a light shadow. The second row holds device size, source, copy, refresh and comment controls; close is always reachable. The application theme styles the shell only and never inverts the artifact. The footer shows the real file name, size and download action.
 

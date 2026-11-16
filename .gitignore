@@ -12,7 +12,11 @@ out/
 .env
 .env.*
 !.env.example
+.npmrc
 *.log
+
+# Local UI screenshots and inspection data
+design/qa/
 
 # System files
 .DS_Store

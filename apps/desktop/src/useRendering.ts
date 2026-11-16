@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, stream } from './api';
 import { demoQuestion, demoRun } from './demo';
+import i18n from './i18n';
 import type {
   ActiveRun,
   ComposerActivity,
@@ -51,7 +52,7 @@ export function useRendering() {
   const refresh = useCallback(async () => {
     try {
       const health = await api.health();
-      if (!health.ok) throw new Error('工作台暂时不可用。');
+      if (!health.ok) throw new Error(i18n.t('errors.unavailable'));
       setConnected(true);
       setConnectionError('');
       const [next, live] = await Promise.all([api.runs(historyLimit), api.active()]);
@@ -70,7 +71,10 @@ export function useRendering() {
       const failed = results.filter((result) => result.status === 'rejected');
       if (failed.length)
         setConnectionError(
-          `${failed.length} 个任务同步失败：${failed.map((result) => message(result.reason)).join('；')}`,
+          i18n.t('errors.syncFailed', {
+            count: failed.length,
+            list: failed.map((result) => message(result.reason)).join('; '),
+          }),
         );
       if (loaded.length)
         setViews((previous) => {
@@ -140,7 +144,7 @@ export function useRendering() {
     options: TaskOptions = {},
   ) {
     if (!connected) {
-      setError('工作台暂时不可用，请重新打开客户端，或先查看示例。');
+      setError(i18n.t('errors.unavailableHint'));
       return;
     }
     const controller = new AbortController();

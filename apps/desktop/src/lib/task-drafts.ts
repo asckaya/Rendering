@@ -1,4 +1,5 @@
 import type { TaskOptions } from '@rendering/backend/contracts';
+import i18n from '../i18n';
 export interface TaskDraft {
   text: string;
   options: TaskOptions;
@@ -15,7 +16,7 @@ export function acknowledgeDraft(
 ): TaskDrafts {
   const original = drafts[source] ?? emptyTaskDraft;
   const inFlight = drafts[pending];
-  if (!inFlight) throw new Error('待提交的需求草稿不存在');
+  if (!inFlight) throw new Error(i18n.t('errors.draftMissing'));
   const next = {
     ...drafts,
     [source]: {

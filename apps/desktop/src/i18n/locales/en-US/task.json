@@ -1,0 +1,91 @@
+{
+  "title": "This design",
+  "tabsLabel": "Task options",
+  "sections": {
+    "design": "Design & Delivery",
+    "skills": "Skills & Rules"
+  },
+  "loading": "Loading available options…",
+  "loadError": "Reload the task options.",
+  "reload": "Reload",
+  "design": {
+    "title": "Design & delivery",
+    "description": "Choose how this design is expressed and delivered."
+  },
+  "advanced": {
+    "summary": "Design reference and advanced options"
+  },
+  "fields": {
+    "target": "Delivery format",
+    "workflow": "Team",
+    "designSystem": "Brand & design system",
+    "template": "Starting template",
+    "theme": "Palette",
+    "themeMode": "Page appearance",
+    "fontScale": "Page type size",
+    "uiKit": "Component kit",
+    "orchestrator": "Collaboration mode",
+    "designProvider": "Design reference source",
+    "figmaRef": "Figma file link or key",
+    "designRef": "Design file key",
+    "baseUrl": "Design service address",
+    "tokensFile": "Import design token file",
+    "tokensHint": "Optional; use a design token JSON file from this machine."
+  },
+  "option": {
+    "auto": "Choose automatically",
+    "unavailable": " (unavailable)"
+  },
+  "provider": {
+    "auto": "Let the experts design from the request"
+  },
+  "designSystems": {
+    "eastern": "China Eastern"
+  },
+  "templates": {
+    "landingPage": "Brand & product home",
+    "dashboard": "Admin workspace",
+    "mobileApp": "Mobile app"
+  },
+  "themeModes": {
+    "light": "Light",
+    "dark": "Dark",
+    "auto": "Follow system"
+  },
+  "fontScales": {
+    "sm": "Compact",
+    "md": "Standard",
+    "lg": "Large"
+  },
+  "orchestrators": {
+    "parallel": "Work in parallel",
+    "sequential": "Run in order",
+    "delegate": "Delegate to sub-agents"
+  },
+  "skills": {
+    "title": "Skills & rules",
+    "manage": "Discover and manage skills",
+    "description": "Experts keep their own base skills; add expertise and requirements for this task.",
+    "additional": "Additional skills",
+    "instructions": "Additional requirements",
+    "instructionsDescription": "These requirements go to this round's team together with the request."
+  },
+  "instructions": {
+    "label": "Design requirement {{index}}",
+    "removeLabel": "Remove design requirement {{index}}",
+    "placeholder": "e.g. Reuse existing components and support keyboard use",
+    "add": "Add a requirement"
+  },
+  "errors": {
+    "designProvider": "Complete the design reference, or remove the external reference.",
+    "instructions": "Fill in the empty design requirement, or remove it.",
+    "generic": "Check that every option for this design is filled in."
+  },
+  "footer": {
+    "note": "Applies to this send only; global preferences stay unchanged.",
+    "reset": "Restore defaults",
+    "cancel": "Cancel",
+    "apply": "Apply options"
+  },
+  "demoUnavailable": "The demo does not read task options. Real tasks choose delivery target, brand, template, team and skill rules here."
+}

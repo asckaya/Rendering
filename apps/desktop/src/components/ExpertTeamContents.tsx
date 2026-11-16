@@ -1,10 +1,12 @@
-import { Check, RotateCcw, UsersRound } from 'lucide-react';
+import { Check, LoaderCircle, RotateCcw, UsersRound } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { cn } from '../lib/utils';
 import type { Metadata } from '../types';
 import type { DemoExpertsState } from '../useDemoExperts';
 import type { SettingsState } from '../useSettings';
 import { type EditableExpert, ExpertSettings } from './ExpertSettings';
-import '../experts.css';
+import { Button } from './ui';
 
 export function ExpertTeamContents({
   data,
@@ -21,6 +23,7 @@ export function ExpertTeamContents({
   onSaved: () => void;
   onLibrary: () => void;
 }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<'experts' | 'teams'>('experts');
   const [selected, setSelected] = useState('');
   const [validation, setValidation] = useState<{ id: string; field: 'title' | 'brief' } | null>(
@@ -68,12 +71,14 @@ export function ExpertTeamContents({
     );
     if (input) {
       input.setCustomValidity(
-        validation.field === 'title' ? '请填写专家名称。' : '请填写职责说明。',
+        validation.field === 'title'
+          ? t('experts.validation.title')
+          : t('experts.validation.brief'),
       );
       input.reportValidity();
       input.focus();
     }
-  }, [validation]);
+  }, [validation, t]);
   function change(value: EditableExpert[]) {
     if (demo) {
       demoState.update(value);
@@ -92,10 +97,22 @@ export function ExpertTeamContents({
       demoState.apply(experts);
     } else if (await state.save()) onSaved();
   }
+  const footerMessage = dirty
+    ? demo
+      ? t('experts.footer.dirtyDemo')
+      : t('experts.footer.dirty')
+    : demo
+      ? t('experts.footer.demoIdle')
+      : t('experts.footer.idle');
+
   return (
-    <>
-      <div className="expert-team-toolbar">
-        <div className="expert-view-switch" role="tablist" aria-label="专家团队视图">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3">
+        <div
+          className="inline-flex items-center gap-0.5 rounded-lg border border-hairline bg-surface-secondary p-0.5"
+          role="tablist"
+          aria-label={t('experts.viewLabel')}
+        >
           {(['experts', 'teams'] as const).map((value) => (
             <button
               key={value}
@@ -105,6 +122,13 @@ export function ExpertTeamContents({
               aria-selected={tab === value}
               aria-controls={panelId}
               tabIndex={tab === value ? 0 : -1}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-caption font-medium',
+                'transition-[background-color,color,box-shadow] duration-150 ease-standard',
+                tab === value
+                  ? 'bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+                  : 'text-muted hover:text-foreground',
+              )}
               onClick={() => setTab(value)}
               onKeyDown={(event) => {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -121,16 +145,20 @@ export function ExpertTeamContents({
                 document.getElementById(`${panelId}-tab-${next}`)?.focus();
               }}
             >
-              {value === 'experts' ? '专家' : '协作团队'}
-              <span>{value === 'experts' ? experts.length : data.workflows.length}</span>
+              {value === 'experts' ? t('experts.views.experts') : t('experts.views.teams')}
+              <span className="text-micro tabular-nums text-muted">
+                {value === 'experts' ? experts.length : data.workflows.length}
+              </span>
             </button>
           ))}
         </div>
-        <p>{demo ? '示例编辑 · 不会修改真实设置' : '在这里配置团队成员与专业分工'}</p>
+        <p className="min-w-0 truncate text-caption text-muted">
+          {demo ? t('experts.demoHint') : t('experts.hint')}
+        </p>
       </div>
       <form
         ref={form}
-        className="expert-team-form"
+        className="flex min-h-0 flex-1 flex-col"
         noValidate
         onInputCapture={(event) => {
           if (
@@ -145,29 +173,30 @@ export function ExpertTeamContents({
         }}
       >
         <div
-          className="expert-team-panel"
+          className="flex min-h-0 flex-1 flex-col"
           role="tabpanel"
           id={panelId}
           aria-labelledby={`${panelId}-tab-${tab}`}
           inert={saving}
         >
           {!catalog || (!demo && !state.draft) ? (
-            <div className="pane-state">
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 py-16 text-center">
               {state.loading ? (
-                <>
-                  <span className="loading-spinner" />
-                  正在读取专家配置…
-                </>
+                <p
+                  role="status"
+                  className="flex items-center gap-2 text-caption leading-relaxed text-muted"
+                >
+                  <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                  {t('experts.loading')}
+                </p>
               ) : (
                 <>
-                  <p>{state.error || '专家配置尚未读取。'}</p>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => void state.refresh()}
-                  >
-                    重新读取
-                  </button>
+                  <p className="max-w-72 text-caption leading-relaxed text-muted">
+                    {state.error || t('experts.loadError')}
+                  </p>
+                  <Button variant="outline" size="sm" onPress={() => void state.refresh()}>
+                    {t('experts.reload')}
+                  </Button>
                 </>
               )}
             </div>
@@ -198,89 +227,116 @@ export function ExpertTeamContents({
               demo={demo}
             />
           ) : (
-            <div className="expert-team-cards">
-              {data.workflows.map((team) => {
-                const roles = [
-                  ...new Set(
-                    team.steps.flatMap((step) => step.roles ?? (step.role ? [step.role] : [])),
-                  ),
-                ];
-                return (
-                  <article className="expert-team-card" key={team.id}>
-                    <UsersRound size={22} strokeWidth={1.5} aria-hidden="true" />
-                    <h3>{team.title}</h3>
-                    <p>{team.description}</p>
-                    <div className="skill-tags">
-                      {roles.map((role) => (
-                        <code key={role}>
-                          {experts.find((expert) => expert.id === role)?.title ?? role}
-                        </code>
-                      ))}
-                    </div>
-                    <small>
-                      {team.steps.filter((step) => step.enabled).length} 个配置步骤 · {team.target}
-                    </small>
-                  </article>
-                );
-              })}
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+              {data.workflows.length ? (
+                <ul className="flex flex-col">
+                  {data.workflows.map((team) => {
+                    const roles = [
+                      ...new Set(
+                        team.steps.flatMap((step) => step.roles ?? (step.role ? [step.role] : [])),
+                      ),
+                    ];
+                    return (
+                      <li key={team.id} className="border-b border-hairline last:border-b-0">
+                        <article className="flex items-start gap-3 rounded-lg px-2 py-3 transition-colors duration-150 ease-standard hover:bg-surface-secondary">
+                          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-surface-secondary text-muted">
+                            <UsersRound size={16} strokeWidth={1.6} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-label font-medium text-foreground">{team.title}</h3>
+                            <p className="mt-1 text-caption leading-relaxed text-muted">
+                              {team.description}
+                            </p>
+                            {roles.length ? (
+                              <div className="mt-2 flex flex-wrap items-center gap-1">
+                                {roles.map((role) => (
+                                  <code
+                                    key={role}
+                                    className="rounded-xs border border-hairline px-1.5 py-0.5 text-micro text-muted"
+                                  >
+                                    {experts.find((expert) => expert.id === role)?.title ?? role}
+                                  </code>
+                                ))}
+                              </div>
+                            ) : null}
+                            <small className="mt-2 block text-micro text-muted">
+                              {t('experts.teams.meta', {
+                                count: team.steps.filter((step) => step.enabled).length,
+                                target: team.target,
+                              })}
+                            </small>
+                          </div>
+                        </article>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="px-2 py-10 text-center text-caption leading-relaxed text-muted">
+                  {t('experts.teams.empty')}
+                </p>
+              )}
             </div>
           )}
         </div>
-        <footer className="configuration-footer expert-team-footer">
-          <div aria-live="polite">
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-hairline px-5 py-2.5">
+          <div
+            aria-live="polite"
+            className={cn(
+              'min-w-0 flex-1 text-caption leading-relaxed',
+              error ? 'text-danger-soft-foreground' : 'text-muted',
+            )}
+          >
             {error ? (
-              <span className="form-error">{error}</span>
+              error
             ) : notice ? (
-              <span className="settings-notice">
-                <Check size={14} aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 text-success-soft-foreground">
+                <Check size={13} aria-hidden="true" />
                 {notice}
               </span>
-            ) : dirty ? (
-              demo ? (
-                '示例草稿尚未应用，不写入真实配置。'
-              ) : (
-                '修改尚未保存，关闭后保留草稿。'
-              )
-            ) : demo ? (
-              '可体验编辑，示例草稿在本次会话保留。'
             ) : (
-              '保存后用于新的设计，历史与进行中的任务不变。'
+              footerMessage
             )}
           </div>
           {error ? (
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={saving || state.loading}
-              onClick={() => void state.refresh(true)}
+            <Button
+              variant="outline"
+              size="sm"
+              isDisabled={saving || state.loading}
+              onPress={() => void state.refresh(true)}
             >
-              撤销并重新读取
-            </button>
+              {t('experts.footer.discardAndReload')}
+            </Button>
           ) : null}
           {dirty ? (
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={saving}
-              onClick={() => {
+            <Button
+              variant="ghost"
+              size="sm"
+              isDisabled={saving}
+              icon={<RotateCcw size={14} aria-hidden="true" />}
+              onPress={() => {
                 if (demo) demoState.reset();
                 else state.reset();
                 setValidation(null);
               }}
             >
-              <RotateCcw size={14} aria-hidden="true" />
-              撤销修改
-            </button>
+              {t('experts.footer.reset')}
+            </Button>
           ) : null}
-          <button
+          <Button
             type="submit"
-            className="primary-button"
-            disabled={!dirty || saving || (!demo && !state.draft)}
+            variant="ink"
+            size="sm"
+            isDisabled={!dirty || saving || (!demo && !state.draft)}
           >
-            {saving ? '保存中…' : demo ? '应用示例修改' : '保存修改'}
-          </button>
+            {saving
+              ? t('experts.footer.saving')
+              : demo
+                ? t('experts.footer.saveDemo')
+                : t('experts.footer.save')}
+          </Button>
         </footer>
       </form>
-    </>
+    </div>
   );
 }

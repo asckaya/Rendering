@@ -66,6 +66,8 @@ The desktop app composes application services through `@rendering/backend` and i
 
 Defaults come from `rendering.config.ts`. Client-saved configuration lives in `.rendering/settings.json`; credentials are written by a dedicated service to `.pi/agent/auth.json` and never returned to the renderer.
 
+The bundled model entry uses a loopback gateway as a portable example. Configure your own endpoint and model in the client; saved connections stay in the ignored local settings file. Keep private network addresses, credentials, machine-specific package settings and UI inspection screenshots out of Git.
+
 ```text
 .rendering/history.db          run history and events
 .rendering/projects/<name>/    project workspace and latest-delivery pointer

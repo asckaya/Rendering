@@ -7,6 +7,7 @@ import type {
 } from '@rendering/backend/contracts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { request } from './api';
+import i18n from './i18n';
 import { createSkillLibrary } from './lib/skill-library';
 
 const library = createSkillLibrary({
@@ -18,7 +19,7 @@ const library = createSkillLibrary({
     request<LibraryInstallResponse>('/library/install', { sourceId, names }),
   remove: (name) => request<LibraryRemoveResponse>('/library/remove', { name }),
   openExternal: async (url) => {
-    if (!window.rendering) throw new Error('请在桌面客户端中查看技能来源。');
+    if (!window.rendering) throw new Error(i18n.t('errors.desktopOnly'));
     await window.rendering.openExternal(url);
   },
 });

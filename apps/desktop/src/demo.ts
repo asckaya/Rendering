@@ -19,10 +19,43 @@ const steps = [
   ['refine', '优化页面细节', 64000],
   ['deliver', '整理交付文件', 3000],
 ] as const;
-const events: RenderingEvent[] = steps.flatMap(([step, title, ms]) => [
-  { type: 'step:start' as const, step, title },
-  { type: 'step:done' as const, step, ms },
-]);
+const exampleOutputs: Record<string, { text: string; tools: string[] }> = {
+  plan: {
+    text: '### 先把出发这件事变简单\n\n这次首页围绕两个目标展开：**快速找到航班**，以及**发现值得出发的目的地**。\n\n- 航班搜索放在首屏，保留清楚的出发地、目的地与日期。\n- 品牌红只用于预订等关键操作，减少大面积色彩的干扰。\n- 用目的地内容承接探索需求，让功能与旅行期待自然衔接。',
+    tools: [],
+  },
+  design: {
+    text: '### 品牌视觉方向\n\n保留东航的品牌辨识度，用更轻盈的留白建立秩序。视觉由三层组成：\n\n| 设计元素 | 选择 | 用途 |\n| --- | --- | --- |\n| 品牌主色 | `#C8102E` | 预订与关键操作 |\n| 正文颜色 | `#18243B` | 阅读与导航 |\n| 页面底色 | `#FAFAF7` | 柔和的内容底色 |\n\n**设计判断：** 首屏用自然景色营造出发的期待，搜索区域保持清晰、直接。',
+    tools: ['read_file', 'write_file'],
+  },
+  implement: {
+    text: '### 把视觉方向落实到页面\n\n已实现导航、目的地首屏、航班搜索与推荐目的地。页面在桌面、平板和手机宽度下使用各自合适的布局。\n\n- 搜索表单使用可识别的标签与明确的操作按钮。\n- 移动端搜索区换行，避免把字段和文字一起缩小。\n- 交互区块保留 `data-ui-id`，便于在预览里定位和反馈。',
+    tools: ['write_file', 'bash', 'browser'],
+  },
+  review: {
+    text: '### 联合评审\n\n本轮示例检查记录：**12 项通过，1 项待确认**。\n\n- 品牌颜色与设计规范一致。\n- 航班搜索具有完整的表单语义。\n- 375 / 768 / 1440 视口未发现横向溢出。\n\n> 待确认：目的地图片的替代文本可以更具体。定位与证据见检查报告。',
+    tools: ['browser', 'read_file'],
+  },
+  refine: {
+    text: '### 本轮交付说明\n\n页面、设计规范和检查报告已整理完成。保留品牌红作为关键操作的视觉锚点，让航班搜索与目的地探索形成清晰的主次。\n\n你可以切换右侧的**页面预览 / 设计规范 / 检查报告**，也可以在作品上圈选区块，把修改意见加入下一轮需求。',
+    tools: ['write_file'],
+  },
+};
+const events: RenderingEvent[] = steps.flatMap(([step, title, ms]): RenderingEvent[] => {
+  const output = exampleOutputs[step];
+  return [
+    { type: 'step:start', step, title },
+    ...(output
+      ? [
+          ...output.tools.map((name): RenderingEvent => ({ type: 'agent:tool', step, name })),
+          ...(output.text.match(/[\s\S]{1,55}/g) ?? []).map(
+            (text): RenderingEvent => ({ type: 'agent:delta', step, text }),
+          ),
+        ]
+      : []),
+    { type: 'step:done', step, ms },
+  ];
+});
 export const demoRun: RunView = {
   record: {
     id: 'demo-airline',
@@ -105,7 +138,12 @@ const demoExperts: Expert[] = [
 ];
 export const demoMetadata: Metadata = {
   experts: demoExperts,
-  skills: [],
+  skills: [
+    { name: 'extract-design-system', description: '从品牌与参考资料中提取可复用的视觉规范。' },
+    { name: 'frontend-design', description: '建立有辨识度的视觉语言与清晰的信息层级。' },
+    { name: 'web-artifacts-builder', description: '把设计转化为可预览、可交付的页面。' },
+    { name: 'webapp-testing', description: '检查页面交互、响应式布局与可访问性。' },
+  ],
   workflows: [
     {
       id: 'page',
@@ -113,7 +151,19 @@ export const demoMetadata: Metadata = {
       description: '演示：从需求分析到页面交付的一次完整协作。',
       target: 'html',
       theme: 'brand',
-      steps: steps.map(([id, title]) => ({ id, title, kind: 'demo', enabled: true })),
+      steps: steps.map(([id, title]) => ({
+        id,
+        title,
+        kind: 'demo',
+        enabled: true,
+        roles: ['design', 'spec'].includes(id)
+          ? ['brand-vis']
+          : ['implement', 'refine'].includes(id)
+            ? ['page-designer']
+            : ['review', 'verify-browser'].includes(id)
+              ? ['page-checker']
+              : undefined,
+      })),
     },
   ],
   themes: [],

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { demoHtml, demoReport, demoTokens } from './demo';
+import i18n from './i18n';
 import type { ArtifactManifest, ArtifactScope, RunView } from './types';
 
 export const demoContents: Record<string, string> = {
@@ -47,7 +48,7 @@ export function useArtifacts(view: RunView | undefined, connected: boolean) {
         })
       : connected
         ? api.artifacts(latest ? { type: 'projects', id: project } : { type: 'runs', id })
-        : Promise.reject(new Error('暂时无法读取交付文件。'));
+        : Promise.reject(new Error(i18n.t('errors.artifactRead')));
     void result
       .then((manifest) => {
         if (!disposed) setSnapshot({ key, manifest });
