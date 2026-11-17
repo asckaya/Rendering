@@ -31,8 +31,12 @@ function countingRuntime(): { runtime: AgentRuntime; calls: string[] } {
 		async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
 			calls.push(request.role);
 			// consume only accumulates deltas, so the fake emits them like the real adapter
-			yield { type: "delta", text: "<h1>来自假模型</h1>" };
-			yield { type: "end", text: "<h1>来自假模型</h1>" };
+			const text =
+				request.role === "page-designer"
+					? "<h1>来自假模型</h1>"
+					: "# 来自假模型\n\n设计说明";
+			yield { type: "delta", text };
+			yield { type: "end", text };
 		},
 	};
 	return { runtime, calls };

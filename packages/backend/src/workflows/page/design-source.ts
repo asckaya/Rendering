@@ -36,17 +36,33 @@ export function emptyDesignSource(tokens: Tokens): DesignSource {
 	};
 }
 
-/** Implementation rules per delivery target, handed to the code stage. */
+/**
+ * Implementation contract per delivery target, handed to the code stage.
+ *
+ * These are mechanisms (where the file goes, how tokens reach the page) plus principles
+ * (usable on every device, accessible). Specific bans belong to the design system, not here.
+ */
 export function deliveryRules(
 	target: { readonly id: string },
 	tokens: Tokens,
+	devices: readonly {
+		readonly title: string;
+		readonly displayFeature?: unknown;
+	}[],
 ): readonly string[] {
 	const base = [
 		`主色 var(--color-brand-primary) = ${tokens.color["brand-primary"] ?? ""}`,
-		"颜色一律取 var(--color-*)，不要写死色值。",
-		'明暗双模式：暗色由 [data-theme="dark"] 与 prefers-color-scheme 切换，不要另写一套结构。',
-		"断点 1440 / 768 / 375 三档都要成立，375 下不得横向滚动。",
-		"无障碍基线：语义标签、标题不跳级、图片有 alt、控件有关联 label。",
+		"颜色取 var(--color-*)。设计系统之外的色值需要理由，写进交付说明。",
+		'明暗两种外观共用一套令牌：暗色由 [data-theme="dark"] 与 prefers-color-scheme 切换，不复制结构。',
+		`目标设备档：${devices
+			.map((device) =>
+				device.displayFeature === undefined
+					? device.title
+					: `${device.title}（含铰链）`,
+			)
+			.join(" / ")}。每一档都要能完成主任务，横竖屏与折叠状态都算。`,
+		"无障碍按 WCAG 2.2 AA：语义结构、对比度、键盘可达、控件有名称；判定以 axe 结果为准。",
+		"字号与间距用相对单位（rem / clamp），用户放大字号时不破版。",
 	];
 
 	if (target.id === "static-html") {

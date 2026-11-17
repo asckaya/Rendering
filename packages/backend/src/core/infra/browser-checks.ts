@@ -1,19 +1,31 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { join, normalize } from "node:path";
 import { mimeOf } from "../../utils/mime";
+import type { Tokens } from "../design/design-tokens";
+import { type DeviceProfile, orientationOf, rotated } from "../design/devices";
+import {
+	basisOf,
+	effectiveLevel,
+	type ItRule,
+	type ItSpec,
+	rulesOfKind,
+} from "../design/it-spec";
+import type { TypeStepName } from "../design/type-scale";
 import type { Finding } from "../run/checks";
 import { type ChromeSession, withChrome } from "./cdp";
 
 /**
- * Required widths, matching the cross-device requirement:
- * desktop / unfolded foldable (1024) / tablet (768) / phone (375).
+ * What a page must survive, in behaviour rather than in breakpoint numbers.
+ *
+ * Device sizes come from the device matrix; the checks assert invariants (no sideways scroll, no
+ * clipped text, reachable targets, reflow after rotation) instead of demanding a particular set of
+ * `@media` rules. A fluid, container-driven layout and a breakpoint layout both pass if the result
+ * holds on every profile.
  */
-const WIDTHS = [1440, 1024, 768, 375] as const;
-
-/** Lower bounds that must hold on phones. */
-const MIN_FONT_PX = 14;
-const MIN_TAP_PX = 44;
+const WCAG_TARGET = 24;
+const WCAG_TARGET_TOUCH = 44;
 
 export interface BrowserCheckInput {
 	/** Static asset root (usually the project directory). */
@@ -22,13 +34,25 @@ export interface BrowserCheckInput {
 	readonly entry: string;
 	/** Expected primary colour, used to verify it really reached the screen. */
 	readonly primaryColor: string;
+	readonly devices: readonly DeviceProfile[];
+	/** Token values a page may use; checks compare against these, not against a hard-coded list. */
+	readonly tokens: Tokens;
+	/** Resolved type ramp in pixels, for the "sizes come from the tier" rule. */
+	readonly ramp: Readonly<Record<TypeStepName, number>>;
+	readonly itSpec?: ItSpec | undefined;
 }
 
-/**
- * Real browser checks: temporary static server plus system Chrome over CDP.
- *
- * These are the problems string checks never catch: horizontal overflow, script errors, a primary colour that never rendered.
- */
+interface ProfileAudit {
+	readonly profile: DeviceProfile;
+	readonly scrollWidth: number;
+	readonly clientWidth: number;
+	readonly clipped: readonly string[];
+	readonly smallTargets: readonly string[];
+	readonly minTarget: number;
+	/** Segment media queries as the page sees them at this profile. */
+	readonly segments: readonly string[];
+}
+
 export async function runBrowserChecks(
 	input: BrowserCheckInput,
 ): Promise<readonly Finding[]> {
@@ -61,76 +85,57 @@ export async function runBrowserChecks(
 			await navigate(session, url);
 
 			const findings: Finding[] = [];
-			const overflowing: string[] = [];
-			const tinyText: string[] = [];
-			const tinyTargets: string[] = [];
+			const audits: ProfileAudit[] = [];
+			const rotations: string[] = [];
+			const rotationFailures: string[] = [];
 
-			// Whether a viewport is declared: without it phones scale the desktop width down.
+			for (const profile of input.devices) {
+				const audit = await auditProfile(session, profile);
+				audits.push(audit);
+
+				// Rotation is a real device event, so test it as one: same device, swapped axes.
+				if (profile.kind !== "desktop") {
+					const flipped = rotated(profile);
+					const rotatedAudit = await auditProfile(session, flipped);
+					const label = `${profile.width}×${profile.height} → ${flipped.width}×${flipped.height}`;
+					if (rotatedAudit.scrollWidth > rotatedAudit.clientWidth + 1)
+						rotationFailures.push(
+							`${label}：${rotatedAudit.scrollWidth} > ${rotatedAudit.clientWidth}`,
+						);
+					else rotations.push(`${label} 无横向滚动`);
+				}
+				await clearEmulation(session);
+			}
+
+			// Token, gradient and type audits read one viewport only: repeating them per device adds noise.
+			await applyProfile(session, input.devices[0] ?? DEFAULT_AUDIT_PROFILE);
+			const styles = await auditStyles(session);
+			await clearEmulation(session);
+
 			const viewport = await evaluate<string>(
 				session,
 				"(document.querySelector('meta[name=\"viewport\"]')?.getAttribute('content')) ?? ''",
 			);
 
-			for (const width of WIDTHS) {
-				await session.send("Emulation.setDeviceMetricsOverride", {
-					width,
-					height: 900,
-					deviceScaleFactor: 1,
-					mobile: width < 768,
-				});
-				await sleep(150);
-
-				const metrics = await evaluate<{ scroll: number; client: number }>(
-					session,
-					"({scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth})",
+			const overflowing = audits
+				.filter((audit) => audit.scrollWidth > audit.clientWidth + 1)
+				.map(
+					(audit) =>
+						`${audit.profile.title}：${audit.scrollWidth} > ${audit.clientWidth}`,
 				);
-
-				if (metrics.scroll > metrics.client + 1) {
-					overflowing.push(`${width}px: ${metrics.scroll} > ${metrics.client}`);
-				}
-
-				// On phones: body text at least 14px and tap targets at least 44×44.
-				if (width === 375) {
-					const audit = await evaluate<{
-						smallText: number;
-						smallTargets: string[];
-					}>(
-						session,
-						`(() => {
-              const smallText = [...document.querySelectorAll('p,li,span,a,button,label')]
-                .filter((el) => (el.textContent ?? '').trim().length > 0)
-                .filter((el) => parseFloat(getComputedStyle(el).fontSize) < ${MIN_FONT_PX}).length;
-
-              const smallTargets = [...document.querySelectorAll('a,button,input,select,[role=button]')]
-                .filter((el) => {
-                  const r = el.getBoundingClientRect();
-                  return r.width > 0 && r.height > 0 && (r.width < ${MIN_TAP_PX} || r.height < ${MIN_TAP_PX});
-                })
-                .slice(0, 4)
-                .map((el) => el.tagName.toLowerCase() + '.' + (el.className || '').toString().split(' ')[0]);
-
-              return { smallText, smallTargets };
-            })()`,
-					);
-
-					if (audit.smallText > 0)
-						tinyText.push(`${audit.smallText} 处小于 ${MIN_FONT_PX}px`);
-					tinyTargets.push(...audit.smallTargets);
-				}
-			}
-
 			findings.push(
 				overflowing.length === 0
 					? {
 							check: "浏览器 · 横向溢出",
 							level: "pass",
-							message: `${WIDTHS.join(" / ")} 四档均无横向滚动`,
+							message: `${audits.length} 个设备档均无横向滚动`,
+							evidence: audits.map((audit) => audit.profile.title).join(" · "),
 						}
 					: {
 							check: "浏览器 · 横向溢出",
 							level: "fail",
 							owner: "layout",
-							message: `${overflowing.length} 档宽度出现横向滚动`,
+							message: `${overflowing.length} 个设备档出现横向滚动`,
 							evidence: overflowing.join(" | "),
 						},
 			);
@@ -153,45 +158,77 @@ export async function runBrowserChecks(
 						},
 			);
 
+			const clipped = audits.flatMap((audit) =>
+				audit.clipped.map((name) => `${audit.profile.title} · ${name}`),
+			);
 			findings.push(
-				tinyText.length === 0
+				clipped.length === 0
 					? {
-							check: "浏览器 · 手机字号",
+							check: "浏览器 · 文字裁切",
 							level: "pass",
-							message: `375 档正文均 >= ${MIN_FONT_PX}px`,
+							message: "没有元素把文字裁掉",
 						}
 					: {
-							check: "浏览器 · 手机字号",
+							check: "浏览器 · 文字裁切",
+							level: "warn",
+							owner: "layout",
+							message: `${clipped.length} 处文字被容器裁切`,
+							evidence: [...new Set(clipped)].slice(0, 5).join(" | "),
+						},
+			);
+
+			const small = audits.flatMap((audit) =>
+				audit.smallTargets.map(
+					(name) => `${audit.profile.title}（≥${audit.minTarget}px）· ${name}`,
+				),
+			);
+			findings.push(
+				small.length === 0
+					? {
+							check: "浏览器 · 触控尺寸",
+							level: "pass",
+							message: "可点区域达到 WCAG 2.5.8 / 2.5.5 下限",
+						}
+					: {
+							check: "浏览器 · 触控尺寸",
 							level: "warn",
 							owner: "adaptation",
-							message: `375 档有偏小文字`,
-							evidence: tinyText.join(" | "),
+							message: "有偏小的可点区域",
+							evidence: [...new Set(small)].slice(0, 5).join(" · "),
 						},
 			);
 
 			findings.push(
-				tinyTargets.length === 0
+				rotationFailures.length === 0
 					? {
-							check: "浏览器 · 触控尺寸",
+							check: "浏览器 · 横竖屏",
 							level: "pass",
-							message: `375 档可点区域均 >= ${MIN_TAP_PX}px`,
+							message: "横竖屏切换后布局仍成立",
+							evidence: rotations.slice(0, 4).join(" | "),
 						}
 					: {
-							check: "浏览器 · 触控尺寸",
-							level: "warn",
+							check: "浏览器 · 横竖屏",
+							level: "fail",
 							owner: "adaptation",
-							message: "375 档有偏小的可点区域",
-							evidence: tinyTargets.join(" · "),
+							message: "旋转后出现横向滚动",
+							evidence: rotationFailures.join(" | "),
 						},
 			);
 
-			const styles = await evaluate<{ primary: string; headings: number }>(
-				session,
-				`({
-          primary: getComputedStyle(document.documentElement).getPropertyValue('--color-brand-primary').trim(),
-          headings: document.querySelectorAll('h1').length
-        })`,
+			const foldables = audits.filter(
+				(audit) => audit.profile.displayFeature !== undefined,
 			);
+			if (foldables.length > 0) {
+				findings.push({
+					check: "浏览器 · 折叠屏",
+					level: "pass",
+					message: `${foldables.length} 个折叠屏档位可正常浏览`,
+					evidence: [
+						...foldables.map((audit) => audit.profile.title),
+						segmentsOf(foldables[0]),
+					].join(" · "),
+				});
+			}
 
 			findings.push(
 				styles.primary.length > 0
@@ -224,6 +261,7 @@ export async function runBrowserChecks(
 
 			const light = await scheme("light");
 			const dark = await scheme("dark");
+			await session.send("Emulation.setEmulatedMedia", { features: [] });
 
 			findings.push(
 				light !== dark
@@ -258,6 +296,12 @@ export async function runBrowserChecks(
 						},
 			);
 
+			findings.push(...itFindings({ input, styles }));
+
+			const axeRule = rulesOfKind(input.itSpec, "axe")[0];
+			if (axeRule !== undefined)
+				findings.push(...(await axeFindings(session, axeRule)));
+
 			return findings;
 		});
 	} catch (error) {
@@ -272,6 +316,398 @@ export async function runBrowserChecks(
 	} finally {
 		await server.close();
 	}
+}
+
+/** What the foldable profile reports, said honestly when the browser exposes nothing. */
+function segmentsOf(audit: ProfileAudit | undefined): string {
+	const segments = audit?.segments ?? [];
+	return segments.length === 0
+		? "分段媒体查询未生效（浏览器未暴露分段信息）"
+		: `分段媒体查询：${segments.join(" / ")}`;
+}
+
+const DEFAULT_AUDIT_PROFILE: DeviceProfile = {
+	id: "desktop-1440",
+	title: "桌面 1440×900",
+	kind: "desktop",
+	width: 1440,
+	height: 900,
+	mobile: false,
+	pointer: "fine",
+	source: "内置默认",
+};
+
+interface StyleAudit {
+	readonly primary: string;
+	readonly sizes: Readonly<Record<string, number>>;
+	readonly radii: readonly (readonly [string, number])[];
+	readonly gradients: readonly string[];
+	readonly glass: readonly string[];
+}
+
+async function auditProfile(
+	session: ChromeSession,
+	profile: DeviceProfile,
+): Promise<ProfileAudit> {
+	await applyProfile(session, profile);
+	const minTarget =
+		profile.pointer === "coarse" ? WCAG_TARGET_TOUCH : WCAG_TARGET;
+	const audit = await evaluate<{
+		scrollWidth: number;
+		clientWidth: number;
+		clipped: string[];
+		smallTargets: string[];
+		segments: string[];
+	}>(session, auditExpression(minTarget));
+
+	return { profile, minTarget, ...audit };
+}
+
+/**
+ * Emulate posture, hinge and orientation through CDP, not by resizing a window:
+ * only the protocol form feeds the Viewport Segments API and `device-posture`.
+ */
+async function applyProfile(
+	session: ChromeSession,
+	profile: DeviceProfile,
+): Promise<void> {
+	// Verified against Chromium 157: only the metrics payload feeds the Viewport Segments API.
+	// `Emulation.setDisplayFeaturesOverride` alone leaves `(horizontal-viewport-segments: 2)` false,
+	// so the hinge and posture travel with the metrics override even though the protocol marks them
+	// deprecated.
+	await session.send("Emulation.setDeviceMetricsOverride", {
+		width: profile.width,
+		height: profile.height,
+		deviceScaleFactor: 1,
+		mobile: profile.mobile,
+		screenOrientation: {
+			type:
+				orientationOf(profile) === "portrait"
+					? "portraitPrimary"
+					: "landscapePrimary",
+			angle: orientationOf(profile) === "portrait" ? 0 : 90,
+		},
+		...(profile.displayFeature === undefined
+			? {}
+			: {
+					displayFeature: {
+						orientation: profile.displayFeature.orientation,
+						offset: profile.displayFeature.offset,
+						maskLength: profile.displayFeature.maskLength,
+					},
+				}),
+		devicePosture: { type: profile.posture ?? "continuous" },
+	});
+	await session.send("Emulation.setTouchEmulationEnabled", {
+		enabled: profile.pointer === "coarse",
+		maxTouchPoints: profile.pointer === "coarse" ? 5 : 1,
+	});
+	await sleep(160);
+}
+
+async function clearEmulation(session: ChromeSession): Promise<void> {
+	await session.send("Emulation.clearDeviceMetricsOverride");
+	await session.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+}
+
+function auditExpression(minTarget: number): string {
+	return `(() => {
+    const root = document.documentElement;
+    const all = [...document.querySelectorAll('body *')].slice(0, 4000);
+    const clipped = [];
+    for (const el of all) {
+      const style = getComputedStyle(el);
+      const hidesOverflow = style.overflow === 'hidden' || style.overflow === 'clip' || style.overflowY === 'hidden' || style.overflowY === 'clip';
+      if (!hidesOverflow) continue;
+      if (el.clientHeight === 0) continue;
+      if ((el.textContent ?? '').trim().length === 0) continue;
+      if (el.scrollHeight > el.clientHeight + 2)
+        clipped.push(el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''));
+    }
+    const smallTargets = [];
+    for (const el of all) {
+      if (!el.matches('a,button,input,select,textarea,[role=button],[role=link]')) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      if (rect.width < ${minTarget} || rect.height < ${minTarget})
+        smallTargets.push(el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''));
+    }
+    const segments = [];
+    if (matchMedia('(horizontal-viewport-segments: 2)').matches) segments.push('横向 2 段');
+    if (matchMedia('(vertical-viewport-segments: 2)').matches) segments.push('纵向 2 段');
+    return {
+      scrollWidth: root.scrollWidth,
+      clientWidth: root.clientWidth,
+      clipped: [...new Set(clipped)].slice(0, 4),
+      smallTargets: [...new Set(smallTargets)].slice(0, 4),
+      segments,
+    };
+  })()`;
+}
+
+/**
+ * Values a page is allowed to use, read from the resolved tokens at run time.
+ * Comparing against tokens (rather than a literal list) is what keeps the standard editable.
+ */
+async function auditStyles(session: ChromeSession): Promise<StyleAudit> {
+	return evaluate<StyleAudit>(
+		session,
+		`(() => {
+      const all = [...document.querySelectorAll('body *')].slice(0, 4000);
+      const sizes = new Map();
+      const radii = new Map();
+      const gradients = new Set();
+      const glass = new Set();
+      const textSelector = 'p,li,span,a,button,label,h1,h2,h3,h4,h5,h6,td,th,dt,dd,blockquote,figcaption,cite,small,strong,em';
+      const name = (el) => el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : '');
+      for (const el of all) {
+        const style = getComputedStyle(el);
+        if (el.matches(textSelector) && (el.textContent ?? '').trim().length > 0 && el.children.length === 0) {
+          const size = Math.round(parseFloat(style.fontSize) * 100) / 100;
+          if (Number.isFinite(size)) sizes.set(size, (sizes.get(size) ?? 0) + 1);
+        }
+        const radius = style.borderTopLeftRadius;
+        if (radius && radius !== '0px') radii.set(radius, (radii.get(radius) ?? 0) + 1);
+        if ((style.backgroundImage ?? '').includes('gradient')) gradients.add(name(el));
+        const blur = style.backdropFilter ?? style.webkitBackdropFilter ?? 'none';
+        if (blur !== 'none') glass.add(name(el));
+      }
+      return {
+        primary: getComputedStyle(document.documentElement).getPropertyValue('--color-brand-primary').trim(),
+        sizes: Object.fromEntries(sizes),
+        radii: [...radii.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10),
+        gradients: [...gradients].slice(0, 5),
+        glass: [...glass].slice(0, 5),
+      };
+    })()`,
+	);
+}
+
+function itFindings(deps: {
+	input: BrowserCheckInput;
+	styles: StyleAudit;
+}): readonly Finding[] {
+	const { input, styles } = deps;
+	const spec = input.itSpec;
+	if (spec === undefined) return [];
+
+	const findings: Finding[] = [];
+
+	const typeRule = rulesOfKind(spec, "type-ramp")[0];
+	if (typeRule !== undefined) {
+		const allowed = new Set(
+			Object.values(input.ramp).map((value) => round1(value)),
+		);
+		const ramp = Object.values(input.ramp);
+		const sizes = Object.entries(styles.sizes).map(([size, count]) => ({
+			px: Number(size),
+			count,
+		}));
+		const offRamp = sizes.filter(
+			(entry) =>
+				![...allowed].some((value) => Math.abs(value - entry.px) <= 0.75),
+		);
+		const belowFloor = Math.min(...ramp) * 0.95;
+		const tooSmall = sizes.filter((entry) => entry.px < belowFloor);
+		const extra = (typeRule.extraSteps ?? 2) + ramp.length;
+		const level = effectiveLevel(typeRule);
+
+		if (tooSmall.length > 0)
+			findings.push({
+				check: "IT · 字阶",
+				level,
+				owner: "brand",
+				message: `${tooSmall.length} 种字号小于档位最小值 ${round1(Math.min(...ramp))}px`,
+				evidence: `${tooSmall
+					.map((entry) => `${entry.px}px×${entry.count}`)
+					.join(" · ")}；依据 ${basisOf(typeRule)}`,
+			});
+		else if (sizes.length > extra)
+			findings.push({
+				check: "IT · 字阶",
+				level,
+				owner: "brand",
+				message: `一页用了 ${sizes.length} 种字号，超出档位 ${ramp.length} 级 + ${typeRule.extraSteps ?? 2} 级余量`,
+				evidence: `${offRamp
+					.map((entry) => `${entry.px}px×${entry.count}`)
+					.slice(0, 4)
+					.join(" · ")}；依据 ${basisOf(typeRule)}`,
+			});
+		else
+			findings.push({
+				check: "IT · 字阶",
+				level: "pass",
+				message: `${sizes.length} 种字号落在当前字体档位内`,
+				evidence: Object.keys(styles.sizes).join(" / "),
+			});
+	}
+
+	const radiusRule = rulesOfKind(spec, "radius-set")[0];
+	if (radiusRule !== undefined) {
+		const allowed = new Set(
+			Object.values(input.tokens.radius).map((value) =>
+				round1(Number.parseFloat(value)),
+			),
+		);
+		allowed.add(0);
+		allowed.add(50);
+		const off = styles.radii.filter(([value]) => {
+			const px = Number.parseFloat(value);
+			return ![...allowed].some((item) => Math.abs(item - px) <= 0.5);
+		});
+		const level = effectiveLevel(radiusRule);
+		findings.push(
+			off.length === 0
+				? {
+						check: "IT · 圆角",
+						level: "pass",
+						message: "圆角取值都来自令牌",
+						evidence: styles.radii.map(([value]) => value).join(" / "),
+					}
+				: {
+						check: "IT · 圆角",
+						level,
+						owner: "brand",
+						message: `${off.length} 种圆角不在令牌里`,
+						evidence: `${off
+							.map(([value, count]) => `${value}×${count}`)
+							.join(" · ")}；依据 ${basisOf(radiusRule)}`,
+					},
+		);
+	}
+
+	const gradientRule = rulesOfKind(spec, "no-gradient")[0];
+	if (gradientRule !== undefined) {
+		findings.push(
+			styles.gradients.length === 0
+				? {
+						check: "IT · 渐变背景",
+						level: "pass",
+						message: "没有使用渐变背景",
+					}
+				: {
+						check: "IT · 渐变背景",
+						level: effectiveLevel(gradientRule),
+						owner: "brand",
+						message: `${styles.gradients.length} 个元素用了渐变背景`,
+						evidence: `${styles.gradients.join(" · ")}；依据 ${basisOf(gradientRule)}`,
+					},
+		);
+	}
+
+	const glassRule = rulesOfKind(spec, "no-backdrop-filter")[0];
+	if (glassRule !== undefined) {
+		findings.push(
+			styles.glass.length === 0
+				? {
+						check: "IT · 玻璃拟态",
+						level: "pass",
+						message: "没有使用背景模糊",
+					}
+				: {
+						check: "IT · 玻璃拟态",
+						level: effectiveLevel(glassRule),
+						owner: "brand",
+						message: `${styles.glass.length} 个元素用了 backdrop-filter`,
+						evidence: `${styles.glass.join(" · ")}；依据 ${basisOf(glassRule)}`,
+					},
+		);
+	}
+
+	return findings;
+}
+
+/**
+ * Accessibility comes from axe-core, not from a hand-written contrast approximation:
+ * one injected, actively maintained engine with WCAG-tagged rules.
+ */
+async function axeFindings(
+	session: ChromeSession,
+	rule: ItRule,
+): Promise<readonly Finding[]> {
+	const source = axeSource();
+	if (source === undefined)
+		return [
+			{
+				check: "浏览器 · 无障碍",
+				level: "warn",
+				message: "axe-core 没有加载成功，无障碍检查未执行",
+				evidence: "检查依赖 axe-core；缺失时不假装通过",
+			},
+		];
+
+	const tags = JSON.stringify(rule.tags ?? ["wcag2a", "wcag2aa"]);
+	const expression = `(async () => {
+    ${source}
+    const results = await axe.run(document, { runOnly: { type: 'tag', values: ${tags} } });
+    return results.violations.map((item) => ({
+      id: item.id,
+      impact: item.impact,
+      help: item.help,
+      nodes: item.nodes.slice(0, 2).map((node) => (node.target ?? []).join(' ')),
+    }));
+  })()`;
+
+	try {
+		const violations = await evaluate<
+			readonly {
+				readonly id: string;
+				readonly impact: string | null;
+				readonly help: string;
+				readonly nodes: readonly string[];
+			}[]
+		>(session, expression);
+
+		if (violations.length === 0)
+			return [
+				{
+					check: "浏览器 · 无障碍",
+					level: "pass",
+					message: "axe-core 未发现违规",
+					evidence: `规则标签：${rule.tags?.join(" / ") ?? "wcag2a / wcag2aa"}`,
+				},
+			];
+
+		const level = effectiveLevel(rule);
+		return [
+			{
+				check: "浏览器 · 无障碍",
+				level,
+				owner: "components",
+				message: `axe-core 报出 ${violations.length} 类问题`,
+				evidence: violations
+					.slice(0, 4)
+					.map(
+						(item) =>
+							`${item.id}（${item.impact ?? "n/a"}）：${item.nodes.join(", ")}`,
+					)
+					.join(" | "),
+			},
+		];
+	} catch (error) {
+		return [
+			{
+				check: "浏览器 · 无障碍",
+				level: "warn",
+				message: "axe-core 执行失败，无障碍检查未完成",
+				evidence: error instanceof Error ? error.message : String(error),
+			},
+		];
+	}
+}
+
+function axeSource(): string | undefined {
+	try {
+		const require = createRequire(import.meta.url);
+		const axe = require("axe-core") as { source?: unknown };
+		return typeof axe.source === "string" ? axe.source : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function round1(value: number): number {
+	return Math.round(value * 10) / 10;
 }
 
 async function navigate(session: ChromeSession, url: string): Promise<void> {

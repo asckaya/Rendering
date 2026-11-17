@@ -81,12 +81,14 @@ export async function runWorkflow<S>(
 				: new RunCancelled(current.id, { cause: reason });
 		}
 
-		// Steps disabled by orchestration are still recorded, so the UI can show "skipped · reason".
-		if (current.skipReason !== undefined) {
+		// Steps disabled by orchestration or by an earlier decision are still recorded, so the UI
+		// can show "skipped · reason" instead of a green check for work that never ran.
+		const skipReason = current.skipReason ?? current.when?.(state);
+		if (skipReason !== undefined) {
 			bus.emit({
 				type: "step:skip",
 				step: current.id,
-				reason: current.skipReason,
+				reason: skipReason,
 			});
 			trace.push({
 				step: current.id,

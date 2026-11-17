@@ -26,7 +26,6 @@ export const TARGETS: readonly Target[] = [
 			"token-source",
 			"structure",
 			"viewport",
-			"no-inline-style",
 			"expert-contract",
 			"workspace-build",
 			"experts",

@@ -12,6 +12,14 @@ steps:
     title: 识别任务
     kind: internal
 
+  - id: match-skills
+    title: 智能匹配技能
+    kind: internal
+
+  - id: route-demand
+    title: 需求分流
+    kind: internal
+
   - id: assemble
     title: 装配规则
     kind: internal
@@ -62,8 +70,6 @@ steps:
   - id: verify-browser
     title: 浏览器校验
     kind: browser
-    params:
-      widths: [1440, 768, 375]
 
   - id: refine
     title: 按检查返工

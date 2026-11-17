@@ -1,0 +1,3 @@
+# Vendored skills are kept byte-for-byte as upstream shipped them, trailing whitespace included.
+# Exempt them from the commit hook's whitespace gate instead of editing third-party code.
+config/skills/** -whitespace

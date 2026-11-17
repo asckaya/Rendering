@@ -4,6 +4,7 @@ import type { ExpertConfig } from "../core/config/expert-config";
 import { PRODUCT_DIRS } from "../core/config/product-dirs";
 import type { RenderingConfig } from "../core/config/spec";
 import { THEMES, type ThemeDefinition } from "../core/design/design-tokens";
+import { loadDeviceProfiles } from "../core/design/devices";
 import { resolveDesignProvider } from "../core/design/integrations/index";
 import { readAuth } from "../core/infra/auth-storage";
 import {
@@ -418,6 +419,9 @@ export async function createRendering(input: {
 						config.workflowDir,
 						config.workflow,
 					);
+					const devices = await loadDeviceProfiles(
+						join(config.rootDir, PRODUCT_DIRS.devices),
+					);
 
 					const workflow = pageWorkflow({
 						...(spec === undefined ? {} : { spec }),
@@ -446,6 +450,9 @@ export async function createRendering(input: {
 							: { template: config.template }),
 						designSystemRoot: join(config.rootDir, PRODUCT_DIRS.designSystems),
 						templateRoot: join(config.rootDir, PRODUCT_DIRS.templates),
+						standardsRoot: join(config.rootDir, PRODUCT_DIRS.standards),
+						policiesRoot: join(config.rootDir, PRODUCT_DIRS.policies),
+						devices,
 						fontScale: config.fontScale,
 						maxRepairRounds: config.maxRepairRounds,
 						...(config.designProvider === undefined

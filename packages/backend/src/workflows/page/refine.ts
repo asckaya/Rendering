@@ -1,7 +1,6 @@
 import type { AgentRequest } from "../../core/agents/agent-runtime";
 import type { Tokens } from "../../core/design/design-tokens";
 import { entryOf, type Target } from "../../core/design/target";
-import { runBrowserChecks } from "../../core/infra/browser-checks";
 import { type Check, type Finding, runChecks } from "../../core/run/checks";
 import { appendNote, isStuck, updateTask } from "../../core/run/ledger";
 import { buildReport } from "../../core/run/report";
@@ -29,12 +28,24 @@ export async function refine(
 	tokens: Tokens,
 	target: Target,
 	agents: RoleRequests,
+	runBrowser: (
+		state: PageState,
+		workspace: string,
+	) => Promise<readonly Finding[]>,
 ): Promise<void> {
 	const maxRounds = options.maxRepairRounds ?? 2;
 	let interrupted: Finding | undefined;
 
 	try {
-		await refineRounds(ctx, checks, tokens, target, maxRounds, agents);
+		await refineRounds(
+			ctx,
+			checks,
+			tokens,
+			target,
+			maxRounds,
+			agents,
+			runBrowser,
+		);
 	} catch (error) {
 		if (ctx.signal.aborted || error instanceof ExpertConfigurationError)
 			throw error;
@@ -71,6 +82,10 @@ async function refineRounds(
 	target: Target,
 	maxRounds: number,
 	agents: RoleRequests,
+	runBrowser: (
+		state: PageState,
+		workspace: string,
+	) => Promise<readonly Finding[]>,
 ): Promise<void> {
 	let previousIssues: readonly string[] = [];
 
@@ -152,15 +167,7 @@ async function refineRounds(
 			target,
 			agents.designer,
 		);
-		const entry = ctx.state.experts.built;
-		const browserFindings =
-			target.checks.includes("browser") && entry !== undefined
-				? await runBrowserChecks({
-						root: ctx.workspace,
-						entry,
-						primaryColor: tokens.color["brand-primary"] ?? "",
-					})
-				: [];
+		const browserFindings = await runBrowser(ctx.state, ctx.workspace);
 
 		ctx.state.findings = [
 			...(await runChecks(checks, ctx.state)),

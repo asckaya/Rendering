@@ -98,9 +98,11 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		// The router is a plain call: no expert, no skills, no persona.
 		const member =
 			role === "router" && !experts.has(role) ? undefined : expert(role);
+		// Three sources, one list: expert defaults, stage overrides, then what the router matched.
 		const names = skillNames([
 			...(member?.skills ?? []),
 			...(configured?.skills ?? []),
+			...(options.matchedSkills?.(stepId) ?? []),
 		]);
 		const sections = [
 			...(member

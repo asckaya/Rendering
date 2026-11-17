@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-	FONT_SCALES,
 	resolveTheme,
-	scaleFonts,
 	THEMES,
 	toCssVariables,
 } from "../src/core/design/design-tokens";
+import {
+	buildRamp,
+	DEFAULT_TIERS,
+	rampPixels,
+	scaleFonts,
+} from "../src/core/design/type-scale";
 
 describe("theme catalog", () => {
 	it("six themes exist with unique ids", () => {
@@ -32,17 +36,34 @@ describe("theme catalog", () => {
 	});
 });
 
-describe("font steps", () => {
-	it("all three steps change the base size", () => {
+describe("type tiers", () => {
+	it("all three tiers rewrite the ramp, not one base size", () => {
 		const base = resolveTheme("brand-blue").tokens;
-		expect(scaleFonts(base, "sm").font["scale-base"]).toBe(FONT_SCALES.sm);
-		expect(scaleFonts(base, "lg").font["scale-base"]).toBe(FONT_SCALES.lg);
+		const sm = scaleFonts(base, DEFAULT_TIERS.sm).font;
+		const lg = scaleFonts(base, DEFAULT_TIERS.lg).font;
+
+		expect(sm["body-size"]).toBe("calc(1rem * 0.875)");
+		expect(lg["body-size"]).toBe("calc(1rem * 1.125)");
+		expect(sm["title-size"]).not.toBe(lg["title-size"]);
+		// Relative units survive browser text scaling; px would not.
+		expect(sm["body-size"]).not.toMatch(/px$/u);
 	});
 
-	it("CSS variables include theme colours and font scale", () => {
-		const css = toCssVariables(scaleFonts(resolveTheme("violet").tokens, "lg"));
+	it("a ramp keeps five ordered steps with shorter display line heights", () => {
+		const ramp = buildRamp(DEFAULT_TIERS.md);
+		expect(ramp.caption.lineHeight).toBeGreaterThan(ramp.display.lineHeight);
+		expect(rampPixels(DEFAULT_TIERS.md).body).toBe(16);
+		expect(rampPixels(DEFAULT_TIERS.md).display).toBeGreaterThan(
+			rampPixels(DEFAULT_TIERS.md).title,
+		);
+	});
+
+	it("CSS variables include theme colours and the ramp", () => {
+		const css = toCssVariables(
+			scaleFonts(resolveTheme("violet").tokens, DEFAULT_TIERS.lg),
+		);
 		expect(css).toContain("--color-brand-primary: #5b3fa8;");
-		expect(css).toContain("--font-scale-base: 18px;");
+		expect(css).toContain("--font-body-size: calc(1rem * 1.125);");
 	});
 });
 
@@ -59,8 +80,9 @@ describe("delivery targets", () => {
 		]);
 
 		const react = resolveTarget("react-vite");
-		expect(react.checks).not.toContain("no-inline-style");
+		// The framework owns the document, so the static-document check does not apply to it.
 		expect(react.checks).not.toContain("structure");
+		expect(resolveTarget("static-html").checks).toContain("structure");
 		expect(react.artifacts).toEqual(["dist"]);
 		expect(resolveTarget("nope").id).toBe("static-html");
 	});

@@ -51,41 +51,27 @@ export function pageChecks(
 					];
 		}),
 
-		check<PageState>("structure", "页面结构完整", ({ html }) => {
-			// The template was removed: only a valid document with one main heading is required; header/footer are the agent's call.
-			const required = ["<html", "<body", "<h1"];
+		check<PageState>("structure", "文档结构可渲染", ({ html }) => {
+			// Only what a browser needs to parse a document is required here. Whether the semantics
+			// are any good is measured by axe in the browser pass, not by a tag checklist.
+			const required = ["<html", "<body"];
 			const missing = required.filter((tag) => !html.includes(tag));
 
-			if (missing.length > 0) {
-				return [
-					{
-						check: "页面结构完整",
-						level: "fail",
-						owner: designerRole,
-						message: `缺少 ${missing.length} 个必备元素`,
-						evidence: missing.join(", "),
-					},
-				];
-			}
-
-			const soft = ["<main", "<header", "<footer"].filter(
-				(tag) => !html.includes(tag),
-			);
-			return soft.length === 0
+			return missing.length === 0
 				? [
 						{
-							check: "页面结构完整",
+							check: "文档结构可渲染",
 							level: "pass",
-							message: "文档结构与语义骨架齐全",
+							message: "文档骨架完整",
 						},
 					]
 				: [
 						{
-							check: "页面结构完整",
-							level: "warn",
+							check: "文档结构可渲染",
+							level: "fail",
 							owner: designerRole,
-							message: `缺少 ${soft.length} 个语义区块`,
-							evidence: soft.join(", "),
+							message: `缺少 ${missing.length} 个文档骨架元素`,
+							evidence: missing.join(", "),
 						},
 					];
 		}),
@@ -103,33 +89,6 @@ export function pageChecks(
 						},
 					],
 		),
-
-		check<PageState>("no-inline-style", "不含内联样式", ({ html }) => {
-			// Judge the delivered page, not a design draft.
-			// Note: a <style> block is allowed (inline CSS is the delivery requirement);
-			// what must be rejected is a style="..." attribute on elements.
-			const offenders = [
-				...html.matchAll(/<([a-z][\w-]*)\b[^>]*\sstyle=/giu),
-			].map((match) => match[1] ?? "");
-
-			return offenders.length === 0
-				? [
-						{
-							check: "不含内联样式",
-							level: "pass",
-							message: "页面没有元素级 style",
-						},
-					]
-				: [
-						{
-							check: "不含内联样式",
-							level: "fail" as const,
-							owner: designerRole,
-							message: `${offenders.length} 个元素用了 style 属性`,
-							evidence: [...new Set(offenders)].slice(0, 5).join(" · "),
-						},
-					];
-		}),
 
 		check<PageState>("workspace-build", "工作目录有构建产物", ({ experts }) =>
 			experts.built === undefined

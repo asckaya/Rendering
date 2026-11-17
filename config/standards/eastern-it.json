@@ -1,0 +1,62 @@
+{
+  "id": "eastern-it",
+  "title": "东航 IT 系统界面规范（检查包）",
+  "version": 1,
+  "source": "VIS A2 标准字体 / A5 色彩 / A7 专用字体中可判定的条目；甲方《IT 系统界面设计规范》尚未提供。规则默认只报告不拦截，是否升级为 fail 由项目在文件里决定",
+  "rules": [
+    {
+      "id": "type-ramp",
+      "title": "字号取自当前字体档位",
+      "kind": "type-ramp",
+      "level": "warn",
+      "provenance": {
+        "basis": "VIS A2 只规定字体与层级，具体字号档位由项目 font-tiers.json 决定",
+        "status": "provisional"
+      },
+      "tolerancePx": 0.75,
+      "extraSteps": 2
+    },
+    {
+      "id": "radius-set",
+      "title": "圆角取自设计令牌",
+      "kind": "radius-set",
+      "level": "warn",
+      "provenance": {
+        "basis": "VIS 未规定数字界面圆角，取值来自项目令牌",
+        "status": "provisional"
+      },
+      "tolerancePx": 0.5
+    },
+    {
+      "id": "no-gradient",
+      "title": "不使用渐变背景",
+      "kind": "no-gradient",
+      "level": "warn",
+      "provenance": {
+        "basis": "VIS 使用原则与禁用条款：品牌没有渐变语言",
+        "status": "confirmed"
+      }
+    },
+    {
+      "id": "no-glass",
+      "title": "不使用玻璃拟态",
+      "kind": "no-backdrop-filter",
+      "level": "warn",
+      "provenance": {
+        "basis": "VIS 禁用条款：过度投影、玻璃拟态",
+        "status": "confirmed"
+      }
+    },
+    {
+      "id": "a11y",
+      "title": "无障碍基线",
+      "kind": "axe",
+      "level": "warn",
+      "provenance": {
+        "basis": "WCAG 2.2 AA（项目基线），由 axe-core 执行",
+        "status": "confirmed"
+      },
+      "tags": ["wcag2a", "wcag2aa"]
+    }
+  ]
+}

@@ -13,7 +13,6 @@ const BASE_FONT = {
 	display: '"Songti SC", "Source Han Serif SC", serif',
 	body: '"PingFang SC", "Helvetica Neue", sans-serif',
 	mono: '"SF Mono", Menlo, monospace',
-	"scale-ratio": "1.25",
 } as const;
 
 const BASE_RADIUS = { sm: "4px", md: "8px", lg: "16px" } as const;
@@ -131,21 +130,8 @@ export function resolveTheme(id: string): ThemeDefinition {
 	);
 }
 
-/** Three font steps, matching the "three font-size variants" requirement. */
+/** Three tiers exist by contract; their multipliers and ramp live in `type-scale.ts`. */
 export type FontScale = "sm" | "md" | "lg";
-
-export const FONT_SCALES: Readonly<Record<FontScale, string>> = {
-	sm: "14px",
-	md: "16px",
-	lg: "18px",
-};
-
-export function scaleFonts(tokens: Tokens, scale: FontScale): Tokens {
-	return {
-		...tokens,
-		font: { ...tokens.font, "scale-base": FONT_SCALES[scale] },
-	};
-}
 
 /** Render a CSS variable block for embedding in delivered HTML. */
 export function toCssVariables(tokens: Tokens): string {

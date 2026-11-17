@@ -5,7 +5,9 @@ import {
 	designSystemCss,
 	listDesignSystems,
 	loadDesignSystem,
+	mergeDesignTokens,
 } from "../src/core/design/design-system";
+import { resolveTheme } from "../src/core/design/design-tokens";
 import {
 	loadTemplate,
 	loadTemplates,
@@ -35,6 +37,29 @@ describe("design-system package", () => {
 		const css = system ? designSystemCss(system) : "";
 		expect(css).toContain("--color-brand-primary: #0b318f");
 		expect(css).toContain("--radius-card: 12px");
+	});
+
+	it("brand tokens become defaults, theme values still win", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "config/design-systems"),
+			"eastern",
+		);
+		expect(system).toBeDefined();
+		if (system === undefined) return;
+		const merged = mergeDesignTokens(resolveTheme("brand-blue").tokens, system);
+
+		// The brand package contributes what the theme catalogue never had.
+		expect(merged.radius.card).toBe("12px");
+		expect(merged.color.line).toBe("#e3e8f0");
+		// An explicit theme choice is not overwritten by the package.
+		expect(resolveTheme("crimson").tokens.color["brand-primary"]).toBe(
+			"#a4121a",
+		);
+		expect(
+			mergeDesignTokens(resolveTheme("crimson").tokens, system).color[
+				"brand-primary"
+			],
+		).toBe("#a4121a");
 	});
 
 	it("a missing target directory returns undefined instead of throwing", async () => {

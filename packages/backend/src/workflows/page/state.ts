@@ -1,14 +1,29 @@
+import type { TypeTier } from "../../core/design/type-scale";
+import type { DemandRoute } from "../../core/routing/demand-routing";
+import type { HandoffRecord } from "../../core/routing/handoff";
 import type { Artifact } from "../../core/run/artifacts";
 import type { Finding } from "../../core/run/checks";
 import type { Report } from "../../core/run/report";
 import type { DesignSource } from "./design-source";
-import type { RoutePlan } from "./prompts";
+import type { RoutePlan, SkillPlan } from "./prompts";
 
 /** Mutable page-workflow state: each step writes only its own keys. */
 export interface PageState {
+	/** The request as the user wrote it; reports cite this, not the task kind. */
+	input: string;
 	taskKind: string;
 	/** Router plan: which stages this request needs. Undefined until the router has run. */
 	route: RoutePlan | undefined;
+	/** Skills the router picked per stage, already validated against the registry. */
+	skillPlan: SkillPlan | undefined;
+	/** Who handles this request; undefined when routing is not configured. */
+	demand: DemandRoute | undefined;
+	/** Set when the request was handed to a human team; the run then delivers a transfer note. */
+	handoff: HandoffRecord | undefined;
+	handoffArtifacts: readonly Artifact[];
+	/** Type tier in effect for this run, so the report can name it instead of guessing. */
+	typeTier: TypeTier | undefined;
+	typeSources: readonly string[];
 	experts: Record<string, string>;
 	html: string;
 	findings: readonly Finding[];
@@ -26,10 +41,17 @@ export interface PageState {
 	artifactDir: string | undefined;
 }
 
-export function initialPageState(): PageState {
+export function initialPageState(input = ""): PageState {
 	return {
+		input,
 		taskKind: "unknown",
 		route: undefined,
+		skillPlan: undefined,
+		demand: undefined,
+		handoff: undefined,
+		handoffArtifacts: [],
+		typeTier: undefined,
+		typeSources: [],
 		experts: {},
 		html: "",
 		findings: [],

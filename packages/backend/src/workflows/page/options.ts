@@ -1,6 +1,7 @@
 import type { ExpertConfig } from "../../core/config/expert-config";
 import type { DesignSource } from "../../core/design/design-source";
 import type { FontScale } from "../../core/design/design-tokens";
+import type { DeviceProfile } from "../../core/design/devices";
 import type { WorkflowSpec } from "../../core/run/workflow-spec";
 import type { Skill } from "../../core/skills/skill-registry";
 
@@ -35,6 +36,14 @@ export interface PageWorkflowOptions {
 	/** Roots for design systems and templates (defaults under the repository root). */
 	readonly designSystemRoot?: string;
 	readonly templateRoot?: string;
+	/** Root holding `standards/<id>.json`; omitted means no IT standard is checked. */
+	readonly standardsRoot?: string;
+	/** Root holding `policies/demand-routing.yaml`; omitted means everything runs automatically. */
+	readonly policiesRoot?: string;
+	/** Device matrix; the built-in presets apply when absent. */
+	readonly devices?: readonly DeviceProfile[];
+	/** Skills the router selected for a stage; empty when routing picked none. */
+	readonly matchedSkills?: (stepId: string) => readonly string[];
 	/** Block-level comments from a delivered page: each one is reworked on its own, keeping the rest. */
 	readonly feedback?: readonly {
 		readonly file: string;

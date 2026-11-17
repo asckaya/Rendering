@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
 	drift,
 	fingerprint,
@@ -13,16 +13,15 @@ import { importDesignTokens } from "../../core/design/design-source";
 import {
 	type DesignSystem,
 	loadDesignSystem,
+	mergeDesignTokens,
 } from "../../core/design/design-system";
-import {
-	resolveTheme,
-	scaleFonts,
-	type Tokens,
-} from "../../core/design/design-tokens";
+import { resolveTheme, type Tokens } from "../../core/design/design-tokens";
+import { DEFAULT_DEVICES } from "../../core/design/devices";
 import {
 	resolveDesignProvider,
 	resolveUiKit,
 } from "../../core/design/integrations/index";
+import { loadItSpec } from "../../core/design/it-spec";
 import { scaffold } from "../../core/design/scaffold";
 import { entryOf, resolveTarget } from "../../core/design/target";
 import {
@@ -32,10 +31,21 @@ import {
 	materializeExample,
 	pickTemplate,
 } from "../../core/design/templates";
+import {
+	DEFAULT_TIERS,
+	loadTypeTiers,
+	rampPixels,
+	scaleFonts,
+} from "../../core/design/type-scale";
 import { anchorChecks } from "../../core/design/ui-map";
 import { runBrowserChecks } from "../../core/infra/browser-checks";
 import { run } from "../../core/infra/exec";
-import { runChecks } from "../../core/run/checks";
+import {
+	loadRoutingPolicy,
+	routeDemand,
+} from "../../core/routing/demand-routing";
+import { deliverHandoff } from "../../core/routing/handoff";
+import { type Finding, runChecks } from "../../core/run/checks";
 import {
 	converge,
 	critiqueFindings,
@@ -60,6 +70,10 @@ import {
 	readIfExists,
 	writeBrief,
 } from "../../core/run/workspace-files";
+import {
+	DEFAULT_MAX_PER_STAGE,
+	loadMatchingPolicy,
+} from "../../core/skills/matching-policy";
 import { type AgentReply, consult, consume, WRITE_TOOLS } from "./agent";
 import { buildArtifacts, renderConflicts } from "./artifacts";
 import { pageChecks } from "./checks";
@@ -71,7 +85,7 @@ import {
 	pointerPrompt,
 } from "./design-source";
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
-import { parseRoute, routePrompt, type Stage } from "./prompts";
+import { parseRoute, planSkills, routePrompt, type Stage } from "./prompts";
 import { refine } from "./refine";
 import { createRoleRequests } from "./role-requests";
 import { initialPageState, type PageState } from "./state";
@@ -89,12 +103,22 @@ import type { PageWorkflowOptions } from "./options";
 export function pageWorkflow(
 	options: PageWorkflowOptions,
 ): Workflow<PageState> {
-	const agents = createRoleRequests(options);
+	// Skills the router picked per stage. The map is filled by `match-skills` and read by every
+	// agent call, so what the prompt says and what the ledger records cannot diverge.
+	const matchedSkills = new Map<string, readonly string[]>();
+	const agents = createRoleRequests({
+		...options,
+		matchedSkills: (stepId) => matchedSkills.get(stepId) ?? [],
+	});
 	const designerRole = agents.designer;
 	const reviewerRole = agents.reviewer;
 	const theme = resolveTheme(options.theme ?? "brand-blue");
-	let tokens: Tokens = scaleFonts(theme.tokens, options.fontScale ?? "md");
+	let tokens: Tokens = scaleFonts(
+		theme.tokens,
+		DEFAULT_TIERS[options.fontScale ?? "md"],
+	);
 	const target = resolveTarget(options.target ?? "static-html");
+	const devices = options.devices ?? DEFAULT_DEVICES;
 
 	// Design systems and templates come from directories, not from hard-coded brand language.
 	const designSystemRoot =
@@ -185,13 +209,44 @@ export function pageWorkflow(
 			ctx.state.consultation = [...ctx.state.consultation, reply.answers];
 
 		// The file is the deliverable; a reply without one still counts if it carries the document.
-		const text = (
+		let text = (
 			(await readIfExists(ctx.workspace, stage.file)) ?? reply.text
 		).trim();
 		if (text.length === 0)
 			throw new ExternalServiceError("模型网关", `${member.title} 没有产出`, {
 				retryable: true,
 			});
+
+		// A narration is not a document. One pointed retry, then an honest failure: marking a stage
+		// done on "Let me read the design system" turns the next expert into a guesser.
+		if (!isUsableDocument(text)) {
+			const retry = await consult(
+				ctx.runtime,
+				{
+					role: stage.role,
+					cwd: ctx.workspace,
+					prompt: [
+						`上一条回复只有过程叙述，没有可用的文档：${stage.file} 仍然是空的。`,
+						`现在把完整文档写进 ${stage.file}：以 Markdown 标题开头，按节写清结论，不要解释你在做什么。`,
+					].join("\n"),
+					tools: WRITE_TOOLS,
+				},
+				ctx.emit,
+				ctx.signal,
+				options.answerer,
+			);
+			if (retry.answers !== undefined)
+				ctx.state.consultation = [...ctx.state.consultation, retry.answers];
+			text = (
+				(await readIfExists(ctx.workspace, stage.file)) ?? retry.text
+			).trim();
+			if (!isUsableDocument(text))
+				throw new ExternalServiceError(
+					"模型网关",
+					`${member.title} 没有产出可用文档（只有叙述，没有分节内容）`,
+					{ retryable: true },
+				);
+		}
 
 		ctx.state.experts[stage.role] = text;
 		await writeFile(target, `${text}\n`, "utf8");
@@ -203,6 +258,34 @@ export function pageWorkflow(
 		});
 		await appendProgress(ctx.workspace, `${member.title} 完成 ${stage.file}`);
 		await appendNote(ctx.workspace, stage.role, text.slice(0, 120));
+	}
+
+	/**
+	 * One browser pass, shared by verification and repair: repair must fail for the same reasons
+	 * verification would, otherwise a round can settle on stale evidence.
+	 */
+	async function browserFindings(
+		state: PageState,
+		workspace: string,
+	): Promise<readonly Finding[]> {
+		if (!target.checks.includes("browser")) return [];
+		const entry = state.experts.built;
+		if (entry === undefined) return [];
+		const itSpec =
+			options.standardsRoot === undefined
+				? undefined
+				: await loadItSpec(options.standardsRoot);
+		return runBrowserChecks({
+			root: workspace,
+			entry,
+			primaryColor: tokens.color["brand-primary"] ?? "",
+			devices,
+			tokens,
+			ramp: rampPixels(
+				state.typeTier ?? DEFAULT_TIERS[options.fontScale ?? "md"],
+			),
+			itSpec,
+		});
 	}
 
 	const workflow = defineWorkflow<PageState>({
@@ -231,6 +314,82 @@ export function pageWorkflow(
 						state.taskKind = plan.kind;
 					},
 				),
+
+				// Skill selection: the router names skills from the real catalog, this step proves they exist.
+				step("match-skills", "智能匹配技能", async ({ state, workspace }) => {
+					const plan = state.route;
+					if (plan === undefined) return;
+					const policy =
+						options.policiesRoot === undefined
+							? undefined
+							: await loadMatchingPolicy(options.policiesRoot);
+					const resolved = planSkills(
+						plan.skills,
+						options.skills,
+						plan.reason,
+						policy?.maxPerStage ?? DEFAULT_MAX_PER_STAGE,
+					);
+					state.skillPlan = resolved;
+					matchedSkills.clear();
+					for (const [stage, names] of Object.entries(resolved.byStage))
+						matchedSkills.set(stage, names);
+					if (
+						Object.keys(resolved.byStage).length === 0 &&
+						resolved.dropped.length === 0
+					)
+						return;
+					await appendNote(
+						workspace,
+						"orchestrator",
+						`技能匹配：${
+							Object.entries(resolved.byStage)
+								.map(([stage, names]) => `${stage}←${names.join("/")}`)
+								.join("；") || "无"
+						}${
+							resolved.dropped.length === 0
+								? ""
+								: `；忽略 ${resolved.dropped.join("、")}`
+						}`,
+					);
+				}),
+
+				// Demand routing: a policy decision made before any design work is spent.
+				step("route-demand", "需求分流", async (ctx) => {
+					const policy =
+						options.policiesRoot === undefined
+							? undefined
+							: await loadRoutingPolicy(options.policiesRoot);
+					const route = routeDemand(
+						{
+							input: ctx.input,
+							kind: ctx.state.route?.kind ?? ctx.state.taskKind,
+							project: basename(ctx.workspace),
+							target: target.id,
+						},
+						policy,
+					);
+					ctx.state.demand = route;
+					await appendNote(
+						ctx.workspace,
+						"orchestrator",
+						`需求分流：${route.route === "auto" ? "自动执行" : "转人工"} —— ${route.reason}`,
+					);
+					if (route.route !== "manual") return;
+
+					const handoff = await deliverHandoff({
+						project: basename(ctx.workspace),
+						facts: {
+							input: ctx.input,
+							kind: ctx.state.route?.kind ?? ctx.state.taskKind,
+							project: basename(ctx.workspace),
+							target: target.id,
+						},
+						route,
+						integrations: route.integrations,
+					});
+					ctx.state.handoff = handoff.record;
+					ctx.state.handoffArtifacts = handoff.artifacts;
+				}),
 
 				// Clarify only when the answer would materially change the result.
 				// A form comes back only when an answer would change what gets built.
@@ -267,7 +426,26 @@ export function pageWorkflow(
 					await appendNote(ctx.workspace, "orchestrator", "已向用户澄清需求");
 				}),
 
-				step("assemble", "装配规则", async ({ rules, state }) => {
+				step("assemble", "装配规则", async ({ rules, state, workspace }) => {
+					// Brand values from the design-system package are defaults; an explicit theme or
+					// imported design source still wins. Without this the delivery tokens disagree with
+					// the DESIGN.md the experts were told to follow (a real e2e run flagged 12px cards
+					// as off-token while the brand doc asks for 12–16px).
+					const designSystem = await designSystemOf();
+					if (designSystem !== undefined)
+						tokens = mergeDesignTokens(tokens, designSystem);
+					// Font tiers resolve per project: the design system sets the ramp, the project's
+					// `font-tiers.json` may override any of the three multipliers.
+					const tiers = await loadTypeTiers({
+						designSystemRoot: options.designSystemRoot,
+						designSystem: options.designSystem,
+						workspace,
+					});
+					const tier = tiers.tiers[options.fontScale ?? "md"];
+					tokens = scaleFonts(tokens, tier);
+					state.typeTier = tier;
+					state.typeSources = tiers.sources;
+
 					// An external design source wins over built-in theme entries with the same name.
 					if (options.designSource !== undefined) {
 						const imported = await importDesignTokens(options.designSource);
@@ -278,7 +456,7 @@ export function pageWorkflow(
 							radius: { ...tokens.radius, ...imported.radius },
 							space: { ...tokens.space, ...imported.space },
 						};
-						tokens = scaleFonts(merged, options.fontScale ?? "md");
+						tokens = scaleFonts(merged, tier);
 					}
 
 					state.experts.rules = `主题 ${stringRule(rules, "theme", "brand")} · 断点 ${stringRule(
@@ -341,9 +519,19 @@ export function pageWorkflow(
 						tokens: tokens.color,
 						rules: [
 							stringRule(ctx.rules, "theme", "brand"),
-							stringRule(ctx.rules, "breakpoints", "1440, 768, 375"),
+							`字号档位：${ctx.state.typeTier?.title ?? "标准"}（×${
+								ctx.state.typeTier?.multiplier ?? 1
+							}，比例 ${ctx.state.typeTier?.ratio ?? 1.25}）`,
+							`字阶：${Object.entries(tokens.font)
+								.filter(([key]) => key.endsWith("-size"))
+								.map(([key, value]) => `${key.replace("-size", "")} ${value}`)
+								.join(" / ")}`,
+							...(ctx.state.typeSources.length === 0
+								? ["字体档位来自内置默认值"]
+								: [`字体档位来源：${ctx.state.typeSources.join("、")}`]),
+							`设备档：${devices.map((profile) => profile.title).join(" / ")}`,
 						],
-						delivery: deliveryRules(target, tokens),
+						delivery: deliveryRules(target, tokens, devices),
 					});
 					state.experts.brief = FILES.brief;
 				}),
@@ -606,11 +794,7 @@ export function pageWorkflow(
 					const entry = state.experts.built;
 					if (entry === undefined) return;
 
-					const findings = await runBrowserChecks({
-						root: workspace,
-						entry,
-						primaryColor: tokens.color["brand-primary"] ?? "",
-					});
+					const findings = await browserFindings(state, workspace);
 
 					state.findings = [...state.findings, ...findings];
 					state.report = buildReport(state.findings);
@@ -715,10 +899,34 @@ export function pageWorkflow(
 				// Failed checks go back to the responsible expert until they pass or the round limit is reached.
 				step("refine", "按检查返工", async (ctx) => {
 					if (!wants(ctx.state, "refine")) return;
-					await refine(ctx, options, checks, tokens, target, agents);
+					await refine(
+						ctx,
+						options,
+						checks,
+						tokens,
+						target,
+						agents,
+						browserFindings,
+					);
 				}),
 
 				step("deliver", "交付", async ({ state }) => {
+					if (state.handoff !== undefined) {
+						state.artifacts = state.handoffArtifacts;
+						return;
+					}
+					const matching =
+						state.skillPlan === undefined ||
+						(Object.keys(state.skillPlan.byStage).length === 0 &&
+							state.skillPlan.dropped.length === 0)
+							? []
+							: [
+									{
+										name: "matching.md",
+										kind: "markdown" as const,
+										contents: renderMatching(state),
+									},
+								];
 					state.artifacts = [
 						...buildArtifacts(state, tokens),
 						...(state.design === undefined
@@ -739,6 +947,7 @@ export function pageWorkflow(
 										contents: renderConflicts(state.conflicts),
 									},
 								]),
+						...matching,
 					];
 				}),
 			] as readonly Step<PageState>[]
@@ -747,8 +956,16 @@ export function pageWorkflow(
 			.filter((item) => enabled(item.id))
 			// Order comes from the orchestration file, not from how the code happens to be written.
 			.sort((a, b) => orderOf(a.id) - orderOf(b.id))
+			// A routed request stops after the transfer note: every design step reports why it did not
+			// run instead of completing with an empty result.
 			.map((item) => ({
 				...item,
+				...(GATE_FREE.has(item.id) || item.when !== undefined
+					? {}
+					: {
+							when: (state: PageState) =>
+								state.handoff === undefined ? undefined : "需求已转人工处理",
+						}),
 				run: (context) =>
 					item.run({
 						...context,
@@ -768,6 +985,52 @@ export function pageWorkflow(
 		}
 	}
 	return workflow;
+}
+
+/**
+ * Whether a reply is a document rather than a running commentary.
+ *
+ * Deliberately structural, not stylistic: a Markdown heading plus at least one more line. What the
+ * document says is the expert's business; that it exists as a document is the pipeline's.
+ */
+export function isUsableDocument(text: string): boolean {
+	const lines = text.trim().split("\n");
+	return lines.length >= 2 && /^#{1,4}\s+\S/mu.test(text);
+}
+
+/** Steps that still make sense after a human takes over: they explain the decision and deliver it. */
+const GATE_FREE = new Set([
+	"classify",
+	"match-skills",
+	"route-demand",
+	"deliver",
+]);
+
+function renderMatching(state: PageState): string {
+	const plan = state.skillPlan;
+	if (plan === undefined) return "";
+	const lines = [
+		"# 技能匹配",
+		"",
+		`- 任务类型：${state.taskKind}`,
+		`- 判断依据：${plan.reason}`,
+		`- 技能库规模：${plan.catalogSize}`,
+		"",
+		"| 阶段 | 启用的技能 |",
+		"| --- | --- |",
+		...Object.entries(plan.byStage).map(
+			([stage, names]) => `| ${stage} | ${names.join("、")} |`,
+		),
+	];
+	if (plan.dropped.length > 0) {
+		lines.push(
+			"",
+			"## 未采用的技能",
+			"",
+			...plan.dropped.map((item) => `- ${item}`),
+		);
+	}
+	return `${lines.join("\n")}\n`;
 }
 
 async function providerDesign(

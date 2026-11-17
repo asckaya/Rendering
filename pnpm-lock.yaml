@@ -284,9 +284,15 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: ^1.5.2
         version: 1.5.2(@aws-sdk/credential-provider-node@3.972.97)(@smithy/signature-v4@5.7.5)(ws@8.22.2)(zod@4.6.7)
+      axe-core:
+        specifier: 4.14.1
+        version: 4.14.1
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      jira.js:
+        specifier: 6.4.0
+        version: 6.4.0
       p-limit:
         specifier: ^7.3.3
         version: 7.3.3
@@ -1772,6 +1778,10 @@ packages:
   ast-v8-to-istanbul@1.0.8:
     resolution: {integrity: sha512-lPdpagk13ANXV+HClJEpCZM7kUsl5XcvgqKzZhaj6Ve1ZFICcY2sGhAN1n1vT0tML6EclT7bfVgTxqL57Gkpow==}
 
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
+
   bail@2.0.2:
     resolution: {integrity: sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw==}
 
@@ -2078,6 +2088,10 @@ packages:
 
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
+
+  jira.js@6.4.0:
+    resolution: {integrity: sha512-ufnPt3OhLW8B+4sT89E/uqC0k8MOWe8xlCZLmPLNIX9sypeSUPdG1J2V8+hBspcfV3kq9mTqSnJZru8WLHGM6Q==}
+    engines: {node: '>=22'}
 
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
@@ -4235,6 +4249,8 @@ snapshots:
       estree-walker: 3.0.3
       js-tokens: 10.0.0
 
+  axe-core@4.14.1: {}
+
   bail@2.0.2: {}
 
   balanced-match@4.0.4: {}
@@ -4511,6 +4527,10 @@ snapshots:
   is-plain-obj@4.1.0: {}
 
   isexe@2.0.0: {}
+
+  jira.js@6.4.0:
+    dependencies:
+      zod: 4.6.7
 
   jiti@2.7.0: {}
 

@@ -37,6 +37,7 @@ describe("router plan", () => {
 			kind: "page",
 			stages: ["ui", "implement"],
 			reason: "结构已定",
+			skills: {},
 		});
 		expect(
 			parseRoute('{"kind":"review","stages":["review","critique"]}').stages,

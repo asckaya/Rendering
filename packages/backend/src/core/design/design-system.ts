@@ -113,3 +113,22 @@ export function designSystemCss(system: DesignSystem): string {
 
 	return lines.join("\n");
 }
+
+/**
+ * Brand tokens as defaults under the run's theme.
+ *
+ * The design system is the brand truth (a card radius, a line colour); the theme and an explicit
+ * task choice win where they overlap, so picking another palette still changes the result.
+ */
+export function mergeDesignTokens(
+	base: import("./design-tokens").Tokens,
+	system: DesignSystem,
+): import("./design-tokens").Tokens {
+	return {
+		...base,
+		color: { ...system.tokens.color, ...base.color },
+		font: { ...system.tokens.font, ...base.font },
+		radius: { ...system.tokens.radius, ...base.radius },
+		space: { ...system.tokens.space, ...base.space },
+	};
+}

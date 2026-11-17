@@ -56,7 +56,8 @@ export default defineConfig({
       title: 'UI 视觉专家',
       brief: '把结构细化成视觉系统：颜色、字体、间距、组件规格、视觉层级与明暗两套取值',
       model: 'qwen',
-      skills: ['visual-design-foundations', 'layout-grid', 'frontend-design'],
+      // theme-factory 提供主题与令牌的组织方式，六个默认色系从这里取方法
+      skills: ['visual-design-foundations', 'layout-grid', 'frontend-design', 'theme-factory'],
       designTools: ['figma', 'penpot'],
       mcp: [],
     },
@@ -65,7 +66,7 @@ export default defineConfig({
       title: '页面实现专家',
       brief: '按设计源生成页面代码：语义结构、设计令牌、多端适配与真实状态',
       model: 'qwen',
-      skills: ['web-artifacts-builder', 'frontend-design'],
+      skills: ['web-artifacts-builder', 'frontend-design', 'web-component-design'],
       mcp: [],
     },
     {
@@ -73,7 +74,8 @@ export default defineConfig({
       title: '规范检查专家',
       brief: '对照结构与品牌规范检查交付物：覆盖度、可访问性、代码质量，逐条给出证据',
       model: 'qwen',
-      skills: ['webapp-testing'],
+      // 检查要能引用 WCAG 条款与设计系统约定，而不是凭感觉挑毛病
+      skills: ['webapp-testing', 'accessibility-compliance', 'design-system-patterns'],
       designTools: ['figma', 'penpot'],
       mcp: [],
     },

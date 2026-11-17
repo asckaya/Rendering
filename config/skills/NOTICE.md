@@ -14,14 +14,18 @@ All vendored skills are kept unchanged.
 ### From anthropics/skills
 
 - Repository: https://github.com/anthropics/skills
-- Commit: `2c5958ecac7cee2b583967a2c4981d0f4a75c579` (2026-11-06)
 - Licence: Apache-2.0, with the original `LICENSE.txt` kept in each skill directory
+- Older batch: `2c5958ecac7cee2b583967a2c4981d0f4a75c579` (2026-11-06)
+- Current batch: `e4bb5d960d87126ff3b3a8af1a104b7db67560ba` (2026-11-16)
 
-| Skill | Purpose |
-| --- | --- |
-| `frontend-design` | aesthetic and typographic direction for generated interfaces, away from template output |
-| `web-artifacts-builder` | complex React / Tailwind / shadcn/ui deliverables, used for component assembly |
-| `webapp-testing` | a real Playwright pass so verification has evidence instead of self-declaration |
+| Skill | Commit | Purpose |
+| --- | --- | --- |
+| `frontend-design` | older | aesthetic and typographic direction for generated interfaces, away from template output |
+| `web-artifacts-builder` | older | complex React / Tailwind / shadcn/ui deliverables, used for component assembly |
+| `webapp-testing` | older | a real Playwright pass so verification has evidence instead of self-declaration |
+| `theme-factory` | current | theme + token packs for slides, docs and HTML; the blueprint for the six default theme families |
+| `pptx` | current | reading, editing and generating `.pptx` / `.potx`; the PPT template requirement, not yet wired to a workflow |
+| `skill-creator` | current | turn a repeated job into a reusable skill; the mechanism behind "把规范和组件整理成可复用的 agent" |
 
 ### From skills.sh
 
@@ -36,11 +40,19 @@ All vendored skills are kept unchanged.
 ### From wshobson/agents
 
 - Repository: https://github.com/wshobson/agents
-- Licence: MIT
+- Licence: MIT, with the repository `LICENSE` copied into each skill directory
+- Older batch: `visual-design-foundations`
+- Current batch: `9c61ab243def98f72da12abd41cfcf5bcd91af9d` (2026-11-08)
 
 | Skill | Purpose |
 | --- | --- |
 | `visual-design-foundations` | typography scale, colour systems, spacing and iconography that the UI expert turns into tokens |
+| `design-system-patterns` | token layers, theming infrastructure and component API conventions |
+| `interaction-design` | microinteractions, motion, transitions and feedback states |
+| `accessibility-compliance` | WCAG 2.2 checks the reviewer can cite instead of asserting |
+| `web-component-design` | React / Vue / Svelte component patterns, composition and CSS strategy |
+| `mobile-ios-design` | iOS HIG and SwiftUI patterns, for phone and tablet deliverables |
+| `mobile-android-design` | Material Design 3 and Jetpack Compose patterns, for the same deliverables |
 
 ### From owl-listener/designer-skills
 
@@ -74,5 +86,16 @@ not merged — the bundled one wins, because `config/skills` comes first among t
 3. Reference it from an expert in `rendering.config.ts`. An expert that names a skill which does not
    exist fails the run at start instead of silently loading nothing.
 
-`webapp-testing` and `extract-design-system` ship scripts; install their dependencies (Playwright,
-Node script deps) as their docs describe — this repository does not install them for you.
+`webapp-testing`, `extract-design-system`, `pptx` and `skill-creator` ship scripts; install their
+dependencies (Playwright, Node script deps, `python-pptx`) as their docs describe — this repository
+does not install them for you.
+
+`extract-design-system` ships without a `LICENSE.txt`; its licence is recorded above (MIT) and the
+upstream file is expected to be added when the skill is next updated.
+
+## How a skill reaches a run
+
+Skills are no longer attached only by hand. The router sees the whole catalog (name + one-line
+description) and may pick skills per stage; `packages/backend/src/workflows/page/prompts.ts` then
+drops every name that is not in this directory and records the misses in `matching.md`. Expert
+defaults in `rendering.config.ts` still apply, so a router that stays silent changes nothing.

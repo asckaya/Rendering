@@ -27,7 +27,7 @@ afterEach(async () => {
 		await rm(folder, { recursive: true, force: true });
 });
 
-async function stageRun(stage: string, reply = "产出") {
+async function stageRun(stage: string, reply = "# 产出\n\n阶段内容") {
 	const config = await loadConfig({ cwd: ROOT, root: ROOT });
 	const skills = await loadSkillRoots(config.skillRoots);
 	const spec = parseWorkflowSpec(

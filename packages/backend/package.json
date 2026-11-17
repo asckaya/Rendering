@@ -43,7 +43,9 @@
 	},
 	"dependencies": {
 		"@earendil-works/pi-coding-agent": "^1.5.2",
+		"axe-core": "4.14.1",
 		"fflate": "^0.8.3",
+		"jira.js": "6.4.0",
 		"p-limit": "^7.3.3",
 		"picocolors": "^1.1.1",
 		"skills": "1.8.1",

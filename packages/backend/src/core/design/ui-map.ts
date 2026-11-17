@@ -15,6 +15,15 @@ export interface UiAnchor {
 
 const ANCHOR = /<([a-z][\w-]*)\b[^>]*\bdata-ui-id\s*=\s*(["'])(.*?)\2/giu;
 
+/**
+ * Ids assembled at run time (`'flight-card-' + code`) are not static anchors: the literal fragment
+ * in the source says nothing about the final id, so naming and uniqueness cannot be judged on it.
+ * Real e2e runs produced exactly this false positive.
+ */
+function isStaticAnchor(id: string): boolean {
+	return !/['"+$`{}]/u.test(id);
+}
+
 /** Extract every anchor in document order. */
 export function collectAnchors(html: string): readonly UiAnchor[] {
 	const counts = new Map<string, { tag: string; count: number }>();
@@ -54,19 +63,22 @@ export function anchorChecks(html: string): readonly Finding[] {
 		];
 	}
 
+	const staticAnchors = anchors.filter((anchor) => isStaticAnchor(anchor.id));
 	const findings: Finding[] = [
 		{
 			check: "可指认的区块",
 			level: "pass",
 			message: `共 ${anchors.length} 个锚点`,
-			evidence: anchors
-				.slice(0, 8)
-				.map((anchor) => anchor.id)
-				.join(" · "),
+			evidence: [
+				...staticAnchors.slice(0, 8).map((anchor) => anchor.id),
+				...(anchors.length > staticAnchors.length
+					? [`另有 ${anchors.length - staticAnchors.length} 个运行期生成的锚点`]
+					: []),
+			].join(" · "),
 		},
 	];
 
-	const duplicated = anchors.filter((anchor) => anchor.count > 1);
+	const duplicated = staticAnchors.filter((anchor) => anchor.count > 1);
 	if (duplicated.length > 0) {
 		findings.push({
 			check: "锚点唯一",
@@ -80,7 +92,7 @@ export function anchorChecks(html: string): readonly Finding[] {
 		});
 	}
 
-	const badName = anchors.filter(
+	const badName = staticAnchors.filter(
 		(anchor) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(anchor.id),
 	);
 	if (badName.length > 0) {

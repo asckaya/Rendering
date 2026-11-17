@@ -183,7 +183,9 @@ describe("clarification and caching inside the workflow", () => {
 					? '<question-form id="discovery" title="快速对齐">{"questions":[{"id":"goal","label":"要促成什么动作？","type":"text","required":true}]}</question-form>'
 					: request.role === "page-designer"
 						? '<!DOCTYPE html><html><head></head><body><main data-ui-id="hero"><h1>首页</h1></main></body></html>'
-						: '{"score":90,"mustFix":[],"notes":"可以"}';
+						: request.role === "page-checker"
+							? '{"score":90,"mustFix":[],"notes":"可以"}'
+							: "# 设计文档\n\n结论";
 
 				yield { type: "delta" as const, text };
 				yield { type: "end" as const, text };

@@ -1,7 +1,7 @@
 /**
  * Capability registry.
  *
- * The 29 requirements of the request document land here in three states:
+ * The 34 requirement lines of the request sheet land here in three states:
  * - implemented: real code that runs
  * - contract: interface contract only, waiting for a client or external system
  * - planned: outlined, not offered yet
@@ -62,59 +62,65 @@ export const CAPABILITIES: readonly Capability[] = [
 		name: "视觉规范检查",
 		category: "专家",
 		status: "implemented",
-		entry: "workflows/page/checks.ts",
-		gap: "Logo / 寰燕 IP 素材检查未做",
+		entry:
+			"config/standards/eastern-it.json · core/design/it-spec.ts · core/infra/browser-checks.ts",
+		gap: "Logo / 寰燕 IP 素材文件未入库，尺寸与留白规则无法判定",
 	},
 	{
 		id: "component-assets",
 		name: "基础规范及组件资源建设",
 		category: "专家",
 		status: "implemented",
-		entry: "skills/ + core/expert-config.ts",
+		entry: "config/skills/ + core/config/expert-config.ts",
+		gap: "技能可复用；东航组件资产与示例仍未入库",
 	},
 	{
 		id: "ppt-template",
 		name: "PPT 套模板",
 		category: "专家",
-		status: "planned",
-		gap: "需要 PPTX 处理库与公司级模板",
+		status: "contract",
+		entry: "config/skills/pptx（anthropics/skills）",
+		gap: "技能已内置，缺 pptx 工作流与公司级模板；脚本依赖 python-pptx 未安装",
 	},
 	{
 		id: "theme-library",
 		name: "默认主题库 6 套",
 		category: "专家",
 		status: "implemented",
-		entry: "core/design-tokens.ts（THEMES）",
-		gap: "6 套具名主题待按品牌补齐",
+		entry: "core/design/design-tokens.ts（THEMES）+ theme-factory 技能",
+		gap: "6 套色系已在；字体与圆角随主题联动仍缺",
 	},
 	{
 		id: "it-design-check",
 		name: "IT 系统设计规范检查",
 		category: "专家",
 		status: "implemented",
-		entry: "core/checks.ts（可插拔检查集）",
+		entry: "config/standards/eastern-it.json（可配置检查包）+ axe-core",
+		gap: "甲方 IT 规范未提供，字号/圆角规则标记为 provisional，只报警告",
 	},
 	{
 		id: "foldable",
 		name: "跨终端适配（折叠屏）",
 		category: "专家",
-		status: "contract",
-		entry: "core/target.ts（checks 可扩展）",
-		contract: "新增断点只需在 TARGET/WIDTHS 增加宽度；折叠屏规格待甲方给",
+		status: "implemented",
+		entry: "core/design/devices.ts · browser-checks（CDP 铰链 + 姿态模拟）",
+		gap: "设备档来自 Chrome 预设；折叠屏铰链位置待甲方规格确认",
 	},
 	{
 		id: "orientation",
 		name: "横竖屏切换",
 		category: "专家",
-		status: "planned",
-		gap: "需在浏览器校验中加 orientation 模拟",
+		status: "implemented",
+		entry: "browser-checks（每个非桌面档双向旋转后复检溢出）",
 	},
 	{
 		id: "font-scale",
 		name: "3 种字体大小版本",
 		category: "专家",
 		status: "implemented",
-		entry: "fontScale: sm | md | lg",
+		entry:
+			"core/design/type-scale.ts；项目内 font-tiers.json 可独立覆盖，字号用 rem + 倍率",
+		gap: "客户端尚无档位编辑器，只能改文件",
 	},
 	{
 		id: "motion-skills",
@@ -129,7 +135,7 @@ export const CAPABILITIES: readonly Capability[] = [
 		category: "专家",
 		status: "implemented",
 		entry:
-			"core/tools/design-tools.ts · node src/modes/cli/tools.ts <provider> --ref <id>",
+			"core/design/tools/design-tools.ts · node src/modes/cli/tools.ts <provider> --ref <id>",
 		contract:
 			"专家用 bash 调用，返回归一化 JSON（颜色/字体/组件）；令牌走环境变量",
 		gap: "未用真实 Figma 账号验证，只按 REST 形状对过",
@@ -139,7 +145,8 @@ export const CAPABILITIES: readonly Capability[] = [
 		name: "前端框架与组件库建设",
 		category: "专家",
 		status: "implemented",
-		entry: "core/integrations/ui-kits.ts",
+		entry: "core/design/integrations/ui-kits.ts",
+		gap: "只有依赖与约束，缺组件文档与代码样例",
 		contract: "antd / element-plus / vant / arkui：依赖 + bootstrap + 约束",
 	},
 	{
@@ -195,22 +202,25 @@ export const CAPABILITIES: readonly Capability[] = [
 		name: "任务识别",
 		category: "编排总控",
 		status: "implemented",
-		entry: "workflows/page（classify 步骤）",
+		entry: "workflows/page（classify 步骤，路由规划阶段子集）",
+		gap: "只有 page / solo 两个专家团，识别结果还不会切到别的团队",
 	},
 	{
 		id: "skill-match",
 		name: "智能匹配",
 		category: "编排总控",
 		status: "implemented",
-		entry: "core/skill-registry.ts + expert.skills",
-		gap: "匹配靠配置，未做语义匹配",
+		entry:
+			"workflows/page/prompts.ts（路由从真实技能目录选，matching.md 留痕）",
+		gap: "选择依赖模型判断；每阶段上限在 config/policies/skill-matching.yaml",
 	},
 	{
 		id: "collab-rules",
 		name: "专家协作规则",
 		category: "编排总控",
 		status: "implemented",
-		entry: "core/rules.ts（五层优先级）",
+		entry: "core/config/rule-resolver.ts（优先级分层 + 禁止项）",
+		gap: "基础/项目/策略三层；继承与定制项目优先级还没有独立层",
 	},
 	{
 		id: "execution",
@@ -228,11 +238,49 @@ export const CAPABILITIES: readonly Capability[] = [
 		contract: "每轮返工记录 { round, owner, issues, resolution }",
 	},
 	{
+		id: "element-inspector",
+		name: "内置浏览器 · 元素检查 · AI 修改",
+		category: "PORTAL",
+		status: "implemented",
+		entry: "ArtifactPane（隔离 iframe + 圈选 + data-ui-id）+ rework 步骤",
+		gap: "没有选区级局部改写：改动走下一轮整页生成",
+	},
+	{
+		id: "attachments",
+		name: "对话框上传附件",
+		category: "PORTAL",
+		status: "planned",
+		gap: "输入框没有附件入口与文件解析",
+	},
+	{
+		id: "delivery-center",
+		name: "交付中心",
+		category: "PORTAL",
+		status: "planned",
+		gap: "交付物按单轮任务查看，没有跨任务的交付列表",
+	},
+	{
+		id: "apply-quota",
+		name: "专家申请与额度",
+		category: "PORTAL",
+		status: "planned",
+		gap: "专家页是编辑器，不是可申请目录；额度字段待甲方给",
+	},
+	{
+		id: "account-scope",
+		name: "账号权限与可用范围",
+		category: "PORTAL",
+		status: "planned",
+		gap: "没有账号体系，权限范围无从挂载",
+	},
+	{
 		id: "demand-routing",
 		name: "需求分流",
 		category: "平台",
-		status: "planned",
-		gap: "Jira / 邮件 / MUC 对接未做",
+		status: "implemented",
+		entry:
+			"config/policies/demand-routing.yaml · core/routing/demand-routing.ts · core/routing/handoff.ts",
+		gap: "Jira 走 jira.js（Cloud/DC）；质效后台无公开接口；MUC 用通用 webhook，未配置时只出转派单",
 	},
 	{
 		id: "demand-parsing",

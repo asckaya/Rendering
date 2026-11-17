@@ -1,0 +1,56 @@
+# 需求分流标准
+#
+# 改这个文件就改分流：谁必须人工接、归哪个部门、多久响应，都不用改代码。
+# 规则按顺序匹配，第一条命中就生效；命中即转人工，未命中按 default 执行。
+#
+# 对接未配置时，转派单照常生成（handoff.md / handoff.json），但不会假装建单或推送：
+# handoff.json 的 notifications 会写明每个通道的真实状态。
+version: 1
+source: 按《东航UX数字员工需求》需求分流条款整理的默认策略；部门与处理人是占位值，需要甲方确认后替换
+
+default: auto
+
+# 填了才会真正建单 / 推送。令牌只写环境变量名，不写明文。
+# integrations:
+#   jira:
+#     host: https://jira.example.com
+#     deployment: server          # cloud | server
+#     projectKey: UX
+#     issueType: 任务
+#     labels: [ux-digital-employee]
+#     auth: { type: bearer, tokenEnv: JIRA_TOKEN }
+#   muc:
+#     webhookUrl: https://muc.example.com/hooks/ux
+#     tokenEnv: MUC_TOKEN
+#   email:
+#     from: ux-digital-employee@example.com
+#     to: [ux-team@example.com]
+integrations: {}
+
+rules:
+  - id: production-change
+    title: 生产变更类需求
+    department: UX 设计中心
+    assignee: 待指派
+    why: 涉及生产环境变更，需要人工评估排期与走查范围
+    slaHours: 24
+    when:
+      any: [上线, 发布, 灰度, 生产环境, 变更单, 回滚]
+
+  - id: brand-asset
+    title: 品牌素材授权
+    department: 品牌管理部
+    assignee: 待指派
+    why: 涉及 logo、寰燕 IP 或素材授权，需要品牌管理确认使用范围
+    slaHours: 48
+    when:
+      any: [寰燕, 品牌授权, logo 授权, 素材授权, IP 授权]
+
+  - id: quota
+    title: 额度与外包
+    department: UX 设计中心
+    assignee: 待指派
+    why: 涉及额度申请或外包排期，需要人工审批
+    slaHours: 48
+    when:
+      any: [额度, 预算, 外包, 采购]

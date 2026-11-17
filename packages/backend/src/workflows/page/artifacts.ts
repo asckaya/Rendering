@@ -22,7 +22,7 @@ export function buildArtifacts(
 			kind: "markdown",
 			contents: renderReportMarkdown(report, {
 				title: "页面交付检查",
-				input: state.taskKind,
+				input: state.input,
 				createdAt: new Date().toISOString(),
 			}),
 		},

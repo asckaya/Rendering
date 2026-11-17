@@ -48,8 +48,11 @@ config/                product configuration
   workflows/           expert-team orchestration
   experts/<id>/AGENTS.md  role contract per expert
   skills/              bundled product skills and provenance
-  design-systems/      brand and design systems
+  design-systems/      brand and design systems (+ optional font-scales.json)
   design-templates/    delivery templates
+  standards/           checkable standards (eastern-it.json)
+  policies/            demand routing policy (demand-routing.yaml)
+  devices.json         optional device matrix overrides (absent = built-in presets)
   mcp.example.json     design-tool MCP servers (copy to .pi/agent/mcp.json)
 .agents/skills/        skills for developing this repository (gitignored, restored from skills-lock.json)
 design/                UI spec, brand assets, task tracking
@@ -67,10 +70,28 @@ The desktop app composes application services through `@rendering/backend` and i
 - Preview renders the delivered HTML in an isolated iframe on its own protocol and sandbox. Device modes use real viewport sizes (1440×900, 768×1024, 375×812), scaled and centred inside the canvas.
 - Point at a region of the preview to leave a comment bound to that run, scope, file and `data-ui-id`. Comments join the next task as removable context; nothing is sent to a model until you send the request.
 - The expert team page is the single place to manage experts; the skill library covers search, source inspection, install, updates and reference protection through the real service.
+- The router picks skills from the real catalog per stage; names that do not exist are dropped and reported in `matching.md`, so a run never claims a skill it did not load.
+- Adaptation is checked against a device matrix, not fixed breakpoints: desktop, tablet portrait/landscape, foldable folded/unfolded (CDP hinge + posture) and phone portrait/landscape, with a rotation pass per non-desktop profile. A layout that reflows fluidly and one that uses breakpoints both pass if nothing overflows.
+- Font tiers are three multipliers over a `rem` ramp (`core/design/type-scale.ts`). A project can override any tier in `<project>/font-tiers.json`; sizes stay relative so OS text scaling and 200% zoom keep working.
+- `config/standards/eastern-it.json` is the IT standard as data. Rules cite their basis; a rule marked `provisional` can never fail a delivery, only warn.
+- Demand routing is a policy file, not code: first matching rule wins, a manual route produces `handoff.md` / `handoff.json` and only creates a Jira issue or pushes a reminder when that integration is configured.
 
 ## Configuration and data
 
 Defaults come from `rendering.config.ts`. Client-saved configuration lives in `.rendering/settings.json`; credentials are written by a dedicated service to `.pi/agent/auth.json` and never returned to the renderer.
+
+Optional policy and standard files, all validated with zod and failing fast when malformed:
+
+| File | Shapes | Effect |
+| --- | --- | --- |
+| `config/devices.json` | `{version:1, remove?, profiles[]}` | adds or overrides device profiles; merged by id over the built-in presets |
+| `config/design-systems/<id>/font-scales.json` | `{version:1, ratio?, tiers?}` | the brand ramp and its three multipliers |
+| `<project>/font-tiers.json` | same shape | this project's own tiers, overriding the design system per tier |
+| `config/standards/eastern-it.json` | `{id, title, version, source, rules[]}` | which rules run, at what severity, with what provenance |
+| `config/policies/demand-routing.yaml` | `{version, source, default, integrations?, rules[]}` | who must handle a request, and how to notify them |
+| `config/policies/skill-matching.yaml` | `{version, source, maxPerStage}` | how many router-picked skills one stage may carry |
+
+`integrations` only holds host/project/env-var names; tokens are read from the environment at send time and never stored in the file.
 
 The bundled model entry uses a loopback gateway as a portable example. Configure your own endpoint and model in the client; saved connections stay in the ignored local settings file. Keep private network addresses, credentials, machine-specific package settings and UI inspection screenshots out of Git.
 
@@ -131,6 +152,7 @@ The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532)
 - Client spec (visual and interaction baseline): [design/ui-spec.md](design/ui-spec.md)
 - Work packages, verification log and open work: [design/ui-review.md](design/ui-review.md)
 - Brand assets: [design/brand/README.md](design/brand/README.md)
+- Configuration layers (principles / standards / checks): [config/README.md](config/README.md)
 - Workflow configuration: [config/workflows/README.md](config/workflows/README.md)
 - Bundled skill provenance: [config/skills/NOTICE.md](config/skills/NOTICE.md)
 - Repository rules: [AGENTS.md](AGENTS.md), [desktop](apps/desktop/AGENTS.md), [backend](packages/backend/AGENTS.md)

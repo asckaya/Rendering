@@ -10,3 +10,4 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - electron@45.3.2
+  - axe-core@4.14.1

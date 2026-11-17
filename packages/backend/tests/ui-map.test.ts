@@ -32,6 +32,15 @@ describe("page anchors", () => {
 		).toBe(true);
 	});
 
+	it("runtime-built ids are reported but not judged", () => {
+		const html = `<section data-ui-id="' + flight.code + '"></section>
+			<section data-ui-id="hero"></section>`;
+		const findings = anchorChecks(html);
+		expect(findings.some((f) => f.check === "锚点命名")).toBe(false);
+		expect(findings.some((f) => f.check === "锚点唯一")).toBe(false);
+		expect(findings[0]?.evidence).toContain("运行期生成");
+	});
+
 	it("non kebab-case ids only warn", () => {
 		const findings = anchorChecks(
 			'<section data-ui-id="Hero_Section"></section>',

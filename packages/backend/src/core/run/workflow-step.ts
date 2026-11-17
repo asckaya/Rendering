@@ -27,6 +27,8 @@ export interface Step<S> {
 	readonly optional: boolean;
 	/** A non-empty value means the step was skipped: the workflow emits step:skip and writes the trace. */
 	readonly skipReason?: string;
+	/** Dynamic skip: evaluated against the current state, so a later step can depend on an earlier decision. */
+	readonly when?: (state: S) => string | undefined;
 	run(context: StepContext<S>): Promise<void>;
 }
 

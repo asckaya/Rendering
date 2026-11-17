@@ -88,7 +88,7 @@ describe("real expert configuration reaches execution requests", () => {
 				const text =
 					request.role === "writer"
 						? '<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body><main><h1>真实实现</h1></main></body></html>'
-						: `${request.role} 的实际建议`;
+						: `# ${request.role} 的产出\n\n${request.role} 的实际建议`;
 				yield { type: "delta", text };
 				yield { type: "end", text };
 			},

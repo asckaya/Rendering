@@ -9,7 +9,7 @@ import { writeArtifacts } from "../src/core/run/artifacts";
 import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
 import { runWorkflow } from "../src/core/run/workflow";
 import { loadSkills } from "../src/core/skills/skill-registry";
-import { pageWorkflow } from "../src/workflows/page/index";
+import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index";
 import { workspaceRoot } from "../src/workspace-root";
 import { fakeRuntime } from "./support/fake-runtime";
 
@@ -46,12 +46,42 @@ async function run(overrides: Record<string, string> = {}) {
 	return { result, events, skills };
 }
 
+describe("design document gate", () => {
+	it("accepts a headed, sectioned document", () => {
+		expect(isUsableDocument("# 结构\n\n## 主任务\n查航班")).toBe(true);
+	});
+
+	it("rejects narration, headings without content, and empty replies", () => {
+		expect(isUsableDocument("Let me read the design system.")).toBe(false);
+		expect(isUsableDocument("# 只有标题")).toBe(false);
+		expect(isUsableDocument("")).toBe(false);
+	});
+
+	it("a narrator expert fails the stage instead of marking it done", async () => {
+		const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
+		await expect(
+			runWorkflow(pageWorkflow({ experts: DEFAULT_EXPERTS, skills }), {
+				input: "x",
+				runtime: fakeRuntime({
+					router: "page",
+					ux: "Let me read the design system first.",
+					ui: "# 视觉\n主色。",
+					"page-designer": "<h1>页面</h1>",
+				}),
+				rules: RULES,
+			}),
+		).rejects.toThrow(/没有产出可用文档/u);
+	});
+});
+
 describe("pageWorkflow", () => {
 	it("runs all five stages in order", async () => {
 		const { result } = await run();
 
 		expect(result.trace.map((entry) => entry.step)).toEqual([
 			"classify",
+			"match-skills",
+			"route-demand",
 			"discover",
 			"assemble",
 			"plan",
@@ -114,7 +144,7 @@ describe("pageWorkflow", () => {
 		expect(finding?.evidence).toContain("#ff0000");
 	});
 
-	it("missing structure fails", async () => {
+	it("a fragment is composed into a renderable document", async () => {
 		const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
 		const result = await runWorkflow(
 			pageWorkflow({ experts: DEFAULT_EXPERTS, skills }),
@@ -124,17 +154,18 @@ describe("pageWorkflow", () => {
 					router: "page",
 					ux: "# 结构\n首屏。",
 					ui: "# 视觉\n主色。",
-					// The h1 is deliberately missing: the structure check must fail
+					// A bare fragment: the document skeleton is the composition step's job.
 					"page-designer": '<section class="cards"></section>',
 				}),
 				rules: RULES,
 			},
 		);
 		const structure = result.state.findings.find(
-			(item) => item.check === "页面结构完整",
+			(item) => item.check === "文档结构可渲染",
 		);
 
-		expect(structure?.level).toBe("fail");
+		expect(structure?.level).toBe("pass");
+		expect(result.state.html).toContain("<body");
 	});
 
 	it("artifacts are written to disk", async () => {
@@ -187,7 +218,7 @@ describe("pageWorkflow", () => {
 			result.state.artifacts.find((a) => a.name === "page.html")?.contents ??
 			"";
 		expect(html).toContain("--color-surface: #16181c;");
-		expect(html).toContain("--font-scale-base: 18px;");
+		expect(html).toContain("--font-body-size: calc(1rem * 1.125);");
 	});
 
 	it("the event stream covers every step start and end", async () => {
