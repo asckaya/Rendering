@@ -33,14 +33,22 @@
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
-          { "context": "Quality gates", "integration_id": 15368 },
-          { "context": "Desktop build (ubuntu-latest)", "integration_id": 15368 },
-          { "context": "Desktop build (macos-latest)", "integration_id": 15368 },
-          { "context": "Desktop build (windows-latest)", "integration_id": 15368 }
+          {
+            "context": "Quality gates",
+            "integration_id": 15368
+          },
+          {
+            "context": "Build",
+            "integration_id": 15368
+          }
         ]
       }
     },
-    { "type": "deletion" },
-    { "type": "non_fast_forward" }
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    }
   ]
 }
