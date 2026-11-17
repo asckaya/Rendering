@@ -33,19 +33,6 @@ export interface Expert {
   skills: string[];
   mcp: string[];
 }
-interface Bridge {
-  request(path: string, body?: unknown, format?: 'text' | 'bytes'): Promise<unknown>;
-  stream(id: string, input: string, project: string, options: TaskOptions): Promise<void>;
-  cancel(id: string): void;
-  selectPath(kind: 'tokens-file' | 'skill-directory'): Promise<string | undefined>;
-  openExternal(url: string): Promise<void>;
-  onEvent(
-    callback: (
-      id: string,
-      event: StreamEvent | { type: 'transport:error'; error: string } | { type: 'transport:end' },
-    ) => void,
-  ): () => void;
-}
 
 export interface SkillInfo {
   name: string;
@@ -55,8 +42,6 @@ export interface WorkflowInfo {
   id: string;
   title: string;
   description: string;
-  target: string;
-  theme: string;
   steps: {
     id: string;
     title: string;
@@ -73,9 +58,7 @@ export interface Metadata {
   themes: { id: string; name: string }[];
 }
 declare global {
-  interface Window {
-    rendering?: Bridge;
-  }
+  interface Window {}
 }
 
 export function download(name: string, contents: string | Uint8Array, type = 'text/plain') {

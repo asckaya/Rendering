@@ -67,8 +67,8 @@
     "removeLabel": "Remove skill folder {{path}}"
   },
   "teams": {
-    "meta": "{{count}} configured steps · {{target}}",
-    "empty": "No teams configured yet."
+    "empty": "No teams configured yet.",
+    "steps": "{{count}} configured steps"
   },
   "footer": {
     "dirtyDemo": "The demo draft is not applied and never touches real settings.",

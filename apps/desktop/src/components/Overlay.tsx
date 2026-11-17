@@ -257,7 +257,9 @@ export function WorkflowOverlay({
                     <p className="mt-2 text-body text-muted">{workflow.description}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <span className="rounded-md border border-hairline-strong px-2 py-1 text-micro text-muted">
-                        {workflow.target}
+                        {t('overlay.workflow.stages', {
+                          count: workflow.steps.filter((step) => step.enabled).length,
+                        })}
                       </span>
                       {demo ? (
                         <span className="rounded-md bg-accent-soft px-2 py-1 text-micro text-accent">

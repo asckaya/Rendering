@@ -253,9 +253,8 @@ export function ExpertTeamContents({
                               </div>
                             ) : null}
                             <small className="mt-2 block text-micro text-muted">
-                              {t('experts.teams.meta', {
+                              {t('experts.teams.steps', {
                                 count: team.steps.filter((step) => step.enabled).length,
-                                target: team.target,
                               })}
                             </small>
                           </div>

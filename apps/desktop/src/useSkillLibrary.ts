@@ -7,7 +7,6 @@ import type {
 } from '@rendering/backend/contracts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { request } from './api';
-import i18n from './i18n';
 import { createSkillLibrary } from './lib/skill-library';
 
 const library = createSkillLibrary({
@@ -19,8 +18,8 @@ const library = createSkillLibrary({
     request<LibraryInstallResponse>('/library/install', { sourceId, names }),
   remove: (name) => request<LibraryRemoveResponse>('/library/remove', { name }),
   openExternal: async (url) => {
-    if (!window.rendering) throw new Error(i18n.t('errors.desktopOnly'));
-    await window.rendering.openExternal(url);
+    // The source link belongs to the user's browser, not to this app.
+    window.open(url, '_blank', 'noopener,noreferrer');
   },
 });
 

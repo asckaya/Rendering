@@ -182,12 +182,7 @@ export function Sidebar({
       )}
       aria-label={t('nav.projects')}
     >
-      <div
-        className={cn(
-          'drag-region flex shrink-0 items-center justify-between gap-2 px-4 pb-5 pt-5',
-          window.rendering && 'pt-14',
-        )}
-      >
+      <div className={cn('flex shrink-0 items-center justify-between gap-2 px-4 pb-5 pt-5')}>
         <button
           type="button"
           className="no-drag flex min-w-0 items-center gap-2 rounded-md py-1 pr-1 text-label font-semibold tracking-[-0.01em]"

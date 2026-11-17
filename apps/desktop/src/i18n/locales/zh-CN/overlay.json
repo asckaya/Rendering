@@ -14,7 +14,8 @@
     "demoConfig": "示例配置",
     "disabled": "已停用",
     "steps": "{{count}} 个启用步骤",
-    "empty": "尚未配置协作流程。"
+    "empty": "尚未配置协作流程。",
+    "stages": "{{count}} 个步骤"
   },
   "project": {
     "title": "新建项目",

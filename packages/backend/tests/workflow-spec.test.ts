@@ -36,7 +36,7 @@ describe("orchestration spec", () => {
 			"implement",
 			"old",
 		]);
-		expect(spec.target).toBe("static-html");
+		expect(spec.description).toBe("");
 	});
 
 	it("steps with enabled: false do not run", () => {

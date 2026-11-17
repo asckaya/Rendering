@@ -17,7 +17,18 @@
     "types": [
       "vite/client",
       "node"
-    ]
+    ],
+    "paths": {
+      "@rendering/backend": [
+        "../../packages/backend/src/index.ts"
+      ],
+      "@rendering/backend/contracts": [
+        "../../packages/backend/src/contracts.ts"
+      ],
+      "@rendering/backend/preview-feedback": [
+        "../../packages/backend/src/core/infra/preview-feedback.ts"
+      ]
+    }
   },
   "include": [
     "src",

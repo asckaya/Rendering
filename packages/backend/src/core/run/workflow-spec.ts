@@ -38,11 +38,6 @@ const specSchema = z.object({
 	id: z.string().min(1),
 	title: z.string().min(1),
 	description: z.string().default(""),
-	/** Delivery target id, see core/target.ts. */
-	target: z.string().default("static-html"),
-	theme: z.string().default("brand-blue"),
-	/** Output directory for the produced artifacts. */
-	output: z.string().default("dist"),
 	steps: z.array(stepSchema).min(1),
 });
 

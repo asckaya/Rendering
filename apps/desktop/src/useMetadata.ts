@@ -1,24 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import type { Metadata } from './types';
 
+/** Catalog reads: experts, skills, workflows, themes. Cached once per connect. */
 export function useMetadata(connected: boolean) {
-  const [data, setData] = useState<Metadata | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      setData(await api.metadata());
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    if (connected) void refresh();
-  }, [connected, refresh]);
-  return { data, loading, error, refresh };
+  const query = useQuery<Metadata>({
+    queryKey: ['metadata'],
+    queryFn: () => api.metadata(),
+    enabled: connected,
+  });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isFetching,
+    error: query.error instanceof Error ? query.error.message : '',
+    refresh: async () => {
+      await query.refetch();
+    },
+  };
 }

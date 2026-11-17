@@ -13,15 +13,15 @@
 	"exports": {
 		".": {
 			"types": "./src/index.ts",
-			"default": "./src/index.ts"
+			"default": "./dist/index.mjs"
 		},
 		"./contracts": {
 			"types": "./src/contracts.ts",
-			"default": "./src/contracts.ts"
+			"default": "./dist/contracts.mjs"
 		},
 		"./preview-feedback": {
 			"types": "./src/core/infra/preview-feedback.ts",
-			"default": "./src/core/infra/preview-feedback.ts"
+			"default": "./dist/core/infra/preview-feedback.mjs"
 		}
 	},
 	"scripts": {

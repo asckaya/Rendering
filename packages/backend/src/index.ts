@@ -152,6 +152,7 @@ export {
 } from "./core/skills/skill-registry";
 export type { SkillMeta } from "./core/skills/skill-schema";
 export { skillMetaSchema } from "./core/skills/skill-schema";
+export { type ServeOptions, serve } from "./modes/http/index";
 export type {
 	ArtifactInfo,
 	ArtifactManifest,

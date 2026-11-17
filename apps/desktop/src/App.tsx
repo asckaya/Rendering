@@ -362,8 +362,8 @@ export function App() {
       >
         <header
           className={cn(
-            'drag-region relative z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas pr-4',
-            window.rendering && !navigationVisible ? 'pl-[78px]' : 'pl-5',
+            'relative z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas pr-4',
+            navigationVisible ? 'pl-5' : 'pl-5',
           )}
         >
           <div className="no-drag flex min-w-0 items-center gap-1.5">

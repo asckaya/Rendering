@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { dirname, join, relative } from "node:path";
 import { ExpertProfileError } from "../../core/config/expert-profile";
 import { CAPABILITIES, capabilitySummary } from "../../core/run/capabilities";
 import { slugify } from "../../core/run/project";
@@ -197,6 +200,25 @@ export async function route(
 		}
 	}
 
+	// Uploaded tokens live with the other runtime state, keyed by content hash so re-uploading is free.
+	async function saveImportedTokens(
+		root: string,
+		body: Record<string, unknown>,
+	) {
+		if (typeof body.content !== "string") throw new Error("缺少设计令牌内容");
+		const bytes = Buffer.from(body.content, "utf8");
+		if (bytes.byteLength > 2 * 1024 * 1024)
+			throw new Error("设计令牌超过 2 MiB");
+		const parsed: unknown = JSON.parse(body.content);
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+			throw new Error("设计令牌必须是 JSON 对象");
+		const name = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+		const target = join(root, ".rendering", "imports", `${name}.json`);
+		await mkdir(dirname(target), { recursive: true });
+		await writeFile(target, bytes, "utf8");
+		return relative(root, target);
+	}
+
 	const expertProfile = /^\/experts\/([a-z0-9-]+)\/instructions$/u.exec(
 		url.pathname,
 	);
@@ -206,6 +228,32 @@ export async function route(
 	if (url.pathname === "/workflows") {
 		const specs = await loadWorkflowSpecs(rendering.workflowDirs);
 		return send(response, 200, { workflows: specs });
+	}
+
+	// A browser can hand over content, not a path: store the upload where the backend can read it.
+	if (url.pathname === "/import/tokens") {
+		if (request.method !== "POST")
+			return send(response, 405, { error: "不支持的请求方法" }, request);
+		try {
+			const body = await readJson(request);
+			const path = await saveImportedTokens(
+				rendering.configuration().rootDir,
+				body,
+			);
+			return send(response, 200, { path }, request);
+		} catch (error) {
+			return send(
+				response,
+				400,
+				{ error: error instanceof Error ? error.message : String(error) },
+				request,
+			);
+		}
+	}
+
+	// The renderer bootstraps with this once per page load; it is the same token writes already require.
+	if (url.pathname === "/session") {
+		return send(response, 200, { token }, request);
 	}
 
 	if (url.pathname === "/capabilities") {

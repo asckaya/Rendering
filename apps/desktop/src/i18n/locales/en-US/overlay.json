@@ -14,7 +14,8 @@
     "demoConfig": "Demo config",
     "disabled": "Disabled",
     "steps": "{{count}} active steps",
-    "empty": "No collaboration flow configured yet."
+    "empty": "No collaboration flow configured yet.",
+    "stages": "{{count}} steps"
   },
   "project": {
     "title": "New project",

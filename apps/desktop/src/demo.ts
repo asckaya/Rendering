@@ -149,8 +149,6 @@ export const demoMetadata: Metadata = {
       id: 'page',
       title: '界面设计专家团',
       description: '演示：从需求分析到页面交付的一次完整协作。',
-      target: 'html',
-      theme: 'brand',
       steps: steps.map(([id, title]) => ({
         id,
         title,

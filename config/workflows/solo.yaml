@@ -6,9 +6,6 @@
 id: solo
 title: 单专家全流程
 description: 一位专家从需求直接做到可交付页面，检查驱动返工。
-target: static-html
-theme: brand-blue
-output: dist
 
 steps:
   - id: classify

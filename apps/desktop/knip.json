@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["index.html", "electron/backend.ts", "electron/preload.cjs", "public/theme-init.js"],
+  "entry": ["index.html", "electron/backend.ts", "electron/main.mjs", "public/theme-init.js"],
   "project": ["src/**/*.{ts,tsx}", "electron/**/*.{ts,mjs,cjs}", "tests/**/*.ts"],
   "ignoreBinaries": ["biome", "knip"],
   "ignoreDependencies": ["@heroui/styles"],

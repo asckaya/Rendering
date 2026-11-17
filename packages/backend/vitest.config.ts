@@ -1,6 +1,21 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+	// Tests load rendering.config.ts, which imports this package: resolve it from source, not dist.
+	resolve: {
+		alias: {
+			"@rendering/backend/contracts": resolve(
+				import.meta.dirname,
+				"src/contracts.ts",
+			),
+			"@rendering/backend/preview-feedback": resolve(
+				import.meta.dirname,
+				"src/core/infra/preview-feedback.ts",
+			),
+			"@rendering/backend": resolve(import.meta.dirname, "src/index.ts"),
+		},
+	},
 	test: {
 		include: ["tests/**/*.test.ts"],
 		environment: "node",

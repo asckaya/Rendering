@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { api, stream } from './api';
 import { demoQuestion, demoRun } from './demo';
 import i18n from './i18n';
@@ -48,6 +48,31 @@ export function useRendering() {
   const [activeIds, setActiveIds] = useState<string[]>([]);
   const controllers = useRef(new Map<string, { id: string; controller: AbortController }>());
   const selectionVersion = useRef(0);
+  // Tokens arrive dozens of times a second: buffer them and commit once per frame.
+  const deltaBuffer = useRef(new Map<string, RenderingEvent[]>());
+  const deltaFrame = useRef<number | null>(null);
+  const flushDeltas = useCallback((urgent = false) => {
+    if (deltaFrame.current !== null) {
+      cancelAnimationFrame(deltaFrame.current);
+      deltaFrame.current = null;
+    }
+    const buffered = deltaBuffer.current;
+    if (buffered.size === 0) return;
+    deltaBuffer.current = new Map();
+    const apply = () =>
+      setViews((previous) => {
+        let next = previous;
+        for (const [id, events] of buffered) {
+          const view = next[id];
+          if (!view) continue;
+          next = { ...next, [id]: { ...view, events: [...view.events, ...events] } };
+        }
+        return next;
+      });
+    // A state transition is interruptible, so typing stays responsive while text streams in.
+    if (urgent) apply();
+    else startTransition(apply);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -217,6 +242,16 @@ export function useRendering() {
         return;
       }
       if (event.type === 'result') return;
+      if (event.type === 'agent:delta') {
+        const queued = deltaBuffer.current.get(id) ?? [];
+        queued.push(event);
+        deltaBuffer.current.set(id, queued);
+        if (deltaFrame.current === null)
+          deltaFrame.current = requestAnimationFrame(() => flushDeltas());
+        return;
+      }
+      // Anything that changes run state must see the text that arrived before it.
+      flushDeltas(true);
       setViews((previous) => {
         const view = previous[id];
         if (!view) return previous;

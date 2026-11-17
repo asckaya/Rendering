@@ -9,9 +9,6 @@
 id: page
 title: 界面设计专家团
 description: 从需求到可交付页面的完整链路：结构 → 视觉 → 实现 → 校验 → 返工。
-target: static-html
-theme: brand-blue
-output: dist
 
 steps:
   - id: classify

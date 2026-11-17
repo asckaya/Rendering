@@ -67,8 +67,8 @@
     "removeLabel": "移除技能目录 {{path}}"
   },
   "teams": {
-    "meta": "{{count}} 个配置步骤 · {{target}}",
-    "empty": "还没有配置协作团队。"
+    "empty": "还没有配置协作团队。",
+    "steps": "{{count}} 个配置步骤"
   },
   "footer": {
     "dirtyDemo": "示例草稿尚未应用，不写入真实配置。",

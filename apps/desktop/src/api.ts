@@ -34,18 +34,35 @@ async function failure(response: Response) {
     response.status,
   );
 }
+/**
+ * Writes need the token the server issued at startup. The page fetches it once and keeps it in
+ * memory: it never goes into a URL, a cookie or storage that survives a reload.
+ */
+let session: Promise<string | undefined> | undefined;
+function writeToken(): Promise<string | undefined> {
+  session ??= fetch('/api/session')
+    .then((response) => (response.ok ? (response.json() as Promise<{ token: string }>) : undefined))
+    .then((body) => body?.token)
+    .catch(() => undefined);
+  return session;
+}
+
 export async function request<T>(
   path: string,
   body?: unknown,
   format?: 'text' | 'bytes',
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE',
 ): Promise<T> {
-  if (window.rendering) return window.rendering.request(path, body, format) as Promise<T>;
+  const method_ = method ?? (body === undefined ? 'GET' : 'POST');
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // `/settings` requires the token even for reads, so every call carries it once it is known.
+  const token = await writeToken();
+  if (token !== undefined) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(`/api${path}`, {
-    method: method ?? (body === undefined ? 'GET' : 'POST'),
-    ...(body === undefined
-      ? {}
-      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    method: method_,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(
       path === '/health' ? 2500 : path.startsWith('/library/') ? 120000 : 10000,
     ),
@@ -81,6 +98,7 @@ export const api = {
     ),
   answer: (id: string, answers: Record<string, string>) =>
     request(`/runs/${encodeURIComponent(id)}/answers`, { answers }),
+  importTokens: (content: string) => request<{ path: string }>('/import/tokens', { content }),
   expertInstructions: (id: string) =>
     request<{ id: string; text: string }>(`/experts/${encodeURIComponent(id)}/instructions`),
   saveExpertInstructions: (id: string, text: string) =>
@@ -114,34 +132,6 @@ export async function stream(
   onEvent: (event: StreamEvent) => void,
   options: TaskOptions = {},
 ) {
-  if (window.rendering) {
-    const bridge = window.rendering;
-    const id = crypto.randomUUID();
-    await new Promise<void>((resolve, reject) => {
-      let off = () => {};
-      const finish = (error?: Error) => {
-        off();
-        signal.removeEventListener('abort', abort);
-        error ? reject(error) : resolve();
-      };
-      const abort = () => {
-        finish(new DOMException('Cancelled', 'AbortError'));
-      };
-      off = bridge.onEvent((key, event) => {
-        if (key !== id) return;
-        if (event.type === 'transport:end') finish();
-        else if (event.type === 'transport:error') finish(new Error(event.error));
-        else onEvent(event);
-      });
-      signal.addEventListener('abort', abort, { once: true });
-      if (signal.aborted) {
-        abort();
-        return;
-      }
-      void bridge.stream(id, input, project, options).catch((error: Error) => finish(error));
-    });
-    return;
-  }
   const response = await fetch('/api/runs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
