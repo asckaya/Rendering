@@ -4,7 +4,7 @@ import {
 	previewEntryOf,
 	resolveTarget,
 	TARGETS,
-} from "../src/core/target.ts";
+} from "../src/core/design/target";
 
 describe("delivery targets", () => {
 	it("a static page is its own entry", () => {

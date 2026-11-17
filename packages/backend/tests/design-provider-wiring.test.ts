@@ -5,12 +5,13 @@ import type {
 	AgentEvent,
 	AgentRequest,
 	AgentRuntime,
-} from "../src/core/agent-runtime.ts";
-import { DEFAULT_EXPERTS } from "../src/core/expert-config.ts";
-import { loadSkills } from "../src/core/skill-registry.ts";
-import { runWorkflow } from "../src/core/workflow.ts";
-import { pageWorkflow } from "../src/workflows/page/index.ts";
-import { workspaceRoot } from "../src/workspace-root.ts";
+} from "../src/core/agents/agent-runtime";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
+import { runWorkflow } from "../src/core/run/workflow";
+import { loadSkills } from "../src/core/skills/skill-registry";
+import { pageWorkflow } from "../src/workflows/page/index";
+import { workspaceRoot } from "../src/workspace-root";
 
 /**
  * Design sources are really wired.
@@ -74,7 +75,7 @@ describe("design source wiring", () => {
 		const baseUrl = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`;
 
 		try {
-			const skills = await loadSkills(join(ROOT, "skills"));
+			const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
 			const { runtime, calls } = countingRuntime();
 
 			const result = await runWorkflow(

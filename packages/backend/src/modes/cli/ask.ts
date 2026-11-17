@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline/promises";
-import type { Answers, QuestionForm } from "../../core/questions.ts";
+import type { Answers, QuestionForm } from "../../core/run/questions";
 
 /**
  * Clarification loop in the terminal.

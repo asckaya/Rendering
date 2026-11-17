@@ -5,7 +5,7 @@ import {
 	scaleFonts,
 	THEMES,
 	toCssVariables,
-} from "../src/core/design-tokens.ts";
+} from "../src/core/design/design-tokens";
 
 describe("theme catalog", () => {
 	it("six themes exist with unique ids", () => {
@@ -48,7 +48,9 @@ describe("font steps", () => {
 
 describe("delivery targets", () => {
 	it("four targets exist and checks are tailored per target", async () => {
-		const { TARGETS, resolveTarget } = await import("../src/core/target.ts");
+		const { TARGETS, resolveTarget } = await import(
+			"../src/core/design/target"
+		);
 		expect(TARGETS.map((t) => t.id)).toEqual([
 			"static-html",
 			"react-vite",

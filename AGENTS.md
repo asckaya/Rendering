@@ -10,15 +10,16 @@ Rendering is a multi-expert AI design workbench: request → experts and skills 
 | --- | --- |
 | `apps/desktop/` | React UI, interaction state, Electron window and restricted system bridge |
 | `packages/backend/` | domain core, application services, runtime adapters, CLI and HTTP adapters |
-| root `rendering.config.ts`, `config/` | entry configuration and shared workflows |
-| root `design-systems/`, `design-templates/` | shared design systems and starting templates |
-| root `skills/` | reusable bundled skill assets and provenance |
-| root `design/` | product spec, brand assets and task tracking |
+| `rendering.config.ts` | entry configuration shared by CLI, HTTP and Electron |
+| `config/` | product assets: `workflows/` orchestration, `experts/<id>/AGENTS.md` role contracts, `skills/`, `design-systems/`, `design-templates/` |
+| `.agents/skills/` | skills for developing this repository, restored from `skills-lock.json`; never a product asset root |
+| `design/` | product spec, brand assets and task tracking |
 
 - Application services are the domain truth. CLI, HTTP and IPC call the same use cases; transports only parse, validate boundaries and map responses. They never re-implement run, configuration or delivery rules.
 - Electron main embeds the backend directly. A normal start needs no separate HTTP server and no second business process. Browser development uses the same services over HTTP.
 - Shared resource roots are resolved once by the composition entry and passed in; packages must not guess from `cwd` or chains of `../`. When a module moves, update exports, builds, tests and docs together and leave no compatibility shell.
-- `rendering.config.ts`, `config/`, `design-systems/`, `design-templates/`, `skills/` and `.rendering/` keep their root locations; `.agents/skills/` stays the local install target of the skills CLI. `startBackend(root)` in Electron and the CLI/HTTP workspace resolution follow the same rule.
+- `rendering.config.ts`, `config/` and `.rendering/` keep their root locations; every product asset (workflows, skills, design systems, templates) lives under `config/`; `.agents/skills/` stays the local install target of the skills CLI and is never a product asset root. `startBackend(root)` in Electron and the CLI/HTTP workspace resolution follow the same rule.
+- Two skill sets are never mixed: `config/skills/` is versioned with the product and read by its experts; `.agents/skills/` is restored locally from `skills-lock.json` and exists for working on this repository.
 - Global settings hold reusable models, connections and experts. Design and delivery choices, additional skills and rules belong to a single task. A run stores the options that were effective at start plus an immutable delivery; later edits never rewrite history.
 
 ## Analysis and code
@@ -70,9 +71,12 @@ Run from the repository root; scripts follow the root `package.json`. Structure 
 | `pnpm install` | install the workspace; check lockfile changes |
 | `pnpm desktop --demo` | isolated UI demo, no model calls |
 | `pnpm ui` | browser development; does not replace Electron hit-testing |
+| `pnpm --filter @rendering/backend build` | backend bundle (`tsdown` → `dist/`), used by the headless server |
 | `pnpm desktop:build` | desktop type check, assets, renderer and embedded backend |
 | `pnpm desktop:start` | start the built real client |
-| `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm knip` | individual checks; root scripts cover applicable workspaces |
+| `pnpm serve` | headless server from `dist/` (build first); logs to stderr, see `design/deployment.md` |
+| `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm knip` | individual checks; root scripts run the applicable workspaces in parallel |
+| `pnpm test:coverage` | backend coverage report (`coverage/`, gitignored); adapters and CLI entries are covered end to end, not by unit tests |
 | `pnpm check` | the repository's combined check; report the range it actually covered |
 
 Choose verification by risk: documentation changes need link and consistency checks; visual changes need real mouse, keyboard and light/dark screenshots at several sizes; domain changes need meaningful contract tests; cross-layer changes need the path from UI through the adapters to the service and back. Do not write mirrored unit tests for reversible copy or spacing changes.

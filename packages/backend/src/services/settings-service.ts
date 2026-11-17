@@ -1,20 +1,28 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { loadConfig } from "../config.ts";
-import { hasCredential, setCredential } from "../core/auth-storage.ts";
-import { fileConfigSchema } from "../core/config-schema.ts";
-import { THEMES } from "../core/design-tokens.ts";
-import { DESIGN_PROVIDERS, UI_KITS } from "../core/integrations/index.ts";
-import { loadSkillRoots } from "../core/skill-registry.ts";
-import { TARGETS } from "../core/target.ts";
+import { loadConfig } from "../config";
+import { fileConfigSchema } from "../core/config/config-schema";
+import {
+	assertExpertId,
+	readExpertProfile,
+	removeExpertProfile,
+	writeExpertProfile,
+} from "../core/config/expert-profile";
+import { PRODUCT_DIRS } from "../core/config/product-dirs";
+import type { RenderingConfig } from "../core/config/spec";
+import { THEMES } from "../core/design/design-tokens";
+import { DESIGN_PROVIDERS, UI_KITS } from "../core/design/integrations/index";
+import { TARGETS } from "../core/design/target";
+import { hasCredential, setCredential } from "../core/infra/auth-storage";
 import {
 	loadWorkflowSpec,
 	loadWorkflowSpecs,
 	type WorkflowSpec,
-} from "../core/workflow-spec.ts";
-import { pageWorkflow } from "../workflows/page/index.ts";
-import type { Rendering } from "./rendering-service.ts";
+} from "../core/run/workflow-spec";
+import { loadSkillRoots } from "../core/skills/skill-registry";
+import { pageWorkflow } from "../workflows/page/index";
+import type { Rendering } from "./rendering-service";
 
 const settingsSchema = fileConfigSchema
 	.omit({
@@ -82,10 +90,7 @@ function expertReferences(workflows: readonly WorkflowSpec[]) {
 	return workflows.flatMap((workflow) =>
 		[
 			...new Set(
-				workflow.steps.flatMap((step) => [
-					...(step.role ? [step.role] : []),
-					...(step.roles ?? []),
-				]),
+				workflow.steps.flatMap((step) => (step.role ? [step.role] : [])),
 			),
 		].map((expertId) => ({
 			expertId,
@@ -96,12 +101,33 @@ function expertReferences(workflows: readonly WorkflowSpec[]) {
 }
 export function createSettingsService(rendering: Rendering) {
 	let saving = false;
+
+	/** A profile belongs to a configured expert; asking for an unknown one is a 404, not a new file. */
+	function assertExpert(config: RenderingConfig, id: string) {
+		assertExpertId(id);
+		if (!config.experts.some((expert) => expert.id === id))
+			throw new SettingsError(`没有这个专家：${id}`, 404);
+	}
+
+	async function reload() {
+		const config = rendering.configuration();
+		await rendering.configure(
+			await loadConfig({
+				cwd: config.rootDir,
+				root: config.rootDir,
+				values: fileConfigSchema.parse({
+					...config,
+					database: config.databasePath,
+				}),
+			}),
+		);
+	}
 	async function snapshot() {
 		const config = rendering.configuration();
 		const settings = fields(rendering);
 		const [designSystems, templates, workflows] = await Promise.all([
-			directories(join(config.rootDir, "design-systems")),
-			directories(join(config.rootDir, "design-templates")),
+			directories(join(config.rootDir, PRODUCT_DIRS.designSystems)),
+			directories(join(config.rootDir, PRODUCT_DIRS.templates)),
 			loadWorkflowSpecs(config.workflowDir),
 		]);
 		return {
@@ -133,7 +159,7 @@ export function createSettingsService(rendering: Rendering) {
 					name: skill.meta.name,
 					description: skill.meta.description,
 				})),
-				builtinSkillRoot: join(config.rootDir, "skills"),
+				builtinSkillRoot: join(config.rootDir, PRODUCT_DIRS.builtinSkills),
 				tools: [
 					{
 						id: "read",
@@ -368,6 +394,35 @@ export function createSettingsService(rendering: Rendering) {
 			} finally {
 				saving = false;
 			}
+		},
+		async expertInstructions(id: string) {
+			const config = rendering.configuration();
+			assertExpert(config, id);
+			return {
+				id,
+				text: await readExpertProfile(
+					join(config.rootDir, PRODUCT_DIRS.experts),
+					id,
+				),
+			};
+		},
+		async saveExpertInstructions(id: string, text: string) {
+			const config = rendering.configuration();
+			assertExpert(config, id);
+			const stored = await writeExpertProfile(
+				join(config.rootDir, PRODUCT_DIRS.experts),
+				id,
+				text,
+			);
+			await reload();
+			return { id, text: stored };
+		},
+		async clearExpertInstructions(id: string) {
+			const config = rendering.configuration();
+			assertExpert(config, id);
+			await removeExpertProfile(join(config.rootDir, PRODUCT_DIRS.experts), id);
+			await reload();
+			return { id, removed: true };
 		},
 		async credential(body: Record<string, unknown>) {
 			const config = rendering.configuration();

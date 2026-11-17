@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { z } from "zod";
-import { type ArtifactKind, assertArtifactName } from "../core/artifacts.ts";
-import { withFeedbackBridge } from "../core/preview-feedback.ts";
-import type { RunStore } from "../core/run-store.ts";
-import type { RenderingConfig } from "../core/spec.ts";
-import { mimeOf } from "../utils/mime.ts";
+import type { RenderingConfig } from "../core/config/spec";
+import { withFeedbackBridge } from "../core/infra/preview-feedback";
+import { type ArtifactKind, assertArtifactName } from "../core/run/artifacts";
+import type { RunStore } from "../core/run/run-store";
+import { mimeOf } from "../utils/mime";
 
 const snapshotSchema = z
 	.object({

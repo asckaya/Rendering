@@ -6,11 +6,11 @@ import {
 	artifactBytes,
 	collectBundleArtifacts,
 	writeArtifacts,
-} from "../core/artifacts.ts";
-import type { EventBus } from "../core/event-bus.ts";
-import type { RunStore, RunSummary } from "../core/run-store.ts";
-import type { Snapshot } from "./artifact-service.ts";
-import type { RunOutcome } from "./rendering-service.ts";
+} from "../core/run/artifacts";
+import type { EventBus } from "../core/run/event-bus";
+import type { RunStore, RunSummary } from "../core/run/run-store";
+import type { Snapshot } from "./artifact-service";
+import type { RunOutcome } from "./rendering-service";
 
 /** Files, immutable snapshot and database commit precede the only completion event. */
 export async function deliverRun(input: {

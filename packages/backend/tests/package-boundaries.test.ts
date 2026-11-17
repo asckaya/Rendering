@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import * as contracts from "../src/contracts.ts";
-import { workspaceConfig, workspaceRoot } from "../src/workspace-root.ts";
+import * as contracts from "../src/contracts";
+import { workspaceConfig, workspaceRoot } from "../src/workspace-root";
 
 const initialCwd = process.env.INIT_CWD;
 afterEach(() => {
@@ -25,9 +25,10 @@ describe("backend package boundaries", () => {
 			"rendering.config.ts",
 			"AGENTS.md",
 			"config",
-			"skills",
-			"design-systems",
-			"design-templates",
+			"config/workflows",
+			"config/skills",
+			"config/design-systems",
+			"config/design-templates",
 		])
 			expect(existsSync(join(root, name)), name).toBe(true);
 		expect(workspaceConfig()).toEqual({ cwd: root, root });

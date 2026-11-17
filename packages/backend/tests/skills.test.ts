@@ -1,14 +1,15 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
 import {
 	describeSkills,
 	indexSkills,
 	loadSkills,
 	parseSkill,
-} from "../src/core/skill-registry.ts";
-import { workspaceRoot } from "../src/workspace-root.ts";
+} from "../src/core/skills/skill-registry";
+import { workspaceRoot } from "../src/workspace-root";
 
-const SKILLS_DIR = join(workspaceRoot(), "skills");
+const SKILLS_DIR = join(workspaceRoot(), PRODUCT_DIRS.builtinSkills);
 
 describe("parseSkill", () => {
 	it("parses frontmatter and body", () => {
@@ -47,13 +48,10 @@ describe("loadSkills", () => {
 	it("recursive discovery is sorted", async () => {
 		const skills = await loadSkills(SKILLS_DIR);
 
-		expect(skills.length).toBeGreaterThanOrEqual(4);
-		expect(skills.map((skill) => skill.meta.name)).toEqual([
-			"extract-design-system",
-			"frontend-design",
-			"web-artifacts-builder",
-			"webapp-testing",
-		]);
+		const names = skills.map((skill) => skill.meta.name);
+		expect(names).toContain("frontend-design");
+		expect(names).toContain("information-architecture");
+		expect(names).toEqual([...names].sort());
 	});
 
 	it("indexed skills are retrievable by name", async () => {

@@ -5,20 +5,29 @@
 	"type": "module",
 	"description": "Rendering domain core, application services, CLI and HTTP adapters",
 	"engines": {
-		"node": ">=22.20"
+		"node": ">=26.13.1"
 	},
 	"bin": {
 		"rendering": "./src/modes/cli/index.ts"
 	},
 	"exports": {
-		".": "./src/index.ts",
-		"./contracts": "./src/contracts.ts",
-		"./preview-feedback": "./src/core/preview-feedback.ts"
+		".": {
+			"types": "./src/index.ts",
+			"default": "./src/index.ts"
+		},
+		"./contracts": {
+			"types": "./src/contracts.ts",
+			"default": "./src/contracts.ts"
+		},
+		"./preview-feedback": {
+			"types": "./src/core/infra/preview-feedback.ts",
+			"default": "./src/core/infra/preview-feedback.ts"
+		}
 	},
 	"scripts": {
-		"start": "node src/modes/cli/index.ts",
-		"demo": "node src/modes/cli/index.ts \"Design an airline booking landing page\"",
-		"serve": "node src/modes/http/main.ts",
+		"start": "node dist/modes/http/main.mjs",
+		"demo": "node dist/modes/http/main.mjs --port 4310",
+		"serve": "node dist/modes/http/main.mjs",
 		"auth:set": "node src/modes/cli/auth.ts",
 		"clean": "node src/modes/cli/cleanup.ts",
 		"clean:runs": "node src/modes/cli/cleanup.ts --runs 5",
@@ -28,7 +37,9 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"knip": "knip",
-		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip"
+		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
+		"test:coverage": "vitest run --coverage",
+		"build": "tsdown"
 	},
 	"dependencies": {
 		"@earendil-works/pi-coding-agent": "^1.5.2",
@@ -42,7 +53,9 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.7",
 		"@types/node": "^26.6.6",
+		"@vitest/coverage-v8": "^5.1.0",
 		"knip": "^6.45.1",
+		"tsdown": "^0.23.7",
 		"typescript": "^7.0.2",
 		"vitest": "^5.1.0"
 	}

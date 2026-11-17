@@ -43,13 +43,19 @@ packages/backend/
   src/contracts.ts     browser-safe public contract entry
   tests/               backend and SDK contract tests
 rendering.config.ts    repository defaults
-config/                shared workflow configuration
-design-systems/        brand and design systems
-design-templates/      delivery templates
-skills/                bundled skill assets and provenance
-.agents/skills/        locally installed skills (gitignored, restored from skills-lock.json)
+packages/backend/dist  built ESM output (tsdown), what the headless server runs
+config/                product configuration
+  workflows/           expert-team orchestration
+  experts/<id>/AGENTS.md  role contract per expert
+  skills/              bundled product skills and provenance
+  design-systems/      brand and design systems
+  design-templates/    delivery templates
+  mcp.example.json     design-tool MCP servers (copy to .pi/agent/mcp.json)
+.agents/skills/        skills for developing this repository (gitignored, restored from skills-lock.json)
 design/                UI spec, brand assets, task tracking
 ```
+
+Two skill sets stay apart on purpose: `config/skills/` holds the skills the product's experts use and is versioned with the product; `.agents/skills/` holds the skills for working on this repository and is restored locally from `skills-lock.json`.
 
 The desktop app composes application services through `@rendering/backend` and imports types and task schemas from `@rendering/backend/contracts`; it never reaches into backend internals. Shared resource roots are resolved once at the composition entry and passed down, so moving a package never moves user data.
 
@@ -126,5 +132,5 @@ The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532)
 - Work packages, verification log and open work: [design/ui-review.md](design/ui-review.md)
 - Brand assets: [design/brand/README.md](design/brand/README.md)
 - Workflow configuration: [config/workflows/README.md](config/workflows/README.md)
-- Bundled skill provenance: [skills/NOTICE.md](skills/NOTICE.md)
+- Bundled skill provenance: [config/skills/NOTICE.md](config/skills/NOTICE.md)
 - Repository rules: [AGENTS.md](AGENTS.md), [desktop](apps/desktop/AGENTS.md), [backend](packages/backend/AGENTS.md)

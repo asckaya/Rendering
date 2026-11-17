@@ -1,26 +1,27 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { CAPABILITIES, capabilitySummary } from "../../core/capabilities.ts";
-import { slugify } from "../../core/project.ts";
-import { loadWorkflowSpecs } from "../../core/workflow-spec.ts";
+import { ExpertProfileError } from "../../core/config/expert-profile";
+import { CAPABILITIES, capabilitySummary } from "../../core/run/capabilities";
+import { slugify } from "../../core/run/project";
+import { loadWorkflowSpecs } from "../../core/run/workflow-spec";
 import {
 	ArtifactAccessError,
 	projectPreviewKey,
-} from "../../services/artifact-service.ts";
-import type { Rendering } from "../../services/rendering-service.ts";
+} from "../../services/artifact-service";
+import type { Rendering } from "../../services/rendering-service";
 import {
 	type createSettingsService,
 	SettingsError,
-} from "../../services/settings-service.ts";
+} from "../../services/settings-service";
 import {
 	LibraryError,
 	type SkillLibraryService,
-} from "../../services/skill-library-service.ts";
+} from "../../services/skill-library-service";
 import {
 	TaskOptionsError,
 	taskOptionsSchema,
-} from "../../services/task-options.ts";
-import { authorized } from "./auth.ts";
-import { cors, readJson, send, sendFile } from "./respond.ts";
+} from "../../services/task-options";
+import { authorized } from "./auth";
+import { cors, readJson, send, sendFile } from "./respond";
 
 /**
  * Route table. Protocol mapping only; all behaviour lives in Rendering.
@@ -95,7 +96,7 @@ export async function route(
 	}
 
 	// Writes require the token; reads stay open for local tooling and debugging.
-	const mutating = request.method === "POST" || request.method === "DELETE";
+	const mutating = ["POST", "PUT", "DELETE"].includes(request.method ?? "");
 	if (mutating && !authorized(request, token)) {
 		return send(
 			response,
@@ -196,6 +197,10 @@ export async function route(
 		}
 	}
 
+	const expertProfile = /^\/experts\/([a-z0-9-]+)\/instructions$/u.exec(
+		url.pathname,
+	);
+
 	// Capability list: the client builds pages from this table, the backend never knows the layout.
 	// Orchestration is visible: the client can edit steps, models and tools.
 	if (url.pathname === "/workflows") {
@@ -210,17 +215,64 @@ export async function route(
 		});
 	}
 
-	if (url.pathname === "/experts") {
-		return send(response, 200, {
-			experts: rendering.experts.map((expert) => ({
-				id: expert.id,
-				title: expert.title,
-				brief: expert.brief,
-				model: expert.model ?? null,
-				skills: expert.skills,
-				mcp: expert.mcp,
-			})),
-		});
+	if (url.pathname === "/experts" || expertProfile !== null) {
+		if (!settings)
+			return send(response, 503, { error: "当前服务未启用配置管理" }, request);
+		if (!authorized(request, token))
+			return send(response, 401, { error: "需要令牌" }, request);
+		try {
+			if (url.pathname === "/experts")
+				return send(
+					response,
+					200,
+					{
+						experts: rendering.experts.map((expert) => ({
+							id: expert.id,
+							title: expert.title,
+							brief: expert.brief,
+							instructions: expert.instructions ?? null,
+							model: expert.model ?? null,
+							skills: expert.skills,
+							mcp: expert.mcp,
+						})),
+					},
+					request,
+				);
+
+			const id = expertProfile?.[1] ?? "";
+			if (request.method === "GET")
+				return send(
+					response,
+					200,
+					await settings.expertInstructions(id),
+					request,
+				);
+			if (request.method === "PUT") {
+				const body = await readJson(request);
+				if (typeof body.text !== "string")
+					return send(response, 400, { error: "缺少 text" }, request);
+				return send(
+					response,
+					200,
+					await settings.saveExpertInstructions(id, body.text),
+					request,
+				);
+			}
+			if (request.method === "DELETE")
+				return send(
+					response,
+					200,
+					await settings.clearExpertInstructions(id),
+					request,
+				);
+			return send(response, 405, { error: "不支持的专家操作" }, request);
+		} catch (error) {
+			if (error instanceof SettingsError || error instanceof ExpertProfileError)
+				return send(response, error.status, { error: error.message }, request);
+			if (error instanceof SyntaxError)
+				return send(response, 400, { error: "请求体不是合法 JSON" }, request);
+			throw error;
+		}
 	}
 
 	if (url.pathname === "/skills") {

@@ -1,0 +1,143 @@
+import type { ElementFeedback } from "../config/task-options";
+
+/**
+ * Orchestration events: one flat stream consumed by the UI, the CLI and logs.
+ * Mapping it straight to SSE is the orchestration panel in the interface.
+ */
+export type RenderingEvent =
+	| {
+			readonly type: "run:feedback";
+			readonly feedback: readonly ElementFeedback[];
+	  }
+	| {
+			readonly type: "run:start";
+			readonly workflow: string;
+			readonly input: string;
+	  }
+	/** The project already runs something: queued for the lock, position starting at 1. */
+	| {
+			readonly type: "run:queued";
+			readonly position: number;
+			readonly project: string;
+	  }
+	/** The run needs an answer: the form travels in the event and the host renders it. */
+	| {
+			readonly type: "question:asked";
+			readonly formId: string;
+			readonly title: string;
+			readonly questions: readonly {
+				readonly id: string;
+				readonly label: string;
+				readonly type: "radio" | "text" | "multi";
+				readonly options: readonly string[];
+				readonly required: boolean;
+				readonly placeholder?: string;
+				readonly default?: string;
+			}[];
+	  }
+	| {
+			readonly type: "question:answered";
+			readonly formId: string;
+			readonly answers: Readonly<Record<string, string>>;
+	  }
+	/** A question was skipped (timeout or user gave up) and the run continues. */
+	| {
+			readonly type: "question:skipped";
+			readonly formId: string;
+			readonly reason: string;
+	  }
+	| {
+			readonly type: "step:start";
+			readonly step: string;
+			readonly title: string;
+	  }
+	| { readonly type: "step:done"; readonly step: string; readonly ms: number }
+	| {
+			readonly type: "step:fail";
+			readonly step: string;
+			readonly error: string;
+	  }
+	| {
+			readonly type: "step:skip";
+			readonly step: string;
+			readonly reason: string;
+	  }
+	| {
+			readonly type: "agent:delta";
+			readonly step: string;
+			readonly text: string;
+	  }
+	| {
+			readonly type: "agent:tool";
+			readonly step: string;
+			readonly name: string;
+	  }
+	/** Prompt prefix fingerprint: a changed hash invalidates the cache and drift names the section. */
+	| {
+			readonly type: "prompt:cache";
+			readonly step: string;
+			readonly hash: string;
+			readonly changed: readonly string[];
+	  }
+	| {
+			readonly type: "run:done";
+			readonly ms: number;
+			readonly files: readonly string[];
+	  }
+	| { readonly type: "run:fail"; readonly error: string }
+	| { readonly type: "run:cancelled"; readonly reason: string };
+
+/** Step events: `step` is filled by the workflow, not by the caller. */
+export type StepEvent =
+	| {
+			readonly type: "prompt:cache";
+			readonly hash: string;
+			readonly changed: readonly string[];
+	  }
+	| { readonly type: "agent:tool"; readonly name: string }
+	| {
+			readonly type: "question:asked";
+			readonly formId: string;
+			readonly title: string;
+			readonly questions: readonly {
+				readonly id: string;
+				readonly label: string;
+				readonly type: "radio" | "text" | "multi";
+				readonly options: readonly string[];
+				readonly required: boolean;
+				readonly placeholder?: string;
+				readonly default?: string;
+			}[];
+	  }
+	| {
+			readonly type: "question:answered";
+			readonly formId: string;
+			readonly answers: Readonly<Record<string, string>>;
+	  }
+	| {
+			readonly type: "question:skipped";
+			readonly formId: string;
+			readonly reason: string;
+	  };
+
+export type RenderingListener = (event: RenderingEvent) => void;
+
+export interface EventBus {
+	emit(event: RenderingEvent): void;
+	subscribe(listener: RenderingListener): () => void;
+}
+
+export function createEventBus(): EventBus {
+	const listeners = new Set<RenderingListener>();
+	return {
+		emit(event) {
+			for (const listener of listeners) listener(event);
+		},
+		subscribe(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
+}

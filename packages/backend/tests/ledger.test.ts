@@ -7,7 +7,7 @@ import {
 	openLedger,
 	readTasks,
 	updateTask,
-} from "../src/core/ledger.ts";
+} from "../src/core/run/ledger";
 
 async function fresh(): Promise<string> {
 	const dir = await mkdtemp(join(tmpdir(), "ledger-"));

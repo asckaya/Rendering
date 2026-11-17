@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	figmaProvider,
 	parseFigmaFile,
-} from "../src/core/integrations/figma.ts";
+} from "../src/core/design/integrations/figma";
 
 /** The fixture matches Figma REST `/v1/files/{key}` responses, keeping only the fields we read. */
 const FILE: unknown = {

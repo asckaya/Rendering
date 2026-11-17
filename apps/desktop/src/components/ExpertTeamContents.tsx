@@ -50,14 +50,9 @@ export function ExpertTeamContents({
   const usage: Record<string, string[]> = {};
   const references = demo
     ? data.workflows.flatMap((workflow) =>
-        [
-          ...new Set(
-            workflow.steps.flatMap((step) => [
-              ...(step.role ? [step.role] : []),
-              ...(step.roles ?? []),
-            ]),
-          ),
-        ].map((expertId) => ({ expertId, workflowTitle: workflow.title })),
+        [...new Set(workflow.steps.flatMap((step) => (step.role ? [step.role] : [])))].map(
+          (expertId) => ({ expertId, workflowTitle: workflow.title }),
+        ),
       )
     : (state.snapshot?.catalog.expertReferences ?? []);
   for (const reference of references) {
@@ -232,9 +227,7 @@ export function ExpertTeamContents({
                 <ul className="flex flex-col">
                   {data.workflows.map((team) => {
                     const roles = [
-                      ...new Set(
-                        team.steps.flatMap((step) => step.roles ?? (step.role ? [step.role] : [])),
-                      ),
+                      ...new Set(team.steps.flatMap((step) => (step.role ? [step.role] : []))),
                     ];
                     return (
                       <li key={team.id} className="border-b border-hairline last:border-b-0">

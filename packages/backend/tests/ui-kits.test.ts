@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resolveUiKit, UI_KITS } from "../src/core/integrations/ui-kits.ts";
-import { TARGETS } from "../src/core/target.ts";
+import { resolveUiKit, UI_KITS } from "../src/core/design/integrations/ui-kits";
+import { TARGETS } from "../src/core/design/target";
 
 describe("UI-kit adapter", () => {
 	it("four kits exist with unique ids", () => {

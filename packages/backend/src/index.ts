@@ -1,40 +1,85 @@
-export type { LoadOptions } from "./config.ts";
-export { defineConfig, loadConfig } from "./config.ts";
+export type { LoadOptions } from "./config";
+export { defineConfig, loadConfig } from "./config";
 export type {
 	AgentEvent,
 	AgentRequest,
 	AgentRuntime,
-} from "./core/agent-runtime.ts";
-export { collect } from "./core/agent-runtime.ts";
-export type { Artifact, ArtifactKind, Delivery } from "./core/artifacts.ts";
-export { writeArtifacts } from "./core/artifacts.ts";
+} from "./core/agents/agent-runtime";
+export { collect } from "./core/agents/agent-runtime";
+// —— plugin entry ——
+export type { ModelApi, ModelConfig } from "./core/agents/model-registry";
+export {
+	DEFAULT_MODELS,
+	materializeModels,
+	resolveModel,
+} from "./core/agents/model-registry";
+export { createPiRuntime } from "./core/agents/pi-adapter";
+export type {
+	RuntimeFactory,
+	RuntimeSpec,
+} from "./core/agents/runtime-registry";
+export {
+	createRuntime,
+	listRuntimes,
+	registerRuntime,
+} from "./core/agents/runtime-registry";
+export {
+	type FileConfig,
+	fileConfigSchema,
+} from "./core/config/config-schema";
+export type { ExpertConfig, ThinkLevel } from "./core/config/expert-config";
+export { DEFAULT_EXPERTS } from "./core/config/expert-config";
+export { DEFAULT_RULES } from "./core/config/rule-defaults";
+export type { ResolvedRules, RuleLayer } from "./core/config/rule-resolver";
+export { resolveRules, stringRule } from "./core/config/rule-resolver";
+// —— application layer ——
+export type { RenderingConfig } from "./core/config/spec";
+export type {
+	FontScale,
+	ThemeDefinition,
+	Tokens,
+} from "./core/design/design-tokens";
+export {
+	baseTokens,
+	THEMES,
+	toCssVariables,
+} from "./core/design/design-tokens";
+export type {
+	DesignProvider,
+	UiKit,
+} from "./core/design/integrations/index";
+// —— external tools ——
+export {
+	DESIGN_PROVIDERS,
+	resolveDesignProvider,
+	resolveUiKit,
+	UI_KITS,
+} from "./core/design/integrations/index";
+// —— delivery targets ——
+export type { Target } from "./core/design/target";
+export { resolveTarget, TARGETS } from "./core/design/target";
 // —— credentials ——
-export type { AuthFile, Credential } from "./core/auth-storage.ts";
+export type { AuthFile, Credential } from "./core/infra/auth-storage";
 export {
 	assertCredential,
 	authPath,
 	hasCredential,
 	readAuth,
 	setCredential,
-} from "./core/auth-storage.ts";
+} from "./core/infra/auth-storage";
+export type { Artifact, ArtifactKind, Delivery } from "./core/run/artifacts";
+export { writeArtifacts } from "./core/run/artifacts";
 // —— capability registry ——
-export type { Capability, CapabilityStatus } from "./core/capabilities.ts";
+export type { Capability, CapabilityStatus } from "./core/run/capabilities";
 export {
 	CAPABILITIES,
 	capabilitiesByStatus,
 	capabilitySummary,
-} from "./core/capabilities.ts";
-export type { Check, Finding, Level } from "./core/checks.ts";
-export { check, runChecks } from "./core/checks.ts";
-export { type FileConfig, fileConfigSchema } from "./core/config-schema.ts";
+} from "./core/run/capabilities";
+export type { Check, Finding, Level } from "./core/run/checks";
+export { check, runChecks } from "./core/run/checks";
 // —— persistence ——
-export { openDatabase } from "./core/database.ts";
-export type {
-	FontScale,
-	ThemeDefinition,
-	Tokens,
-} from "./core/design-tokens.ts";
-export { baseTokens, THEMES, toCssVariables } from "./core/design-tokens.ts";
+export { openDatabase } from "./core/run/database";
 // —— error classification / concurrency ——
 export {
 	ConfigError,
@@ -44,130 +89,95 @@ export {
 	RenderingError,
 	RunCancelled,
 	WorkspaceError,
-} from "./core/errors.ts";
+} from "./core/run/errors";
 // —— events ——
 export type {
 	EventBus,
 	RenderingEvent,
 	RenderingListener,
 	StepEvent,
-} from "./core/event-bus.ts";
-export { createEventBus } from "./core/event-bus.ts";
-export type { ExpertConfig, ThinkLevel } from "./core/expert-config.ts";
-export { DEFAULT_EXPERTS } from "./core/expert-config.ts";
-export type { DesignProvider, UiKit } from "./core/integrations/index.ts";
-// —— external tools ——
-export {
-	DESIGN_PROVIDERS,
-	resolveDesignProvider,
-	resolveUiKit,
-	UI_KITS,
-} from "./core/integrations/index.ts";
+} from "./core/run/event-bus";
+export { createEventBus } from "./core/run/event-bus";
 // —— collaboration ledger ——
-export type { ArtifactRef, LedgerTask, TaskStatus } from "./core/ledger.ts";
+export type { ArtifactRef, LedgerTask, TaskStatus } from "./core/run/ledger";
 export {
 	isStuck,
 	LEDGER,
 	openLedger,
 	readTasks,
 	updateTask,
-} from "./core/ledger.ts";
-// —— plugin entry ——
-export type { ModelApi, ModelConfig } from "./core/model-registry.ts";
-export {
-	DEFAULT_MODELS,
-	materializeModels,
-	resolveModel,
-} from "./core/model-registry.ts";
-// —— orchestration ——
-export type {
-	AgentTask,
-	Orchestrator,
-	TaskContext,
-} from "./core/orchestrator.ts";
-export { ORCHESTRATORS, resolveOrchestrator } from "./core/orchestrator.ts";
-export { createPiRuntime } from "./core/pi-adapter.ts";
+} from "./core/run/ledger";
 export {
 	isProjectBusy,
 	ProjectBusyError,
 	withProjectLock,
-} from "./core/project-lock.ts";
-export type { Report, Summary } from "./core/report.ts";
-export { buildReport, renderReportMarkdown, summarize } from "./core/report.ts";
-export { DEFAULT_RULES } from "./core/rule-defaults.ts";
-export type { ResolvedRules, RuleLayer } from "./core/rule-resolver.ts";
-export { resolveRules, stringRule } from "./core/rule-resolver.ts";
+} from "./core/run/project-lock";
+export type { Report, Summary } from "./core/run/report";
+export {
+	buildReport,
+	renderReportMarkdown,
+	summarize,
+} from "./core/run/report";
 export type {
 	ArtifactRecord,
 	RunRecord,
 	RunStatus,
 	RunStore,
 	RunSummary,
-} from "./core/run-store.ts";
-export type { RuntimeFactory, RuntimeSpec } from "./core/runtime-registry.ts";
+} from "./core/run/run-store";
+export { SqliteRunStore } from "./core/run/sqlite-run-store";
+export type {
+	RunOptions,
+	RunResult,
+	TraceEntry,
+	Workflow,
+} from "./core/run/workflow";
+export { defineWorkflow, runWorkflow } from "./core/run/workflow";
+export type { StepSpec, WorkflowSpec } from "./core/run/workflow-spec";
 export {
-	createRuntime,
-	listRuntimes,
-	registerRuntime,
-} from "./core/runtime-registry.ts";
-export type { Skill, SkillIndex } from "./core/skill-registry.ts";
+	activeSteps,
+	loadWorkflowSpec,
+	loadWorkflowSpecs,
+	parseWorkflowSpec,
+} from "./core/run/workflow-spec";
+export type { Step, StepContext } from "./core/run/workflow-step";
+export { parallel, step } from "./core/run/workflow-step";
+export type { Skill, SkillIndex } from "./core/skills/skill-registry";
 export {
 	describeSkills,
 	indexSkills,
 	loadSkillRoots,
 	loadSkills,
 	parseSkill,
-} from "./core/skill-registry.ts";
-export type { SkillMeta } from "./core/skill-schema.ts";
-export { skillMetaSchema } from "./core/skill-schema.ts";
-// —— application layer ——
-export type { RenderingConfig } from "./core/spec.ts";
-export { SqliteRunStore } from "./core/sqlite-run-store.ts";
-// —— delivery targets ——
-export type { Target } from "./core/target.ts";
-export { resolveTarget, TARGETS } from "./core/target.ts";
-export type {
-	RunOptions,
-	RunResult,
-	TraceEntry,
-	Workflow,
-} from "./core/workflow.ts";
-export { defineWorkflow, runWorkflow } from "./core/workflow.ts";
-export type { StepSpec, WorkflowSpec } from "./core/workflow-spec.ts";
-export {
-	activeSteps,
-	loadWorkflowSpec,
-	loadWorkflowSpecs,
-	parseWorkflowSpec,
-} from "./core/workflow-spec.ts";
-export type { Step, StepContext } from "./core/workflow-step.ts";
-export { parallel, step } from "./core/workflow-step.ts";
+} from "./core/skills/skill-registry";
+export type { SkillMeta } from "./core/skills/skill-schema";
+export { skillMetaSchema } from "./core/skills/skill-schema";
 export type {
 	ArtifactInfo,
 	ArtifactManifest,
 	Snapshot,
-} from "./services/artifact-service.ts";
+} from "./services/artifact-service";
 export {
 	ArtifactAccessError,
 	createArtifactService,
 	previewHeaders,
 	projectPreviewKey,
-} from "./services/artifact-service.ts";
+} from "./services/artifact-service";
 export type {
 	ActiveRun,
 	Rendering,
 	RunHandle,
 	RunOutcome,
-} from "./services/rendering-service.ts";
-export { createRendering } from "./services/rendering-service.ts";
+} from "./services/rendering-service";
+export { createRendering } from "./services/rendering-service";
 export type {
 	EditableSettings,
 	SettingsSnapshot,
-} from "./services/settings-service.ts";
+} from "./services/settings-service";
 export {
 	createSettingsService,
 	SettingsError,
-} from "./services/settings-service.ts";
+} from "./services/settings-service";
 export type {
 	LibraryInstalledSkill,
 	LibraryInstallRequest,
@@ -179,23 +189,23 @@ export type {
 	LibrarySearchResponse,
 	LibrarySearchSkill,
 	SkillLibraryService,
-} from "./services/skill-library-service.ts";
+} from "./services/skill-library-service";
 export {
 	createSkillLibraryService,
 	LibraryError,
-} from "./services/skill-library-service.ts";
+} from "./services/skill-library-service";
 export {
 	type TaskOptions,
 	TaskOptionsError,
 	taskOptionsSchema,
-} from "./services/task-options.ts";
-export { channel } from "./utils/channel.ts";
-export { mimeOf } from "./utils/mime.ts";
+} from "./services/task-options";
+export { channel } from "./utils/channel";
+export { mimeOf } from "./utils/mime";
 // —— design sources ——
 export type {
 	DesignBlock,
 	DesignComponent,
 	DesignSource,
-} from "./workflows/page/design-source.ts";
-export type { PageState, PageWorkflowOptions } from "./workflows/page/index.ts";
-export { pageWorkflow } from "./workflows/page/index.ts";
+} from "./workflows/page/design-source";
+export type { PageState, PageWorkflowOptions } from "./workflows/page/index";
+export { pageWorkflow } from "./workflows/page/index";

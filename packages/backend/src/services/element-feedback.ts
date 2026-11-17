@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import type { RunStore } from "../core/run-store.ts";
-import type { RenderingConfig } from "../core/spec.ts";
-import type { ElementFeedback } from "../core/task-options.ts";
-import { collectAnchors } from "../core/ui-map.ts";
-import { createArtifactService } from "./artifact-service.ts";
+import type { RenderingConfig } from "../core/config/spec";
+import type { ElementFeedback } from "../core/config/task-options";
+import { collectAnchors } from "../core/design/ui-map";
+import type { RunStore } from "../core/run/run-store";
+import { createArtifactService } from "./artifact-service";
 
 /** Resolve only immutable, verified snapshots; project-latest is never a feedback source. */
 export async function prepareElementFeedback(input: {

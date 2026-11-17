@@ -1,15 +1,22 @@
 import { join } from "node:path";
-import type { AgentRequest, AgentRuntime } from "../../core/agent-runtime.ts";
-import type { ExpertConfig } from "../../core/expert-config.ts";
+import type {
+	AgentRequest,
+	AgentRuntime,
+} from "../../core/agents/agent-runtime";
+import type { ExpertConfig } from "../../core/config/expert-config";
 import {
 	describeTools,
 	requireDesignTools,
-} from "../../core/tools/design-tools.ts";
-import type { PageWorkflowOptions } from "./options.ts";
+} from "../../core/design/tools/design-tools";
+import type { PageWorkflowOptions } from "./options";
 
 /** Resolve each stage against the real expert library, once for the whole run. */
 export class ExpertConfigurationError extends Error {}
 
+/**
+ * One expert per stage, resolved once. A missing expert or skill fails the run at start rather
+ * than degrading silently.
+ */
 export function createRoleRequests(options: PageWorkflowOptions) {
 	const experts = new Map<string, ExpertConfig>();
 	for (const expert of options.experts) {
@@ -26,9 +33,18 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		options.spec === undefined || step(id)?.enabled === true;
 	const roleFor = (id: string, standardRole: string) =>
 		step(id)?.role ?? standardRole;
+
+	// Stage roles: the configuration may point a stage at another expert, by id.
+	const ux = roleFor("ux", "ux");
+	const ui = roleFor("ui", "ui");
 	const designer = roleFor("implement", "page-designer");
 	const reviewer = roleFor("review", "page-checker");
 	const critic = roleFor("critique", reviewer);
+	/** Design roles the team actually runs, in order: a stage left out of the spec has no role. */
+	const design = [
+		enabled("ux") ? ux : undefined,
+		enabled("ui") ? ui : undefined,
+	].filter((role): role is string => role !== undefined);
 
 	function expert(role: string) {
 		const found = experts.get(role);
@@ -44,59 +60,52 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		return selected;
 	}
 
-	const designStep = step("design");
-	const advisors =
-		options.designProvider === undefined && enabled("design")
-			? (designStep?.roles ??
-				(designStep?.role
-					? [designStep.role]
-					: options.experts
-							.filter((item) => ![designer, reviewer, critic].includes(item.id))
-							.map((item) => item.id)))
-			: [];
-	if (
-		enabled("design") &&
-		options.designProvider === undefined &&
-		advisors.length === 0
-	)
-		throw new ExpertConfigurationError("设计阶段没有配置负责设计的专家");
-	const activeRoles = new Set([
-		...advisors,
-		...(enabled("implement") || enabled("refine") ? [designer] : []),
-		...(enabled("review") ? [reviewer] : []),
-		...(enabled("critique") ? [critic] : []),
-	]);
+	// Only stages this team actually runs need a usable expert behind them.
+	const activeRoles = [
+		...new Set(
+			[
+				["ux", ux],
+				["ui", ui],
+				["implement", designer],
+				["review", reviewer],
+				["critique", critic],
+			]
+				.filter(([stepId]) => enabled(stepId ?? ""))
+				.map(([, role]) => role ?? ""),
+		),
+	].filter((role) => role.length > 0);
 	for (const role of activeRoles) {
-		skillNames(expert(role).skills);
-		requireDesignTools(expert(role).designTools ?? []);
+		const member = expert(role);
+		skillNames(member.skills);
+		requireDesignTools(member.designTools ?? []);
+		for (const server of member.mcp)
+			if (!/^[a-z0-9][a-z0-9_-]*$/u.test(server))
+				throw new ExpertConfigurationError(
+					`专家「${member.title}」的 MCP 服务器名不合法：${server}`,
+				);
 	}
 	for (const configured of options.spec?.steps ?? []) {
 		if (!configured.enabled) continue;
 		if (configured.skills) skillNames(configured.skills);
 		if (configured.role && configured.role !== "router")
 			expert(configured.role);
-		if (configured.mcp?.length)
-			throw new ExpertConfigurationError(
-				"当前运行时尚未接入按专家选择 MCP 连接",
-			);
 	}
-	for (const role of activeRoles)
-		if (expert(role).mcp.length)
-			throw new ExpertConfigurationError(
-				`专家「${expert(role).title}」的 MCP 连接尚未接入运行时`,
-			);
 
+	/** Role contract, then skills, then tools, then the stage task. Stage config wins over expert defaults. */
 	function prepare(stepId: string, request: AgentRequest): AgentRequest {
 		const configured = step(stepId);
 		const role = configured?.role ?? request.role;
+		// The router is a plain call: no expert, no skills, no persona.
 		const member =
 			role === "router" && !experts.has(role) ? undefined : expert(role);
 		const names = skillNames([
-			...(member?.skills ?? request.skills ?? []),
+			...(member?.skills ?? []),
 			...(configured?.skills ?? []),
 		]);
 		const sections = [
-			...(member ? [`# 专家：${member.title}`, member.brief] : []),
+			...(member
+				? [`# 专家：${member.title}`, member.instructions ?? member.brief]
+				: []),
 			...names.map((name) => {
 				const skill = skills.get(name);
 				if (!skill) throw new ExpertConfigurationError(`技能不存在：${name}`);
@@ -120,18 +129,14 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		const thinkingLevel = member?.thinkingLevel ?? request.thinkingLevel;
 		const tools = configured?.tools ?? member?.tools ?? request.tools;
 		const mcp = configured?.mcp ?? member?.mcp ?? request.mcp ?? [];
-		if (mcp.length)
-			throw new ExpertConfigurationError(
-				"当前运行时尚未接入按专家选择 MCP 连接",
-			);
 		return {
 			...request,
 			role,
-			prompt: sections.join("\n\n---\n\n"),
+			prompt: sections
+				.filter((section) => section.length > 0)
+				.join("\n\n---\n\n"),
 			skills: names,
-			designTools: member
-				? (member.designTools ?? [])
-				: (request.designTools ?? []),
+			designTools: member?.designTools ?? [],
 			...(options.designProvider?.baseUrl
 				? {
 						designToolBaseUrls: {
@@ -146,29 +151,38 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		};
 	}
 
-	/** Built-in checks name responsibility categories; absent specialists route code fixes to the implementer. */
-	function repairRole(owner: string | undefined) {
-		if (owner && experts.has(owner)) return owner;
-		if (
-			owner === undefined ||
-			[
-				"brand-vis",
-				"layout",
-				"components",
-				"adaptation",
-				"page-designer",
-			].includes(owner)
-		)
-			return designer;
-		if (owner === "page-checker") return reviewer;
+	/**
+	 * Findings whose owner is not an expert are structure or visual problems in the delivered page.
+	 * They go to the expert that owns that dimension, and code problems to the implementer.
+	 */
+	function repairRole(owner: string | undefined): string {
+		if (owner === undefined || owner === designer) return designer;
+		if (owner === reviewer || owner === "review") return reviewer;
+		// A one-expert team owns every dimension itself; only an active specialist gets its own findings.
+		const visual =
+			owner === ui ||
+			owner === "ui" ||
+			owner === "brand" ||
+			owner === "components" ||
+			owner === "tokens";
+		if (visual) return activeRoles.includes(ui) ? ui : designer;
+		const structure =
+			owner === ux ||
+			owner === "ux" ||
+			owner === "layout" ||
+			owner === "adaptation" ||
+			owner === "structure";
+		if (structure) return activeRoles.includes(ux) ? ux : designer;
 		throw new ExpertConfigurationError(`校验结果引用了未配置的专家：${owner}`);
 	}
 
 	return {
+		ux,
+		ui,
 		designer,
 		reviewer,
 		critic,
-		advisors,
+		design,
 		enabled,
 		expert,
 		prepare,

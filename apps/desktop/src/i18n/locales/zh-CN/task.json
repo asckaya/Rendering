@@ -24,7 +24,6 @@
     "themeMode": "页面外观",
     "fontScale": "页面字号",
     "uiKit": "组件库",
-    "orchestrator": "协作方式",
     "designProvider": "设计参考来源",
     "figmaRef": "Figma 文件链接或标识",
     "designRef": "设计文件标识",
@@ -56,11 +55,6 @@
     "sm": "紧凑",
     "md": "标准",
     "lg": "大字"
-  },
-  "orchestrators": {
-    "parallel": "并行协作",
-    "sequential": "依次执行",
-    "delegate": "委派子代理"
   },
   "skills": {
     "title": "技能与规则",

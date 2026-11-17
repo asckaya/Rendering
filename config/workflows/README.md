@@ -8,7 +8,7 @@ One YAML file per expert team. Editing these files changes orchestration without
 | --- | --- |
 | `steps[].enabled` | temporarily disable a step |
 | `steps` order | execution order |
-| `steps[].role` / `roles` | who executes the step |
+| `steps[].role` | which expert executes the step |
 | `steps[].model` | per-step model override |
 | `steps[].tools` | tools available to that role |
 | `steps[].skills` / `mcp` | attached skills and external tools |
@@ -18,6 +18,6 @@ One YAML file per expert team. Editing these files changes orchestration without
 
 ## Constraints
 
-- `kind` must be one of `internal | agent | fanout | checks | browser | repair | deliver`.
+- `kind` must be one of `internal | agent | checks | browser | repair | deliver`.
 - Step `id` values must be unique.
 - A malformed file fails fast and names the offending line and field.

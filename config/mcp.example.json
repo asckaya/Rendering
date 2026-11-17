@@ -1,0 +1,17 @@
+{
+  "//": "复制为 .pi/agent/mcp.json 后填自己的令牌。专家在 rendering.config.ts 的 mcp: [] 里点名要用的服务器。",
+  "mcpServers": {
+    "mastergo": {
+      "command": "npx",
+      "args": ["-y", "@mastergo/magic-mcp"],
+      "env": { "MG_MCP_TOKEN": "${MASTERGO_TOKEN}" }
+    },
+    "figma": {
+      "url": "https://mcp.figma.com/mcp",
+      "headers": { "Authorization": "Bearer ${FIGMA_TOKEN}" }
+    },
+    "figma-dev": {
+      "url": "http://127.0.0.1:3845/mcp"
+    }
+  }
+}

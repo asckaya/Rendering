@@ -1,13 +1,20 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { THEMES } from "../core/design-tokens.ts";
-import { DESIGN_PROVIDERS, UI_KITS } from "../core/integrations/index.ts";
-import type { Skill } from "../core/skill-registry.ts";
-import type { RenderingConfig } from "../core/spec.ts";
-import { TARGETS } from "../core/target.ts";
-import { type TaskOptions, taskOptionsSchema } from "../core/task-options.ts";
+import { PRODUCT_DIRS } from "../core/config/product-dirs";
+import type { RenderingConfig } from "../core/config/spec";
+import {
+	type TaskOptions,
+	taskOptionsSchema,
+} from "../core/config/task-options";
+import { THEMES } from "../core/design/design-tokens";
+import { DESIGN_PROVIDERS, UI_KITS } from "../core/design/integrations/index";
+import { TARGETS } from "../core/design/target";
+import type { Skill } from "../core/skills/skill-registry";
 
-export { type TaskOptions, taskOptionsSchema } from "../core/task-options.ts";
+export {
+	type TaskOptions,
+	taskOptionsSchema,
+} from "../core/config/task-options";
 
 export class TaskOptionsError extends Error {}
 
@@ -27,7 +34,6 @@ export function taskConfiguration(
 		themeMode: options.themeMode ?? base.themeMode,
 		fontScale: options.fontScale ?? base.fontScale,
 		workflow: options.workflow ?? base.workflow,
-		orchestrator: options.orchestrator ?? base.orchestrator,
 		template:
 			options.template === undefined
 				? base.template
@@ -60,8 +66,8 @@ export function taskConfiguration(
 	)
 		throw new TaskOptionsError("所选组件库不支持此交付目标");
 	for (const [field, directory] of [
-		["designSystem", "design-systems"],
-		["template", "design-templates"],
+		["designSystem", PRODUCT_DIRS.designSystems],
+		["template", PRODUCT_DIRS.templates],
 	] as const) {
 		const value = options[field];
 		if (

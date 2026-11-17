@@ -1,10 +1,10 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig } from "../../config.ts";
-import { openDatabase } from "../../core/database.ts";
-import { listProjects, slugify } from "../../core/project.ts";
-import { SqliteRunStore } from "../../core/sqlite-run-store.ts";
-import { workspaceConfig } from "../../workspace-root.ts";
+import { loadConfig } from "../../config";
+import { openDatabase } from "../../core/run/database";
+import { listProjects, slugify } from "../../core/run/project";
+import { SqliteRunStore } from "../../core/run/sqlite-run-store";
+import { workspaceConfig } from "../../workspace-root";
 
 /**
  * Cleanup tooling for development:

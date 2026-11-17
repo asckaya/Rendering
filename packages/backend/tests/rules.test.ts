@@ -3,7 +3,7 @@ import {
 	type RuleLayer,
 	resolveRules,
 	stringRule,
-} from "../src/core/rule-resolver.ts";
+} from "../src/core/config/rule-resolver";
 
 describe("resolveRules", () => {
 	it("higher priority overrides lower", () => {

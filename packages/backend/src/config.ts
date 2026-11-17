@@ -2,12 +2,20 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type FileConfig, fileConfigSchema } from "./core/config-schema.ts";
-import { DEFAULT_EXPERTS, type ExpertConfig } from "./core/expert-config.ts";
-import { DEFAULT_MODELS, materializeModels } from "./core/model-registry.ts";
-import { DEFAULT_RULES } from "./core/rule-defaults.ts";
-import { createRuntime } from "./core/runtime-factory.ts";
-import type { RenderingConfig } from "./core/spec.ts";
+import {
+	DEFAULT_MODELS,
+	materializeModels,
+} from "./core/agents/model-registry";
+import { createRuntime } from "./core/agents/runtime-factory";
+import { type FileConfig, fileConfigSchema } from "./core/config/config-schema";
+import {
+	DEFAULT_EXPERTS,
+	type ExpertConfig,
+} from "./core/config/expert-config";
+import { loadExpertProfiles } from "./core/config/expert-profile";
+import { PRODUCT_DIRS } from "./core/config/product-dirs";
+import { DEFAULT_RULES } from "./core/config/rule-defaults";
+import type { RenderingConfig } from "./core/config/spec";
 
 const CONFIG_FILES = [
 	"rendering.config.ts",
@@ -46,6 +54,8 @@ export async function loadConfig(
 		);
 		if (!saved || Array.isArray(saved) || typeof saved !== "object")
 			throw new Error("设置文件必须是对象");
+		// `orchestrator` was removed with the strategy switch; old settings files must still load.
+		delete (saved as Record<string, unknown>).orchestrator;
 		for (const key of Object.keys(saved))
 			if (!(key in fileConfigSchema.shape))
 				throw new Error(`未知设置项：${key}`);
@@ -67,10 +77,13 @@ export async function loadConfig(
 	materializeModels(models, absolute(merged.configDir, resolved.agentDir));
 	const base = merged.configDir;
 
+	const profiles = await loadExpertProfiles(
+		join(options.root, PRODUCT_DIRS.experts),
+	);
 	const skillRoots = resolved.skillRoots.map((dir) => absolute(base, dir));
-	if (!skillRoots.includes(join(options.root, "skills"))) {
-		skillRoots.push(join(options.root, "skills"));
-	}
+	// Bundled skills always participate and come first: a bundled skill wins over an install of the same name.
+	const builtinSkills = join(options.root, PRODUCT_DIRS.builtinSkills);
+	if (!skillRoots.includes(builtinSkills)) skillRoots.unshift(builtinSkills);
 
 	return {
 		skillRoots,
@@ -81,12 +94,14 @@ export async function loadConfig(
 		workspaceRoot: absolute(base, resolved.workspaceRoot),
 		keepWorkspace: resolved.keepWorkspace,
 		maxRepairRounds: resolved.maxRepairRounds,
-		orchestrator: resolved.orchestrator,
 		...(resolved.designProvider === undefined
 			? {}
 			: { designProvider: resolved.designProvider }),
 		...(resolved.uiKit === undefined ? {} : { uiKit: resolved.uiKit }),
-		experts: (resolved.experts ?? DEFAULT_EXPERTS).map(normalizeExpert),
+		experts: attachProfiles(
+			(resolved.experts ?? DEFAULT_EXPERTS).map(normalizeExpert),
+			profiles,
+		),
 		models,
 		rules: (resolved.rules ?? DEFAULT_RULES).map((rule) => ({
 			id: rule.id,
@@ -176,6 +191,17 @@ function absolute(base: string, path: string): string {
 /** Type helper for configuration files: types only, no runtime processing. */
 export function defineConfig(config: Partial<FileConfig>): Partial<FileConfig> {
 	return config;
+}
+
+/** The role contract lives next to the configuration, one directory per expert. */
+function attachProfiles(
+	experts: readonly ExpertConfig[],
+	profiles: ReadonlyMap<string, string>,
+): readonly ExpertConfig[] {
+	return experts.map((expert) => {
+		const instructions = profiles.get(expert.id);
+		return instructions === undefined ? expert : { ...expert, instructions };
+	});
 }
 
 function normalizeExpert(expert: {

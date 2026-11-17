@@ -2,10 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config.ts";
-import type { FileConfig } from "../src/core/config-schema.ts";
-import { serve } from "../src/modes/http/index.ts";
-import type { SettingsSnapshot } from "../src/services/settings-service.ts";
+import { loadConfig } from "../src/config";
+import type { FileConfig } from "../src/core/config/config-schema";
+import { serve } from "../src/modes/http/index";
+import type { SettingsSnapshot } from "../src/services/settings-service";
 
 let root: string;
 let server: Awaited<ReturnType<typeof serve>>;
@@ -34,8 +34,8 @@ const values: Partial<FileConfig> = {
 beforeEach(async () => {
 	root = await mkdtemp(join(tmpdir(), "wb-settings-"));
 	for (const dir of [
-		"design-systems/eastern",
-		"design-templates/sample",
+		"config/design-systems/eastern",
+		"config/design-templates/sample",
 		"config/workflows",
 	])
 		await mkdir(join(root, dir), { recursive: true });
@@ -67,11 +67,59 @@ async function save(body: unknown) {
 		body: JSON.stringify(body),
 	});
 }
+describe("expert role contracts", () => {
+	it("reads, replaces and clears one expert's AGENTS.md", async () => {
+		const auth = { Authorization: `Bearer ${server.token}` };
+		const url = `${server.url}/experts/designer/instructions`;
+
+		expect((await fetch(url, { headers: auth })).status).toBe(200);
+		const saved = await fetch(url, {
+			method: "PUT",
+			headers: { ...auth, "Content-Type": "application/json" },
+			body: JSON.stringify({ text: "# 设计师\n负责界面。" }),
+		});
+		expect(saved.status).toBe(200);
+		expect(
+			await readFile(join(root, "config/experts/designer/AGENTS.md"), "utf8"),
+		).toContain("负责界面");
+
+		const experts = await fetch(`${server.url}/experts`, { headers: auth });
+		const body = (await experts.json()) as {
+			experts: { id: string; instructions: string | null }[];
+		};
+		expect(
+			body.experts.find((expert) => expert.id === "designer")?.instructions,
+		).toContain("负责界面");
+
+		expect((await fetch(url, { method: "DELETE", headers: auth })).status).toBe(
+			200,
+		);
+		expect((await fetch(url, { headers: auth })).status).toBe(200);
+	});
+
+	it("refuses an expert that does not exist and an untokened write", async () => {
+		const missing = await fetch(`${server.url}/experts/nobody/instructions`, {
+			headers: { Authorization: `Bearer ${server.token}` },
+		});
+		expect(missing.status).toBe(404);
+
+		const untokened = await fetch(
+			`${server.url}/experts/designer/instructions`,
+			{
+				method: "PUT",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ text: "x" }),
+			},
+		);
+		expect(untokened.status).toBe(401);
+	});
+});
+
 describe("client configuration", () => {
 	it("expert CRUD persists and any explicit reference in a flow protects removal", async () => {
 		await writeFile(
 			join(root, "config/workflows/alternative.yaml"),
-			"id: alternative\ntitle: 备用团队\nsteps:\n  - id: design\n    title: 设计\n    kind: fanout\n    roles: [designer]\n",
+			"id: alternative\ntitle: 备用团队\nsteps:\n  - id: design\n    title: 设计\n    kind: agent\n    role: designer\n",
 		);
 		const initial = await snapshot();
 		expect(initial.catalog.expertReferences).toContainEqual({

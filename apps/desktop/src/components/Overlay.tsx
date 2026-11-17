@@ -272,7 +272,7 @@ export function WorkflowOverlay({
                 </div>
                 <ol className="flex flex-col gap-3">
                   {workflow.steps.map((step, index) => {
-                    const roles = step.roles ?? (step.role ? [step.role] : []);
+                    const roles = step.role ? [step.role] : [];
                     return (
                       <li
                         key={step.id}

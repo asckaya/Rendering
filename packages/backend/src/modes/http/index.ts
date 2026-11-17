@@ -1,17 +1,17 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { openDatabase } from "../../core/database.ts";
-import { SqliteRunStore } from "../../core/sqlite-run-store.ts";
-import { previewHeaders } from "../../services/artifact-service.ts";
-import { createRendering } from "../../services/rendering-service.ts";
-import { createSettingsService } from "../../services/settings-service.ts";
-import { createSkillLibraryService } from "../../services/skill-library-service.ts";
-import { issueToken } from "./auth.ts";
-import { route } from "./routes.ts";
+import { openDatabase } from "../../core/run/database";
+import { SqliteRunStore } from "../../core/run/sqlite-run-store";
+import { previewHeaders } from "../../services/artifact-service";
+import { createRendering } from "../../services/rendering-service";
+import { createSettingsService } from "../../services/settings-service";
+import { createSkillLibraryService } from "../../services/skill-library-service";
+import { issueToken } from "./auth";
+import { route } from "./routes";
 
 export interface ServeOptions {
 	/** Configuration already resolved by loadConfig. */
-	readonly config: import("../../core/spec.ts").RenderingConfig;
+	readonly config: import("../../core/config/spec").RenderingConfig;
 	readonly port?: number;
 	readonly host?: string;
 }

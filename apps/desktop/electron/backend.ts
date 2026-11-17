@@ -1,4 +1,4 @@
-import defaults from '../../../rendering.config.ts';
+import defaults from '../../../rendering.config';
 
 export { previewHeaders } from '@rendering/backend';
 

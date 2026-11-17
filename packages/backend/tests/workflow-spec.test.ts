@@ -4,8 +4,8 @@ import {
 	activeSteps,
 	loadWorkflowSpec,
 	parseWorkflowSpec,
-} from "../src/core/workflow-spec.ts";
-import { workspaceRoot } from "../src/workspace-root.ts";
+} from "../src/core/run/workflow-spec";
+import { workspaceRoot } from "../src/workspace-root";
 
 const raw = `
 id: demo
@@ -68,12 +68,37 @@ steps:
 		).toThrow(/步骤 id 重复/);
 	});
 
-	it("both bundled expert teams load", async () => {
-		const directory = join(workspaceRoot(), "config/workflows");
-		const page = await loadWorkflowSpec(directory, "page");
-		const mvp = await loadWorkflowSpec(directory, "mvp");
+	it("the bundled team loads with structure and visual stages", async () => {
+		const page = await loadWorkflowSpec(
+			join(workspaceRoot(), "config/workflows"),
+			"page",
+		);
 
 		expect(page.steps.length).toBeGreaterThan(10);
-		expect(mvp.steps.some((step) => step.role === "architect")).toBe(true);
+		expect(page.steps.find((step) => step.id === "ux")?.role).toBe("ux");
+		expect(page.steps.find((step) => step.id === "ui")?.role).toBe("ui");
+		expect(page.steps.find((step) => step.id === "implement")?.role).toBe(
+			"page-designer",
+		);
+	});
+
+	it("the solo team runs one expert with the structure and visual skills too", async () => {
+		const solo = await loadWorkflowSpec(
+			join(workspaceRoot(), "config/workflows"),
+			"solo",
+		);
+		const build = solo.steps.find((step) => step.id === "implement");
+
+		expect(solo.steps.filter((step) => step.kind === "agent")).toHaveLength(1);
+		expect(build?.role).toBe("page-designer");
+		expect(build?.skills).toEqual(
+			expect.arrayContaining([
+				"information-architecture",
+				"user-flow-diagram",
+				"wireframe-spec",
+				"visual-design-foundations",
+				"layout-grid",
+			]),
+		);
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mimeOf } from "../src/utils/mime.ts";
-import { redact } from "../src/utils/redact.ts";
+import { mimeOf } from "../src/utils/mime";
+import { redact } from "../src/utils/redact";
 
 describe("MIME", () => {
 	it("common artifact types are recognised", () => {

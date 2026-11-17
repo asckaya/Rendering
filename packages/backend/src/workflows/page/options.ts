@@ -1,8 +1,8 @@
-import type { DesignSource } from "../../core/design-source.ts";
-import type { FontScale } from "../../core/design-tokens.ts";
-import type { ExpertConfig } from "../../core/expert-config.ts";
-import type { Skill } from "../../core/skill-registry.ts";
-import type { WorkflowSpec } from "../../core/workflow-spec.ts";
+import type { ExpertConfig } from "../../core/config/expert-config";
+import type { DesignSource } from "../../core/design/design-source";
+import type { FontScale } from "../../core/design/design-tokens";
+import type { WorkflowSpec } from "../../core/run/workflow-spec";
+import type { Skill } from "../../core/skills/skill-registry";
 
 /** Workflow options: experts, theme, target and design source all come from configuration, not code. */
 export interface PageWorkflowOptions {
@@ -28,18 +28,23 @@ export interface PageWorkflowOptions {
 	readonly uiKit?: string;
 	/** Colour mode; auto follows the system (pages fall back to prefers-color-scheme). */
 	readonly themeMode?: "light" | "dark" | "auto";
-	/** Design-system package id (design-systems/<id>). */
+	/** Design-system package id (config/design-systems/<id>). */
 	readonly designSystem?: string;
 	/** Template id; empty picks one from the request. */
 	readonly template?: string;
 	/** Roots for design systems and templates (defaults under the repository root). */
 	readonly designSystemRoot?: string;
 	readonly templateRoot?: string;
-	readonly orchestrator?: string;
+	/** Block-level comments from a delivered page: each one is reworked on its own, keeping the rest. */
+	readonly feedback?: readonly {
+		readonly file: string;
+		readonly uiId: string;
+		readonly comment: string;
+	}[];
 	/** Review panel configuration; defaults apply when absent. */
-	readonly critique?: import("../../core/critique.ts").CritiqueConfig;
+	readonly critique?: import("../../core/run/critique").CritiqueConfig;
 	/** Clarification loop: present forms and take answers; when absent, questions are skipped. */
 	readonly answerer?: (
-		form: import("../../core/questions.ts").QuestionForm,
-	) => Promise<import("../../core/questions.ts").Answers | undefined>;
+		form: import("../../core/run/questions").QuestionForm,
+	) => Promise<import("../../core/run/questions").Answers | undefined>;
 }

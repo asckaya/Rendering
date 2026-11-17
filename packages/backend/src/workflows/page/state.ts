@@ -1,11 +1,14 @@
-import type { Artifact } from "../../core/artifacts.ts";
-import type { Finding } from "../../core/checks.ts";
-import type { Report } from "../../core/report.ts";
-import type { DesignSource } from "./design-source.ts";
+import type { Artifact } from "../../core/run/artifacts";
+import type { Finding } from "../../core/run/checks";
+import type { Report } from "../../core/run/report";
+import type { DesignSource } from "./design-source";
+import type { RoutePlan } from "./prompts";
 
-/** Mutable page-workflow state: each step writes only its own keys, so parallel steps never overwrite each other. */
+/** Mutable page-workflow state: each step writes only its own keys. */
 export interface PageState {
 	taskKind: string;
+	/** Router plan: which stages this request needs. Undefined until the router has run. */
+	route: RoutePlan | undefined;
 	experts: Record<string, string>;
 	html: string;
 	findings: readonly Finding[];
@@ -14,7 +17,7 @@ export interface PageState {
 	/** Conflicts and how they were handled during repair. */
 	conflicts: ConflictRecord[];
 	/** Prompt prefix fingerprint, used to decide whether the cache can be reused. */
-	promptFingerprint?: import("../../core/prompt-cache.ts").PromptFingerprint;
+	promptFingerprint?: import("../../core/agents/prompt-cache").PromptFingerprint;
 	/** Design advisor notes: reference for the implementation stage, not a spec to execute. */
 	consultation: readonly string[];
 	/** Structured design source (optional): present only when the client supplied a design file. */
@@ -26,6 +29,7 @@ export interface PageState {
 export function initialPageState(): PageState {
 	return {
 		taskKind: "unknown",
+		route: undefined,
 		experts: {},
 		html: "",
 		findings: [],

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { mimeOf } from "../../utils/mime.ts";
+import { mimeOf } from "../../utils/mime";
 
 /**
  * CORS for the local service: only local origins are allowed.

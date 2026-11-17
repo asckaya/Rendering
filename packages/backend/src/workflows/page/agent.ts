@@ -1,4 +1,13 @@
-import type { AgentRequest, AgentRuntime } from "../../core/agent-runtime.ts";
+import type {
+	AgentRequest,
+	AgentRuntime,
+} from "../../core/agents/agent-runtime";
+import {
+	type Answers,
+	parseQuestionForm,
+	type QuestionForm,
+	renderAnswers,
+} from "../../core/run/questions";
 
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
 export const WRITE_TOOLS = ["read", "write", "edit", "bash"] as const;
@@ -37,4 +46,49 @@ export async function consume(
 	}
 
 	return trimmed;
+}
+
+/** Ask the person running the task; undefined means nobody is listening or they cancelled. */
+export type Ask = (form: QuestionForm) => Promise<Answers | undefined>;
+
+export interface AgentReply {
+	readonly text: string;
+	/** Rendered answers, when the expert asked something and got an answer. */
+	readonly answers?: string;
+}
+
+/**
+ * Run an expert, letting it ask instead of guessing: a `<question-form>` in the reply pauses the
+ * run for one answer round. One round per stage; an unanswered form still leaves a usable reply.
+ */
+export async function consult(
+	runtime: AgentRuntime,
+	request: AgentRequest,
+	emit: (event: {
+		readonly type: "agent:delta";
+		readonly text: string;
+	}) => void,
+	signal: AbortSignal | undefined,
+	ask: Ask | undefined,
+): Promise<AgentReply> {
+	const first = await consume(runtime, request, emit, signal, {
+		allowEmpty: true,
+	});
+	const form = ask === undefined ? undefined : parseQuestionForm(first);
+	if (form === undefined || ask === undefined) return { text: first };
+
+	const answers = await ask(form);
+	if (answers === undefined) return { text: first };
+	const rendered = renderAnswers(form, answers);
+	const second = await consume(
+		runtime,
+		{
+			...request,
+			prompt: [request.prompt, `# 用户回答\n\n${rendered}`].join("\n\n---\n\n"),
+		},
+		emit,
+		signal,
+		{ allowEmpty: true },
+	);
+	return { text: second.trim().length > 0 ? second : first, answers: rendered };
 }

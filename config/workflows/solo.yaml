@@ -1,0 +1,79 @@
+# 单专家全流程
+#
+# 一个专家自己走完结构、视觉与实现，再用检查驱动返工。
+# 适合多轮打磨：每轮输入更小，上下文更连贯；代价是没有第二位专家独立挑毛病。
+
+id: solo
+title: 单专家全流程
+description: 一位专家从需求直接做到可交付页面，检查驱动返工。
+target: static-html
+theme: brand-blue
+output: dist
+
+steps:
+  - id: classify
+    title: 识别任务
+    kind: internal
+
+  - id: assemble
+    title: 装配规则
+    kind: internal
+
+  - id: plan
+    title: 建立协作账本
+    kind: internal
+
+  - id: brief
+    title: 写任务说明
+    kind: internal
+
+  - id: implement
+    title: 结构、视觉与实现
+    kind: agent
+    role: page-designer
+    # 一个专家要同时做结构、视觉与实现，所以把这三个岗位的技能都挂在这一步。
+    skills:
+      - information-architecture
+      - user-flow-diagram
+      - wireframe-spec
+      - visual-design-foundations
+      - layout-grid
+    tools: [read, write, edit, bash]
+    read: [ledger/task.md, ledger/plan.md]
+    write: [dist/index.html]
+    instructions:
+      - 自己定信息架构与区块顺序，再定视觉，最后写代码。
+      - 有局部修改意见时只改对应区块，保留其余部分与 data-ui-id。
+      - 文件较长时分段写，不要试图一次写完。
+
+  - id: scaffold
+    title: 准备工程
+    kind: internal
+
+  - id: build
+    title: 构建
+    kind: internal
+
+  - id: compose
+    title: 合成页面
+    kind: internal
+
+  - id: verify
+    title: 规范校验
+    kind: checks
+
+  - id: verify-browser
+    title: 浏览器校验
+    kind: browser
+    params:
+      widths: [1440, 768, 375]
+
+  - id: refine
+    title: 按检查返工
+    kind: repair
+    params:
+      maxRounds: 3
+
+  - id: deliver
+    title: 交付
+    kind: deliver

@@ -17,14 +17,18 @@ import type {
 } from "skills";
 import * as skillsSdk from "skills";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ExpertConfig } from "../src/core/expert-config.ts";
-import { loadSkillRoots } from "../src/core/skill-registry.ts";
-import type { RenderingConfig } from "../src/core/spec.ts";
-import type { Rendering } from "../src/services/rendering-service.ts";
+import type { ExpertConfig } from "../src/core/config/expert-config";
+import {
+	MANAGED_SKILL_DIR,
+	PRODUCT_DIRS,
+} from "../src/core/config/product-dirs";
+import type { RenderingConfig } from "../src/core/config/spec";
+import { loadSkillRoots } from "../src/core/skills/skill-registry";
+import type { Rendering } from "../src/services/rendering-service";
 import {
 	createSkillLibraryService,
 	type SkillLibraryService,
-} from "../src/services/skill-library-service.ts";
+} from "../src/services/skill-library-service";
 
 const directories: string[] = [];
 const services: SkillLibraryService[] = [];
@@ -77,7 +81,10 @@ async function fixture(names = ["fresh-skill"], ttl?: number) {
 	const root = await temporary();
 	let config = {
 		rootDir: root,
-		skillRoots: [join(root, "skills"), join(root, ".agents", "skills")],
+		skillRoots: [
+			join(root, PRODUCT_DIRS.builtinSkills),
+			join(root, MANAGED_SKILL_DIR),
+		],
 		experts: [] as ExpertConfig[],
 	} as unknown as RenderingConfig;
 	let snapshot = await loadSkillRoots(config.skillRoots);
@@ -324,7 +331,10 @@ describe("project installation and inventory", () => {
 			"fresh-skill",
 			"another-skill",
 		]);
-		await writeSkill(join(root, "skills", "built-in"), "built-in");
+		await writeSkill(
+			join(root, PRODUCT_DIRS.builtinSkills, "built-in"),
+			"built-in",
+		);
 		await writeSkill(
 			join(root, ".agents", "skills", "existing-market"),
 			"existing-market",
@@ -392,7 +402,10 @@ describe("project installation and inventory", () => {
 			"empty-folder",
 			"locked-only",
 		]);
-		await writeSkill(join(root, "skills", "built-in"), "built-in");
+		await writeSkill(
+			join(root, PRODUCT_DIRS.builtinSkills, "built-in"),
+			"built-in",
+		);
 		await writeSkill(
 			join(root, ".agents", "skills", "local-skill"),
 			"local-skill",
@@ -413,7 +426,10 @@ describe("project installation and inventory", () => {
 			sdk.installSkills.mock.calls.every((call) => call[1]?.cwd !== root),
 		).toBe(true);
 		expect(
-			await readFile(join(root, "skills", "built-in", "SKILL.md"), "utf8"),
+			await readFile(
+				join(root, PRODUCT_DIRS.builtinSkills, "built-in", "SKILL.md"),
+				"utf8",
+			),
 		).toBe(skillText("built-in"));
 	});
 
@@ -488,7 +504,10 @@ describe("project installation and inventory", () => {
 describe("managed removal", () => {
 	it("blocks builtins, untracked user skills, expert references and active runs", async () => {
 		const { service, rendering, root, sdk } = await fixture();
-		await writeSkill(join(root, "skills", "built-in"), "built-in");
+		await writeSkill(
+			join(root, PRODUCT_DIRS.builtinSkills, "built-in"),
+			"built-in",
+		);
 		await writeSkill(
 			join(root, ".agents", "skills", "user-skill"),
 			"user-skill",

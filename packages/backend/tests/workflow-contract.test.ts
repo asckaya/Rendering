@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWorkflowSpec } from "../src/core/workflow-spec.ts";
-import { pageWorkflow } from "../src/workflows/page/index.ts";
+import { parseWorkflowSpec } from "../src/core/run/workflow-spec";
+import { pageWorkflow } from "../src/workflows/page/index";
 
 describe("workflow and executor contract", () => {
 	it("runs only declared steps in configured order", () => {

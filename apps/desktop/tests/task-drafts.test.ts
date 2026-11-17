@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acknowledgeDraft, rejectDraft } from '../src/lib/task-drafts.ts';
+import { acknowledgeDraft, rejectDraft } from '../src/lib/task-drafts';
 
 describe('task drafts during submit', () => {
   it('sent region comments are not carried twice into the next round, while new ones typed during submit survive', () => {

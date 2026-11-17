@@ -38,10 +38,11 @@ export async function request<T>(
   path: string,
   body?: unknown,
   format?: 'text' | 'bytes',
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE',
 ): Promise<T> {
   if (window.rendering) return window.rendering.request(path, body, format) as Promise<T>;
   const response = await fetch(`/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     ...(body === undefined
       ? {}
       : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -80,6 +81,22 @@ export const api = {
     ),
   answer: (id: string, answers: Record<string, string>) =>
     request(`/runs/${encodeURIComponent(id)}/answers`, { answers }),
+  expertInstructions: (id: string) =>
+    request<{ id: string; text: string }>(`/experts/${encodeURIComponent(id)}/instructions`),
+  saveExpertInstructions: (id: string, text: string) =>
+    request<{ id: string; text: string }>(
+      `/experts/${encodeURIComponent(id)}/instructions`,
+      { text },
+      undefined,
+      'PUT',
+    ),
+  clearExpertInstructions: (id: string) =>
+    request<{ id: string; removed: boolean }>(
+      `/experts/${encodeURIComponent(id)}/instructions`,
+      undefined,
+      undefined,
+      'DELETE',
+    ),
   async metadata(): Promise<Metadata> {
     const [experts, skills, workflows, themes] = await Promise.all([
       request<{ experts: Expert[] }>('/experts'),

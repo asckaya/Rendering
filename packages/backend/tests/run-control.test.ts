@@ -3,17 +3,17 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openDatabase } from "../src/core/database.ts";
-import { RunCancelled } from "../src/core/errors.ts";
-import type { Answers, QuestionForm } from "../src/core/questions.ts";
-import type { RunRecord } from "../src/core/run-store.ts";
-import type { RenderingConfig } from "../src/core/spec.ts";
-import { SqliteRunStore } from "../src/core/sqlite-run-store.ts";
-import { serve } from "../src/modes/http/index.ts";
+import type { RenderingConfig } from "../src/core/config/spec";
+import { openDatabase } from "../src/core/run/database";
+import { RunCancelled } from "../src/core/run/errors";
+import type { Answers, QuestionForm } from "../src/core/run/questions";
+import type { RunRecord } from "../src/core/run/run-store";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
+import { serve } from "../src/modes/http/index";
 import {
 	type ActiveRun,
 	createRendering,
-} from "../src/services/rendering-service.ts";
+} from "../src/services/rendering-service";
 
 const control = vi.hoisted(() => ({
 	executions: 0,
@@ -24,9 +24,9 @@ const control = vi.hoisted(() => ({
 	ask: false,
 }));
 vi.mock("../src/workflows/page/index.ts", async () => {
-	const { defineWorkflow } = await import("../src/core/workflow.ts");
-	const { step } = await import("../src/core/workflow-step.ts");
-	const { initialPageState } = await import("../src/workflows/page/state.ts");
+	const { defineWorkflow } = await import("../src/core/run/workflow");
+	const { step } = await import("../src/core/run/workflow-step");
+	const { initialPageState } = await import("../src/workflows/page/state");
 	return {
 		pageWorkflow: (options: {
 			target: string;
@@ -96,7 +96,7 @@ async function configuration(): Promise<RenderingConfig> {
 	const root = await mkdtemp(join(tmpdir(), "rendering-control-"));
 	roots.push(root);
 	await mkdir(join(root, "workflows"));
-	await mkdir(join(root, "design-systems/eastern"), { recursive: true });
+	await mkdir(join(root, "config/design-systems/eastern"), { recursive: true });
 	await writeFile(
 		join(root, "workflows/page.yaml"),
 		"id: page\ntitle: 测试\nsteps:\n  - { id: hold, title: 等待, kind: internal }\n",
@@ -115,7 +115,6 @@ async function configuration(): Promise<RenderingConfig> {
 		rules: [],
 		keepWorkspace: true,
 		maxRepairRounds: 0,
-		orchestrator: "parallel",
 		theme: "brand-blue",
 		fontScale: "md",
 		themeMode: "light",

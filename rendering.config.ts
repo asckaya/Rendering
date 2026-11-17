@@ -9,7 +9,7 @@ import { defineConfig } from '@rendering/backend';
 export default defineConfig({
   outDir: 'out',
   database: '.rendering/history.db',
-  // 一轮完整流程（设计→实现→评审→返工）实测 20 分钟起，给足预算
+  // 一轮完整流程（结构→视觉→实现→校验→返工）实测 20 分钟起，给足预算
   timeoutMs: 3_600_000,
   thinkingLevel: 'low',
   // 交付目标：static-html | react-vite | vue-vite | arkts
@@ -20,8 +20,6 @@ export default defineConfig({
   workspaceRoot: '.rendering/projects',
   keepWorkspace: true,
   maxRepairRounds: 2,
-  // 编排：parallel | sequential | delegate（子代理隔离目录）
-  orchestrator: 'parallel',
 
   // 模型仓库：专家用 alias 选
   models: [
@@ -39,22 +37,33 @@ export default defineConfig({
     },
   ],
 
-  // 每位专家：模型、技能、MCP 都可单独配
-  // 对应需求「专家」：品牌VIS规范专家、生成设计页面专家、规范检查专家
-  // 「界面设计专家团」= 这三位按编排总控顺序协作
+  // 每位专家的职责说明在 config/experts/<id>/AGENTS.md，这里只配模型、技能与设计工具。
+  // 「界面设计专家团」= 这四位按 config/workflows/page.yaml 的顺序协作。
   experts: [
     {
-      id: 'brand-vis',
-      title: '品牌VIS规范专家',
-      brief: '把品牌 VIS、IT 设计规范落成可执行约束：标准色、字体层级、素材与图片用法、禁用项',
+      id: 'ux',
+      title: 'UX 结构与流程专家',
+      brief: '决定页面结构：目标用户与主任务、信息架构、关键流程与状态、区块顺序与断点取舍',
       model: 'qwen',
-      skills: ['extract-design-system', 'frontend-design'],
+      skills: ['information-architecture', 'user-flow-diagram', 'wireframe-spec'],
+      // 设计稿里的页面结构优先读，不靠猜
+      designTools: ['figma', 'penpot'],
+      // 接设计工具 MCP 时填服务器名，例如 ["mastergo"]；配置写在 .pi/agent/mcp.json
+      mcp: [],
+    },
+    {
+      id: 'ui',
+      title: 'UI 视觉专家',
+      brief: '把结构细化成视觉系统：颜色、字体、间距、组件规格、视觉层级与明暗两套取值',
+      model: 'qwen',
+      skills: ['visual-design-foundations', 'layout-grid', 'frontend-design'],
+      designTools: ['figma', 'penpot'],
       mcp: [],
     },
     {
       id: 'page-designer',
-      title: '生成设计页面专家',
-      brief: '基于品牌规范生成页面代码：信息架构、首屏、区块装配、多端适配与交付产物',
+      title: '页面实现专家',
+      brief: '按设计源生成页面代码：语义结构、设计令牌、多端适配与真实状态',
       model: 'qwen',
       skills: ['web-artifacts-builder', 'frontend-design'],
       mcp: [],
@@ -62,9 +71,10 @@ export default defineConfig({
     {
       id: 'page-checker',
       title: '规范检查专家',
-      brief: '对照品牌与组件规范检查交付物：覆盖度、流程完整性、可访问性与代码质量，列出问题',
+      brief: '对照结构与品牌规范检查交付物：覆盖度、可访问性、代码质量，逐条给出证据',
       model: 'qwen',
       skills: ['webapp-testing'],
+      designTools: ['figma', 'penpot'],
       mcp: [],
     },
   ],

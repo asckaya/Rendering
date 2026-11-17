@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorChecks, collectAnchors } from "../src/core/ui-map.ts";
+import { anchorChecks, collectAnchors } from "../src/core/design/ui-map";
 
 describe("page anchors", () => {
 	it("extracts every data-ui-id", () => {

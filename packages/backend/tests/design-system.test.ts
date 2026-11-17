@@ -1,25 +1,25 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { composeDesignerPrompt } from "../src/core/agents/prompts/designer";
 import {
 	designSystemCss,
 	listDesignSystems,
 	loadDesignSystem,
-} from "../src/core/design-system.ts";
-import { composeDesignerPrompt } from "../src/core/prompts/designer.ts";
+} from "../src/core/design/design-system";
 import {
 	loadTemplate,
 	loadTemplates,
 	parseTemplateSource,
 	pickTemplate,
-} from "../src/core/templates.ts";
-import { workspaceRoot } from "../src/workspace-root.ts";
+} from "../src/core/design/templates";
+import { workspaceRoot } from "../src/workspace-root";
 
 const ROOT = workspaceRoot();
 
 describe("design-system package", () => {
 	it("reads the brand description and tokens from a directory", async () => {
 		const system = await loadDesignSystem(
-			join(ROOT, "design-systems"),
+			join(ROOT, "config/design-systems"),
 			"eastern",
 		);
 		expect(system?.name).toContain("东航");
@@ -29,7 +29,7 @@ describe("design-system package", () => {
 
 	it("renders CSS variables", async () => {
 		const system = await loadDesignSystem(
-			join(ROOT, "design-systems"),
+			join(ROOT, "config/design-systems"),
 			"eastern",
 		);
 		const css = system ? designSystemCss(system) : "";
@@ -39,17 +39,19 @@ describe("design-system package", () => {
 
 	it("a missing target directory returns undefined instead of throwing", async () => {
 		expect(
-			await loadDesignSystem(join(ROOT, "design-systems"), "nope"),
+			await loadDesignSystem(join(ROOT, "config/design-systems"), "nope"),
 		).toBeUndefined();
-		expect(await listDesignSystems(join(ROOT, "design-systems"))).toContain(
-			"eastern",
-		);
+		expect(
+			await listDesignSystems(join(ROOT, "config/design-systems")),
+		).toContain("eastern");
 	});
 });
 
 describe("design templates", () => {
 	it("picks a template by keyword", async () => {
-		const templates = await loadTemplates(join(ROOT, "design-templates"));
+		const templates = await loadTemplates(
+			join(ROOT, "config/design-templates"),
+		);
 		expect(pickTemplate(templates, "做一个航旅首页")?.id).toBe("landing-page");
 		expect(pickTemplate(templates, "做一个管理后台看板")?.id).toBe("dashboard");
 		expect(pickTemplate(templates, "手机端 App 首页")?.id).toBe("mobile-app");
@@ -59,7 +61,7 @@ describe("design templates", () => {
 
 	it("templates carry a workflow and quality requirements", async () => {
 		const template = await loadTemplate(
-			join(ROOT, "design-templates"),
+			join(ROOT, "config/design-templates"),
 			"dashboard",
 		);
 		expect(template?.body).toContain("自检");
@@ -70,10 +72,12 @@ describe("design templates", () => {
 describe("three-layer prompt assembly", () => {
 	it("persona, design system and template appear in order", async () => {
 		const system = await loadDesignSystem(
-			join(ROOT, "design-systems"),
+			join(ROOT, "config/design-systems"),
 			"eastern",
 		);
-		const templates = await loadTemplates(join(ROOT, "design-templates"));
+		const templates = await loadTemplates(
+			join(ROOT, "config/design-templates"),
+		);
 		const template = pickTemplate(templates, "做一个首页");
 
 		const prompt = composeDesignerPrompt({

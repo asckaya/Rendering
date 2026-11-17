@@ -1,8 +1,41 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { runBrowserChecks } from "../../core/browser-checks.ts";
-import { runChecks } from "../../core/checks.ts";
+import {
+	drift,
+	fingerprint,
+	splitPrompt,
+} from "../../core/agents/prompt-cache";
+import { composeDesignerPrompt } from "../../core/agents/prompts/designer";
+import { PRODUCT_DIRS } from "../../core/config/product-dirs";
+import { stringRule } from "../../core/config/rule-resolver";
+import { importDesignTokens } from "../../core/design/design-source";
+import {
+	type DesignSystem,
+	loadDesignSystem,
+} from "../../core/design/design-system";
+import {
+	resolveTheme,
+	scaleFonts,
+	type Tokens,
+} from "../../core/design/design-tokens";
+import {
+	resolveDesignProvider,
+	resolveUiKit,
+} from "../../core/design/integrations/index";
+import { scaffold } from "../../core/design/scaffold";
+import { entryOf, resolveTarget } from "../../core/design/target";
+import {
+	type DesignTemplate,
+	loadTemplate,
+	loadTemplates,
+	materializeExample,
+	pickTemplate,
+} from "../../core/design/templates";
+import { anchorChecks } from "../../core/design/ui-map";
+import { runBrowserChecks } from "../../core/infra/browser-checks";
+import { run } from "../../core/infra/exec";
+import { runChecks } from "../../core/run/checks";
 import {
 	converge,
 	critiqueFindings,
@@ -10,71 +43,43 @@ import {
 	PANEL_ROLES,
 	panelPrompt,
 	parseVerdict,
-} from "../../core/critique.ts";
-import { importDesignTokens } from "../../core/design-source.ts";
-import {
-	type DesignSystem,
-	loadDesignSystem,
-} from "../../core/design-system.ts";
-import {
-	resolveTheme,
-	scaleFonts,
-	type Tokens,
-} from "../../core/design-tokens.ts";
-import { ExternalServiceError } from "../../core/errors.ts";
-import { run } from "../../core/exec.ts";
-import {
-	resolveDesignProvider,
-	resolveUiKit,
-} from "../../core/integrations/index.ts";
+} from "../../core/run/critique";
+import { ExternalServiceError } from "../../core/run/errors";
 import {
 	appendNote,
 	appendProgress,
 	openLedger,
 	updateTask,
-} from "../../core/ledger.ts";
+} from "../../core/run/ledger";
+import { buildReport } from "../../core/run/report";
+import { defineWorkflow, type Workflow } from "../../core/run/workflow";
+import type { Step, StepContext } from "../../core/run/workflow-step";
+import { step } from "../../core/run/workflow-step";
 import {
-	resolveOrchestrator,
-	type TaskContext,
-} from "../../core/orchestrator.ts";
-import { drift, fingerprint, splitPrompt } from "../../core/prompt-cache.ts";
-import { composeDesignerPrompt } from "../../core/prompts/designer.ts";
-import { parseQuestionForm, renderAnswers } from "../../core/questions.ts";
-import { buildReport } from "../../core/report.ts";
-import { stringRule } from "../../core/rule-resolver.ts";
-import { scaffold } from "../../core/scaffold.ts";
-import { entryOf, resolveTarget } from "../../core/target.ts";
+	FILES,
+	readIfExists,
+	writeBrief,
+} from "../../core/run/workspace-files";
+import { type AgentReply, consult, consume, WRITE_TOOLS } from "./agent";
+import { buildArtifacts, renderConflicts } from "./artifacts";
+import { pageChecks } from "./checks";
+import { composePage } from "./compose";
 import {
-	type DesignTemplate,
-	loadTemplate,
-	loadTemplates,
-	materializeExample,
-	pickTemplate,
-} from "../../core/templates.ts";
-import { anchorChecks } from "../../core/ui-map.ts";
-import { defineWorkflow, type Workflow } from "../../core/workflow.ts";
-import type { Step } from "../../core/workflow-step.ts";
-import { step } from "../../core/workflow-step.ts";
-import { FILES, readIfExists, writeBrief } from "../../core/workspace-files.ts";
-import { consume, WRITE_TOOLS } from "./agent.ts";
-import { buildArtifacts, renderConflicts } from "./artifacts.ts";
-import { pageChecks } from "./checks.ts";
-import { composePage } from "./compose.ts";
-import {
+	type DesignSource,
 	deliveryRules,
 	emptyDesignSource,
 	pointerPrompt,
-} from "./design-source.ts";
+} from "./design-source";
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
-import { classifyPrompt, parseTaskKind } from "./prompts.ts";
-import { refine } from "./refine.ts";
-import { createRoleRequests } from "./role-requests.ts";
-import { initialPageState, type PageState } from "./state.ts";
+import { parseRoute, routePrompt, type Stage } from "./prompts";
+import { refine } from "./refine";
+import { createRoleRequests } from "./role-requests";
+import { initialPageState, type PageState } from "./state";
 
-export type { PageWorkflowOptions } from "./options.ts";
-export type { PageState } from "./state.ts";
+export type { PageWorkflowOptions } from "./options";
+export type { PageState } from "./state";
 
-import type { PageWorkflowOptions } from "./options.ts";
+import type { PageWorkflowOptions } from "./options";
 
 /**
  * Page generation workflow: classify → assemble → experts in parallel → compose → checks → deliver.
@@ -92,8 +97,9 @@ export function pageWorkflow(
 	const target = resolveTarget(options.target ?? "static-html");
 
 	// Design systems and templates come from directories, not from hard-coded brand language.
-	const designSystemRoot = options.designSystemRoot ?? "design-systems";
-	const templateRoot = options.templateRoot ?? "design-templates";
+	const designSystemRoot =
+		options.designSystemRoot ?? PRODUCT_DIRS.designSystems;
+	const templateRoot = options.templateRoot ?? PRODUCT_DIRS.templates;
 
 	let designSystemPromise: Promise<DesignSystem | undefined> | undefined;
 	let designSystemCache: DesignSystem | undefined;
@@ -117,13 +123,14 @@ export function pageWorkflow(
 		const all = await loadTemplates(templateRoot);
 		return pickTemplate(all, input);
 	};
-	// With an external design source the design experts step aside, so checks and repairs skip them too.
-	const ownerRoles = [...agents.advisors, designerRole];
+	const checks = pageChecks(
+		{ designer: designerRole, ux: agents.ux, ui: agents.ui },
+		target.id !== "static-html",
+	).filter((check) => target.checks.includes(check.id));
 
-	const checks = pageChecks(ownerRoles, target.id !== "static-html", {
-		designer: designerRole,
-		advisors: agents.advisors,
-	}).filter((check) => target.checks.includes(check.id));
+	/** Whether this request asks for a stage at all; internal plumbing is not gated. */
+	const wants = (state: PageState, stage: Stage): boolean =>
+		state.route === undefined || state.route.stages.includes(stage);
 
 	// The orchestration file decides which steps actually run and in what order.
 	const enabled = (id: string) => {
@@ -137,6 +144,67 @@ export function pageWorkflow(
 		return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 	};
 
+	async function produceDesignDoc(
+		ctx: StepContext<PageState>,
+		stage: {
+			readonly role: string;
+			readonly file: string;
+			readonly reads: readonly string[];
+			readonly extra: readonly string[];
+		},
+	): Promise<void> {
+		const member = agents.expert(stage.role);
+		const target = join(ctx.workspace, stage.file);
+		await mkdir(join(ctx.workspace, "design"), { recursive: true });
+		await rm(target, { force: true });
+
+		const reply = await consult(
+			ctx.runtime,
+			{
+				role: stage.role,
+				cwd: ctx.workspace,
+				prompt: pointerPrompt({
+					role: member.title,
+					read: [
+						join(ctx.workspace, FILES.brief),
+						...stage.reads.map((file) => join(ctx.workspace, file)),
+					],
+					write: [target],
+					extra: [
+						...stage.extra,
+						"缺关键信息就问：回复末尾附一个 <question-form>，不要靠猜。",
+					],
+				}),
+				tools: WRITE_TOOLS,
+			},
+			ctx.emit,
+			ctx.signal,
+			options.answerer,
+		);
+		if (reply.answers !== undefined)
+			ctx.state.consultation = [...ctx.state.consultation, reply.answers];
+
+		// The file is the deliverable; a reply without one still counts if it carries the document.
+		const text = (
+			(await readIfExists(ctx.workspace, stage.file)) ?? reply.text
+		).trim();
+		if (text.length === 0)
+			throw new ExternalServiceError("模型网关", `${member.title} 没有产出`, {
+				retryable: true,
+			});
+
+		ctx.state.experts[stage.role] = text;
+		await writeFile(target, `${text}\n`, "utf8");
+		await updateTask(ctx.workspace, stage.role, {
+			passes: true,
+			status: "done",
+			artifacts: [stage.file],
+			result: text.slice(0, 160),
+		});
+		await appendProgress(ctx.workspace, `${member.title} 完成 ${stage.file}`);
+		await appendNote(ctx.workspace, stage.role, text.slice(0, 120));
+	}
+
 	const workflow = defineWorkflow<PageState>({
 		id: options.spec?.id ?? "page",
 		title: options.spec?.title ?? "页面生成",
@@ -147,25 +215,30 @@ export function pageWorkflow(
 					"classify",
 					"识别任务",
 					async ({ runtime, input, state, emit, signal }) => {
-						const text = await consume(
-							runtime,
-							{
-								role: "router",
-								prompt: classifyPrompt(input, options.skills),
-								skills: [],
-							},
-							emit,
-							signal,
+						const plan = parseRoute(
+							await consume(
+								runtime,
+								{
+									role: "router",
+									prompt: routePrompt(input, options.skills),
+									skills: [],
+								},
+								emit,
+								signal,
+							),
 						);
-						state.taskKind = parseTaskKind(text);
+						state.route = plan;
+						state.taskKind = plan.kind;
 					},
 				),
 
 				// Clarify only when the answer would materially change the result.
+				// A form comes back only when an answer would change what gets built.
 				step("discover", "澄清需求", async (ctx) => {
-					if (options.answerer === undefined) return;
+					if (options.answerer === undefined || !wants(ctx.state, "discover"))
+						return;
 
-					const text = await consume(
+					const reply = await consult(
 						ctx.runtime,
 						{
 							role: "router",
@@ -173,8 +246,8 @@ export function pageWorkflow(
 							prompt: [
 								"判断这个需求还缺哪些关键信息，缺到会改变做法才提问。",
 								"关键信息只有三类：目标动作、受众、必须包含的模块。",
-								"如果都清楚了，只回两个字：SKIP。",
-								"否则只回一个表单块，不要别的文字：",
+								"都清楚了就只回两个字：SKIP。",
+								"缺信息时只回一个表单块，不要别的文字：",
 								'<question-form id="discovery" title="快速对齐">',
 								'{"questions":[{"id":"goal","label":"...","type":"text","required":true}]}',
 								"</question-form>",
@@ -186,23 +259,12 @@ export function pageWorkflow(
 						},
 						ctx.emit,
 						ctx.signal,
+						options.answerer,
 					);
+					if (reply.answers === undefined) return;
 
-					const form = parseQuestionForm(text);
-					if (form === undefined) return;
-
-					const answers = await options.answerer?.(form);
-					if (answers === undefined) return;
-
-					ctx.state.consultation = [
-						...ctx.state.consultation,
-						renderAnswers(form, answers),
-					];
-					await appendNote(
-						ctx.workspace,
-						"orchestrator",
-						`澄清了 ${Object.keys(answers).length} 个问题`,
-					);
+					ctx.state.consultation = [...ctx.state.consultation, reply.answers];
+					await appendNote(ctx.workspace, "orchestrator", "已向用户澄清需求");
 				}),
 
 				step("assemble", "装配规则", async ({ rules, state }) => {
@@ -232,12 +294,13 @@ export function pageWorkflow(
 						task: ctx.input,
 						plan: [
 							`目标：${target.title}，${options.experts.length} 个角色协作。`,
-							"顺序：设计源 → 实现 → 构建 → 校验 → 复核 → 返工（最多",
+							`路由：${ctx.state.route?.kind ?? "page"} · ${ctx.state.route?.stages.join(" → ") ?? "全部阶段"}（${ctx.state.route?.reason ?? "未路由"}）。`,
+							"顺序：结构 → 视觉 → 实现 → 构建 → 校验 → 复核 → 返工（最多",
 							`${options.maxRepairRounds ?? 2} 轮）→ 交付。`,
 							"原则：产出写文件，结论写文件，不靠对话传话。",
 						].join(" "),
 						tasks: [
-							...agents.advisors.map((role) => ({
+							...agents.design.map((role) => ({
 								id: role,
 								role,
 								desc: agents.expert(role).brief,
@@ -285,142 +348,54 @@ export function pageWorkflow(
 					state.experts.brief = FILES.brief;
 				}),
 
-				// Design stage: adopt the external design source when present, otherwise three experts produce it.
-				step("design", "设计：产出设计源", async (ctx) => {
-					if (options.designProvider !== undefined) {
-						const provider = resolveDesignProvider(options.designProvider.id);
-						if (provider === undefined) {
-							throw new Error(`未知的设计源：${options.designProvider.id}`);
-						}
+				// Structure first: the implementation stage must not invent the information architecture.
+				step("ux", "结构：信息架构与流程", async (ctx) => {
+					if (!wants(ctx.state, "ux")) return;
+					await produceDesignDoc(ctx, {
+						role: agents.ux,
+						file: "design/ux.md",
+						reads: [],
+						extra: [
+							"只决定结构：用户与主任务、信息架构、关键流程、区块顺序、状态、375 下的取舍。",
+							"不写代码、不定颜色字号；甲方没给的设计要求不要自己发明，缺口写进「需要决策」。",
+						],
+					});
+				}),
 
-						const payload = await provider.fetch({
-							ref: options.designProvider.ref,
-							...(options.designProvider.baseUrl === undefined
-								? {}
-								: { baseUrl: options.designProvider.baseUrl }),
-							...(options.designProvider.token === undefined
-								? {}
-								: { token: options.designProvider.token }),
-						});
-
-						ctx.state.design = {
-							tokens: {
-								...(emptyDesignSource(tokens).tokens ?? {}),
-								...payload.colors,
-							},
-							layout: [],
-							components: payload.components.map((name) => ({
-								name,
-								fields: [],
-							})),
-							copy: {},
-							notes: [`设计源：${provider.title}`],
-						};
-						return;
-					}
-
-					const orchestrator = resolveOrchestrator(
-						options.orchestrator ?? "parallel",
-					);
-					await mkdir(join(ctx.workspace, "design"), { recursive: true });
-					await Promise.all(
-						agents.advisors.map((role) =>
-							rm(join(ctx.workspace, "design", `${role}.md`), { force: true }),
-						),
-					);
-
-					const parts = await orchestrator.execute(
-						agents.advisors.map((role) => ({
-							role,
-							title: agents.expert(role).title,
-							run: (task: TaskContext) =>
-								consume(
-									ctx.runtime,
-									{
-										role,
-										cwd: task.cwd,
-										prompt: pointerPrompt({
-											role: agents.expert(role).title,
-											read: [join(ctx.workspace, FILES.brief)],
-											write: [join(ctx.workspace, "design", `${role}.md`)],
-											extra: [
-												"结合你的职责给出可执行的设计建议，不要写页面代码或 JSON。",
-											],
-										}),
-										tools: WRITE_TOOLS,
-									},
-									ctx.emit,
-									ctx.signal,
-									// One advisor may stay silent; three silent advisors indicate a gateway fault (see below).
-									{ allowEmpty: true },
-								),
-						})),
-						{
-							workspace: ctx.workspace,
-							emit: (text) =>
-								ctx.emit({ type: "agent:delta", text: `\n${text}\n` }),
-						},
-					);
-
-					// Design advisors give opinions, not a spec to execute line by line.
-					// The structured design source stays optional: theme tokens stay authoritative, layout/components are reference.
-					const design = emptyDesignSource(tokens);
-					const missing: string[] = [];
-					const notes: string[] = [];
-
-					for (const role of agents.advisors) {
-						const fromFile = await readIfExists(
-							ctx.workspace,
-							`design/${role}.md`,
-						);
-						const text = (fromFile ?? parts[role] ?? "").trim();
-						if (text.length === 0) missing.push(role);
-
-						ctx.state.experts[role] = text;
-						if (text.length > 0)
-							notes.push(`${agents.expert(role).title}：${text.slice(0, 400)}`);
-
-						await updateTask(ctx.workspace, role, {
-							passes: text.length > 0,
-							status: text.length > 0 ? "done" : "failed",
-							artifacts: [`design/${role}.md`],
-							result: text.length > 0 ? "顾问意见已产出" : "没有产出",
-						});
-						await mkdir(join(ctx.workspace, "design"), { recursive: true });
-						await writeFile(
-							join(ctx.workspace, "design", `${role}.md`),
-							`${text}\n`,
-							"utf8",
-						);
-						await appendProgress(ctx.workspace, `${role} 给出意见`);
-						await appendNote(
-							ctx.workspace,
-							role,
-							text.slice(0, 120) || "无产出",
-						);
-					}
-
-					// Append rather than overwrite so clarification answers survive.
-					ctx.state.consultation = [...ctx.state.consultation, ...notes];
-					// Three empty results mean the gateway or model is unreachable: fail hard. Partial results degrade and are recorded.
-					if (missing.length === agents.advisors.length) {
-						throw new ExternalServiceError("模型网关", "设计专家全部没有产出", {
-							retryable: true,
-						});
-					}
-					if (missing.length > 0) {
-						await appendNote(
-							ctx.workspace,
-							"orchestrator",
-							`设计源缺失：${missing.join("、")}`,
-						);
-					}
-
-					ctx.state.design = { ...design, notes };
+				// Then the visual stage, which refines the agreed structure into implementable specs.
+				step("ui", "视觉：细化到规格", async (ctx) => {
+					if (!wants(ctx.state, "ui")) return;
+					await produceDesignDoc(ctx, {
+						role: agents.ui,
+						file: "design/ui.md",
+						reads: ["design/ux.md"],
+						extra: [
+							"结构以 design/ux.md 为准，不改区块顺序；冲突写进「需要决策」。",
+							"只细化到实现所需的程度；甲方与设计系统没给依据的风格不要自己发明。",
+						],
+					});
 				}),
 
 				// Persist the design source: it is a deliverable and the input for implementation.
 				step("spec", "固化设计源", async ({ state, workspace }) => {
+					if (options.designProvider !== undefined) {
+						state.design = await providerDesign(options.designProvider, tokens);
+					} else if (
+						state.route?.stages.some(
+							(stage) => stage === "ux" || stage === "ui",
+						) === true &&
+						state.design === undefined
+					) {
+						// The documents stay the deliverables; spec.json carries the shared tokens and a
+						// short trace of who decided what, not a parsed copy of prose.
+						state.design = {
+							...emptyDesignSource(tokens),
+							notes: agents.design
+								.map((role) => state.experts[role]?.slice(0, 400) ?? "")
+								.filter((text) => text.length > 0),
+						};
+					}
+
 					const spec = state.design;
 					if (spec === undefined) return;
 
@@ -431,6 +406,7 @@ export function pageWorkflow(
 
 				// Implementation stage: code is written from the design source only.
 				step("implement", "生成页面代码", async (ctx) => {
+					if (!wants(ctx.state, "implement")) return;
 					const designSystem = await designSystemOf();
 					const template = await templateOf(ctx.input);
 					const examplePath =
@@ -442,6 +418,9 @@ export function pageWorkflow(
 							? undefined
 							: resolveUiKit(options.uiKit);
 
+					// Design documents stay in files: the implementer reads them with its own tools.
+					const structure = existsSync(join(ctx.workspace, "design/ux.md"));
+					const visual = existsSync(join(ctx.workspace, "design/ui.md"));
 					// Prefix fingerprint: prompt caching needs a stable prefix; when it changes, name the section.
 					const promptText = composeDesignerPrompt({
 						designSystem,
@@ -457,7 +436,7 @@ export function pageWorkflow(
 					});
 					ctx.state.promptFingerprint = current;
 
-					const implementResult = await consume(
+					const implementReply: AgentReply = await consult(
 						ctx.runtime,
 						{
 							role: designerRole,
@@ -469,6 +448,14 @@ export function pageWorkflow(
 								brief: ctx.input,
 								notes: ctx.state.consultation,
 								extra: [
+									...(structure
+										? [
+												"结构设计：design/ux.md（先读，照此实现，不要改区块顺序）",
+											]
+										: []),
+									...(visual
+										? ["视觉规格：design/ui.md（先读，照此实现）"]
+										: []),
 									...(kit === undefined
 										? []
 										: [`组件库：${kit.title}`, ...kit.guidance]),
@@ -487,8 +474,14 @@ export function pageWorkflow(
 						},
 						ctx.emit,
 						ctx.signal,
-						{ allowEmpty: true },
+						options.answerer,
 					);
+					const implementResult = implementReply.text;
+					if (implementReply.answers !== undefined)
+						ctx.state.consultation = [
+							...ctx.state.consultation,
+							implementReply.answers,
+						];
 
 					// Judge by artifacts: without a file the reply must carry the full document; neither means failure.
 					const produced = entryOf(target) ?? target.artifacts[0];
@@ -519,6 +512,44 @@ export function pageWorkflow(
 						designerRole,
 						implementResult.slice(0, 120) || "已写文件",
 					);
+				}),
+
+				// Comment-driven rework: one block at a time, everything else left alone.
+				step("rework", "按意见返工局部", async (ctx) => {
+					if (options.feedback === undefined || options.feedback.length === 0)
+						return;
+					const produced = entryOf(target) ?? target.artifacts[0];
+					if (produced === undefined) return;
+
+					for (const item of options.feedback) {
+						const reply = await consult(
+							ctx.runtime,
+							{
+								role: designerRole,
+								cwd: ctx.workspace,
+								prompt: [
+									`只改一个区块：data-ui-id="${item.uiId}"（文件 ${item.file}）。`,
+									`修改意见：${item.comment}`,
+									"保留其余内容、布局、交互与所有 data-ui-id；不要把整页重做。",
+									`完整的新交付写到 ${produced}，不要只回说明。`,
+								].join("\n"),
+								tools: WRITE_TOOLS,
+							},
+							ctx.emit,
+							ctx.signal,
+							options.answerer,
+						);
+						if (reply.answers !== undefined)
+							ctx.state.consultation = [
+								...ctx.state.consultation,
+								reply.answers,
+							];
+						await appendNote(
+							ctx.workspace,
+							designerRole,
+							`局部返工 ${item.uiId}：${item.comment.slice(0, 60)}`,
+						);
+					}
 				}),
 
 				step("scaffold", "准备工程", async ({ workspace }) => {
@@ -587,9 +618,10 @@ export function pageWorkflow(
 
 				// Human-perspective review runs only with a page artifact; its conclusions merge into the report.
 				step("review", "专家复核", async (ctx) => {
+					if (!wants(ctx.state, "review")) return;
 					if (ctx.state.experts.built === undefined) return;
 
-					const review = await consume(
+					const reviewReply = await consult(
 						ctx.runtime,
 						{
 							role: reviewerRole,
@@ -607,8 +639,9 @@ export function pageWorkflow(
 						},
 						ctx.emit,
 						ctx.signal,
-						{ allowEmpty: true },
+						options.answerer,
 					);
+					const review = reviewReply.text;
 					ctx.state.experts[reviewerRole] = review;
 
 					const fromFile = await readIfExists(ctx.workspace, FILES.review);
@@ -630,6 +663,7 @@ export function pageWorkflow(
 
 				// Review panel: five perspectives score independently; convergence needs a pass with no must-fix items.
 				step("critique", "评审团", async (ctx) => {
+					if (!wants(ctx.state, "critique")) return;
 					if (ctx.state.html.trim().length === 0) return;
 
 					const designSystem = await designSystemOf();
@@ -680,6 +714,7 @@ export function pageWorkflow(
 
 				// Failed checks go back to the responsible expert until they pass or the round limit is reached.
 				step("refine", "按检查返工", async (ctx) => {
+					if (!wants(ctx.state, "refine")) return;
 					await refine(ctx, options, checks, tokens, target, agents);
 				}),
 
@@ -733,4 +768,23 @@ export function pageWorkflow(
 		}
 	}
 	return workflow;
+}
+
+async function providerDesign(
+	input: NonNullable<PageWorkflowOptions["designProvider"]>,
+	tokens: Tokens,
+): Promise<DesignSource> {
+	const provider = resolveDesignProvider(input.id);
+	if (provider === undefined) throw new Error(`未知的设计源：${input.id}`);
+	const payload = await provider.fetch({
+		ref: input.ref,
+		...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
+		...(input.token === undefined ? {} : { token: input.token }),
+	});
+	return {
+		...emptyDesignSource(tokens),
+		tokens: { ...emptyDesignSource(tokens).tokens, ...payload.colors },
+		components: payload.components.map((name) => ({ name, fields: [] })),
+		notes: [`设计源：${provider.title}`],
+	};
 }

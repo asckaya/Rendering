@@ -2,14 +2,17 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { AgentRequest, AgentRuntime } from "../src/core/agent-runtime.ts";
-import { createEventBus, type RenderingEvent } from "../src/core/event-bus.ts";
-import type { ExpertConfig } from "../src/core/expert-config.ts";
-import type { Skill } from "../src/core/skill-registry.ts";
-import { runWorkflow } from "../src/core/workflow.ts";
-import { parseWorkflowSpec } from "../src/core/workflow-spec.ts";
-import { pageWorkflow } from "../src/workflows/page/index.ts";
-import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
+import type {
+	AgentRequest,
+	AgentRuntime,
+} from "../src/core/agents/agent-runtime";
+import type { ExpertConfig } from "../src/core/config/expert-config";
+import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
+import { runWorkflow } from "../src/core/run/workflow";
+import { parseWorkflowSpec } from "../src/core/run/workflow-spec";
+import type { Skill } from "../src/core/skills/skill-registry";
+import { pageWorkflow } from "../src/workflows/page/index";
+import { createRoleRequests } from "../src/workflows/page/role-requests";
 
 const skills: Skill[] = [
 	"visual-skill",
@@ -57,7 +60,7 @@ const spec = parseWorkflowSpec(
 		"steps:",
 		"  - { id: plan, title: 计划, kind: internal }",
 		"  - { id: brief, title: 任务说明, kind: internal }",
-		"  - { id: design, title: 视觉设计, kind: fanout, roles: [visual] }",
+		"  - { id: ux, title: 结构设计, kind: agent, role: visual }",
 		"  - { id: implement, title: 页面实现, kind: agent, role: writer, model: stage-model, tools: [read, write, edit] }",
 		"  - { id: compose, title: 整理页面, kind: internal }",
 		"  - { id: review, title: 复核, kind: agent, role: qa }",
@@ -131,6 +134,44 @@ describe("real expert configuration reaches execution requests", () => {
 		expect(ledger).not.toContain("page-designer");
 	});
 
+	it("an expert can ask before it builds, and the answer reaches the next stage", async () => {
+		const implementation = parseWorkflowSpec(
+			"id: direct\ntitle: 直接实现\nsteps:\n  - {id: plan, title: 账本, kind: internal}\n  - {id: implement, title: 实现, kind: agent, role: writer}\n",
+		);
+		const prompts: string[] = [];
+		let turn = 0;
+		const runtime: AgentRuntime = {
+			id: "asking",
+			async *run(request) {
+				prompts.push(request.prompt);
+				turn += 1;
+				const text =
+					turn === 1
+						? '<question-form id="scope">{"questions":[{"id":"goal","label":"主任务","type":"text","required":true}]}</question-form>'
+						: "<h1>页面</h1>";
+				yield { type: "delta", text };
+			},
+		};
+		const asked: string[] = [];
+		const result = await runWorkflow(
+			pageWorkflow({
+				spec: implementation,
+				experts,
+				skills,
+				answerer: async (form) => {
+					asked.push(form.id);
+					return { goal: "查看订单" };
+				},
+			}),
+			{ input: "做一个页面", runtime, rules: [] },
+		);
+
+		expect(asked).toEqual(["scope"]);
+		expect(prompts).toHaveLength(2);
+		expect(prompts[1]).toContain("查看订单");
+		expect(result.state.consultation.join("")).toContain("查看订单");
+	});
+
 	it("the implementation stage can use real experts alone without silently skipping for a missing design stage", async () => {
 		const implementation = parseWorkflowSpec(
 			"id: direct\ntitle: 直接实现\nsteps:\n  - {id: plan, title: 账本, kind: internal}\n  - {id: implement, title: 实现, kind: agent, role: writer}\n",
@@ -177,22 +218,22 @@ describe("real expert configuration reaches execution requests", () => {
 			}),
 		).toThrow("专家标识重复");
 		expect(() => pageWorkflow({ experts: [], skills: [] })).toThrow(
-			"没有配置负责设计的专家",
+			"未配置的专家：ux",
 		);
 	});
 
-	it("an unwired MCP is not passed off as a live connection, and dispatch validates against experts that really exist", () => {
+	it("MCP server names are validated, and dispatch checks experts that really exist", () => {
 		expect(() =>
 			pageWorkflow({
 				spec,
 				experts: experts.map((expert) =>
-					expert.id === "qa" ? { ...expert, mcp: ["docs"] } : expert,
+					expert.id === "qa" ? { ...expert, mcp: ["Not Valid"] } : expert,
 				),
 				skills,
 			}),
 		).toThrow("MCP");
 		const requests = createRoleRequests({ spec, experts, skills });
-		expect(requests.repairRole("adaptation")).toBe("writer");
+		expect(requests.repairRole("adaptation")).toBe("visual");
 		expect(requests.repairRole(undefined)).toBe("writer");
 		expect(() => requests.repairRole("unregistered-owner")).toThrow(
 			"未配置的专家",

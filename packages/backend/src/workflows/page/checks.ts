@@ -1,5 +1,5 @@
-import { type Check, check, type Finding } from "../../core/checks.ts";
-import type { PageState } from "./state.ts";
+import { type Check, check, type Finding } from "../../core/run/checks";
+import type { PageState } from "./state";
 
 /**
  * Page checks.
@@ -7,21 +7,22 @@ import type { PageState } from "./state.ts";
  * Every finding carries `owner`: the expert it goes back to.
  * Findings without an owner (whole-page structure) go to page-designer, which owns the skeleton.
  */
+export interface CheckOwners {
+	/** Owns the delivered document: semantics, structure, markup. */
+	readonly designer: string;
+	/** Owns information architecture, flow, block order and breakpoints. */
+	readonly ux: string;
+	/** Owns colour, type, spacing and component specs. */
+	readonly ui: string;
+}
+
 export function pageChecks(
-	requiredExperts: readonly string[],
+	owners: CheckOwners,
 	fileBased = false,
-	owners: {
-		readonly designer: string;
-		readonly advisors: readonly string[];
-	} = {
-		designer: "page-designer",
-		advisors: requiredExperts.filter((role) => role !== "page-designer"),
-	},
 ): readonly Check<PageState>[] {
 	const designerRole = owners.designer;
-	const brandRole = owners.advisors.includes("brand-vis")
-		? "brand-vis"
-		: designerRole;
+	const brandRole = owners.ui;
+	const requiredExperts = [owners.ux, owners.ui, owners.designer];
 	return [
 		check<PageState>("token-source", "颜色来自 token", ({ html }) => {
 			const stripped = html.replace(
@@ -96,7 +97,7 @@ export function pageChecks(
 						{
 							check: "响应式断点",
 							level: "fail",
-							owner: designerRole,
+							owner: owners.ux,
 							message: "缺少 viewport meta",
 							evidence: "页面在移动端会按桌面宽度渲染",
 						},
@@ -104,7 +105,7 @@ export function pageChecks(
 		),
 
 		check<PageState>("no-inline-style", "不含内联样式", ({ html }) => {
-			// Judge the delivered page, not the advisors' draft.
+			// Judge the delivered page, not a design draft.
 			// Note: a <style> block is allowed (inline CSS is the delivery requirement);
 			// what must be rejected is a style="..." attribute on elements.
 			const offenders = [
@@ -174,13 +175,13 @@ export function pageChecks(
 				});
 			}
 
-			for (const role of owners.advisors) {
+			for (const role of [owners.ux, owners.ui]) {
 				if (!experts[role]?.trim())
 					findings.push({
 						check: "专家产出符合职责",
 						level: "warn",
 						owner: role,
-						message: `设计专家 ${role} 没有给出建议`,
+						message: `设计专家 ${role} 没有产出`,
 						evidence: "本次团队中实际参与的专家应有可查看的产出",
 					});
 			}

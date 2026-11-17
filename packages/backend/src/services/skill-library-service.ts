@@ -5,9 +5,10 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import type { SkillInfo, SkillSource } from "skills";
 import * as skillsSdk from "skills";
 import { z } from "zod";
-import { loadSkills, parseSkill } from "../core/skill-registry.ts";
-import { redact } from "../utils/redact.ts";
-import type { Rendering } from "./rendering-service.ts";
+import { MANAGED_SKILL_DIR, PRODUCT_DIRS } from "../core/config/product-dirs";
+import { loadSkills, parseSkill } from "../core/skills/skill-registry";
+import { redact } from "../utils/redact";
+import type { Rendering } from "./rendering-service";
 
 export class LibraryError extends Error {
 	readonly status: number;
@@ -186,7 +187,7 @@ export function createSkillLibraryService(
 	const sdk = options.sdk ?? skillsSdk;
 	const requestFetch = options.fetch ?? globalThis.fetch;
 	const root = resolve(rendering.configuration().rootDir);
-	const managedRoot = join(root, ".agents", "skills");
+	const managedRoot = join(root, MANAGED_SKILL_DIR);
 	const lockPath = join(root, "skills-lock.json");
 	const sessions = new Map<string, SourceSession>();
 	const controller = new AbortController();
@@ -293,7 +294,7 @@ export function createSkillLibraryService(
 				.map(async (item) => {
 					const entry = lock.skills[item.name];
 					const path = resolve(item.path);
-					const builtin = within(join(root, "skills"), path);
+					const builtin = within(join(root, PRODUCT_DIRS.builtinSkills), path);
 					const managed = path === join(managedRoot, item.name);
 					const marketplace =
 						managed && entry !== undefined && entry.sourceType !== "local";
@@ -407,7 +408,7 @@ export function createSkillLibraryService(
 				if (
 					!target ||
 					resolve(target.path) !==
-						join(previewRoot, ".agents", "skills", skill.name)
+						join(previewRoot, MANAGED_SKILL_DIR, skill.name)
 				)
 					throw new LibraryError(
 						502,
@@ -711,7 +712,7 @@ export function createSkillLibraryService(
 					// Targeting only `universal` makes SDK keep the canonical copy for detected aliases.
 					const agents = sdk
 						.getSupportedAgents()
-						.filter((agent) => agent.projectSkillsDir === ".agents/skills")
+						.filter((agent) => agent.projectSkillsDir === MANAGED_SKILL_DIR)
 						.map((agent) => agent.id);
 					let result: Awaited<ReturnType<typeof sdk.removeSkills>>;
 					try {

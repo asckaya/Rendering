@@ -6,7 +6,7 @@
       "!out",
       "!node_modules",
       "!templates",
-      "!skills",
+      "!config/skills",
       "!.agents",
       "!.rendering",
       "!dist",

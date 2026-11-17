@@ -1,22 +1,27 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	drift,
+	fingerprint,
+	splitPrompt,
+} from "../src/core/agents/prompt-cache";
+import { stableDesignerPrefix } from "../src/core/agents/prompts/designer";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
+import {
 	converge,
 	critiqueFindings,
 	DEFAULT_CRITIQUE,
 	PANEL_ROLES,
 	panelPrompt,
 	parseVerdict,
-} from "../src/core/critique.ts";
-import { drift, fingerprint, splitPrompt } from "../src/core/prompt-cache.ts";
-import { stableDesignerPrefix } from "../src/core/prompts/designer.ts";
+} from "../src/core/run/critique";
 import {
 	missingAnswers,
 	parseQuestionForm,
 	renderAnswers,
 	stripQuestionForm,
-} from "../src/core/questions.ts";
-import { workspaceRoot } from "../src/workspace-root.ts";
+} from "../src/core/run/questions";
+import { workspaceRoot } from "../src/workspace-root";
 
 const form = `<question-form id="discovery" title="快速对齐">
 { "questions": [
@@ -152,12 +157,14 @@ describe("stable prefix", () => {
 
 describe("clarification and caching inside the workflow", () => {
 	it("question, answer, advisor notes and a recorded prefix fingerprint", async () => {
-		const { pageWorkflow } = await import("../src/workflows/page/index.ts");
-		const { runWorkflow } = await import("../src/core/workflow.ts");
-		const { DEFAULT_EXPERTS } = await import("../src/core/expert-config.ts");
-		const { loadSkills } = await import("../src/core/skill-registry.ts");
+		const { pageWorkflow } = await import("../src/workflows/page/index");
+		const { runWorkflow } = await import("../src/core/run/workflow");
+		const { DEFAULT_EXPERTS } = await import(
+			"../src/core/config/expert-config"
+		);
+		const { loadSkills } = await import("../src/core/skills/skill-registry");
 		const { parseQuestionForm: parseForm } = await import(
-			"../src/core/questions.ts"
+			"../src/core/run/questions"
 		);
 
 		const form = parseForm(`<question-form id="discovery" title="快速对齐">
@@ -183,12 +190,14 @@ describe("clarification and caching inside the workflow", () => {
 			},
 		};
 
-		const skills = await loadSkills(join(workspaceRoot(), "skills"));
+		const skills = await loadSkills(
+			join(workspaceRoot(), PRODUCT_DIRS.builtinSkills),
+		);
 		const workflow = pageWorkflow({
 			experts: DEFAULT_EXPERTS,
 			skills,
-			designSystemRoot: join(workspaceRoot(), "design-systems"),
-			templateRoot: join(workspaceRoot(), "design-templates"),
+			designSystemRoot: join(workspaceRoot(), PRODUCT_DIRS.designSystems),
+			templateRoot: join(workspaceRoot(), PRODUCT_DIRS.templates),
 			answerer: async (received) => {
 				asked.push(received.questions[0]?.label ?? "");
 				return { goal: "促成预订" };

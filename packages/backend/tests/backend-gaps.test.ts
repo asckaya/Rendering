@@ -2,9 +2,9 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createEventBus } from "../src/core/event-bus.ts";
-import { defineWorkflow, runWorkflow } from "../src/core/workflow.ts";
-import { step } from "../src/core/workflow-step.ts";
+import { createEventBus } from "../src/core/run/event-bus";
+import { defineWorkflow, runWorkflow } from "../src/core/run/workflow";
+import { step } from "../src/core/run/workflow-step";
 
 describe("skipped steps leave a trace", () => {
 	it("skipReason emits step:skip and lands in the trace", async () => {
@@ -44,12 +44,14 @@ describe("skipped steps leave a trace", () => {
 
 describe("artifact listings separate this round from the last", () => {
 	it("carries runId and mtime", async () => {
-		const { openDatabase } = await import("../src/core/database.ts");
-		const { SqliteRunStore } = await import("../src/core/sqlite-run-store.ts");
+		const { openDatabase } = await import("../src/core/run/database");
+		const { SqliteRunStore } = await import("../src/core/run/sqlite-run-store");
 		const { createRendering } = await import(
-			"../src/services/rendering-service.ts"
+			"../src/services/rendering-service"
 		);
-		const { DEFAULT_EXPERTS } = await import("../src/core/expert-config.ts");
+		const { DEFAULT_EXPERTS } = await import(
+			"../src/core/config/expert-config"
+		);
 
 		const root = await mkdtemp(join(tmpdir(), "wb-gaps-"));
 		const store = new SqliteRunStore(openDatabase(join(root, "db.sqlite")));
@@ -71,7 +73,6 @@ describe("artifact listings separate this round from the last", () => {
 				workspaceRoot: join(root, "projects"),
 				keepWorkspace: true,
 				maxRepairRounds: 1,
-				orchestrator: "parallel",
 				workflowDir: join(root, "workflows"),
 				workflow: "page",
 				theme: "brand-blue",

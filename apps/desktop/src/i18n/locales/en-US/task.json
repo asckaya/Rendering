@@ -24,7 +24,6 @@
     "themeMode": "Page appearance",
     "fontScale": "Page type size",
     "uiKit": "Component kit",
-    "orchestrator": "Collaboration mode",
     "designProvider": "Design reference source",
     "figmaRef": "Figma file link or key",
     "designRef": "Design file key",
@@ -56,11 +55,6 @@
     "sm": "Compact",
     "md": "Standard",
     "lg": "Large"
-  },
-  "orchestrators": {
-    "parallel": "Work in parallel",
-    "sequential": "Run in order",
-    "delegate": "Delegate to sub-agents"
   },
   "skills": {
     "title": "Skills & rules",

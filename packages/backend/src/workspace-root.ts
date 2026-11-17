@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { LoadOptions } from "./config.ts";
+import type { LoadOptions } from "./config";
 
 // This is the sole package-position-to-workspace mapping. Composition entry points
 // pass this root into services; core modules never infer it from their own depth.

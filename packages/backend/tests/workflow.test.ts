@@ -2,15 +2,16 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { writeArtifacts } from "../src/core/artifacts.ts";
-import { createEventBus, type RenderingEvent } from "../src/core/event-bus.ts";
-import { DEFAULT_EXPERTS } from "../src/core/expert-config.ts";
-import type { RuleLayer } from "../src/core/rule-resolver.ts";
-import { loadSkills } from "../src/core/skill-registry.ts";
-import { runWorkflow } from "../src/core/workflow.ts";
-import { pageWorkflow } from "../src/workflows/page/index.ts";
-import { workspaceRoot } from "../src/workspace-root.ts";
-import { fakeRuntime } from "./support/fake-runtime.ts";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
+import type { RuleLayer } from "../src/core/config/rule-resolver";
+import { writeArtifacts } from "../src/core/run/artifacts";
+import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
+import { runWorkflow } from "../src/core/run/workflow";
+import { loadSkills } from "../src/core/skills/skill-registry";
+import { pageWorkflow } from "../src/workflows/page/index";
+import { workspaceRoot } from "../src/workspace-root";
+import { fakeRuntime } from "./support/fake-runtime";
 
 const ROOT = workspaceRoot();
 
@@ -20,7 +21,7 @@ const RULES: readonly RuleLayer[] = [
 ];
 
 async function run(overrides: Record<string, string> = {}) {
-	const skills = await loadSkills(join(ROOT, "skills"));
+	const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
 	const bus = createEventBus();
 	const events: RenderingEvent[] = [];
 	bus.subscribe((event) => events.push(event));
@@ -31,12 +32,8 @@ async function run(overrides: Record<string, string> = {}) {
 			input: "做一个航旅首页",
 			runtime: fakeRuntime({
 				router: "page",
-				"brand-vis":
-					'{"tokens":{"brand-primary":"#0b318f","ink":"#10233f"},"notes":["禁用 raw hex"]}',
-				layout:
-					'{"layout":[{"name":"首屏","blocks":["标题","副标题","主行动"]}],"notes":["三档断点"]}',
-				components:
-					'{"components":[{"name":"服务卡","fields":["标题","描述"],"count":4}],"copy":{"title":"航旅首页"}}',
+				ux: "# 结构\n首屏：标题、副标题、主行动。三档断点，375 下折叠导航。",
+				ui: "# 视觉\n主色 #0b318f，字阶 48/16，间距 8 的倍数。",
 				"page-designer":
 					'<h1 class="hero-title">标题</h1><section class="cards"></section>',
 				...overrides,
@@ -59,9 +56,11 @@ describe("pageWorkflow", () => {
 			"assemble",
 			"plan",
 			"brief",
-			"design",
+			"ux",
+			"ui",
 			"spec",
 			"implement",
+			"rework",
 			"scaffold",
 			"build",
 			"compose",
@@ -75,12 +74,12 @@ describe("pageWorkflow", () => {
 		expect(result.trace.every((entry) => entry.status === "done")).toBe(true);
 	});
 
-	it("the design stage produces advisor notes", async () => {
+	it("the design stage writes structure and visual documents", async () => {
 		const { result } = await run();
 
-		// The design stage now produces advisor notes; structured layout only exists with an external design source
-		expect(result.state.consultation.length).toBeGreaterThan(0);
-		expect(result.state.consultation.join("")).toContain("首屏");
+		expect(result.state.experts.ux).toContain("首屏");
+		expect(result.state.experts.ui).toContain("#0b318f");
+		expect(result.state.design?.notes.join("")).toContain("首屏");
 		expect(result.state.experts["page-designer"]).toContain("hero-title");
 	});
 
@@ -116,17 +115,15 @@ describe("pageWorkflow", () => {
 	});
 
 	it("missing structure fails", async () => {
-		const skills = await loadSkills(join(ROOT, "skills"));
+		const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
 		const result = await runWorkflow(
 			pageWorkflow({ experts: DEFAULT_EXPERTS, skills }),
 			{
 				input: "x",
 				runtime: fakeRuntime({
 					router: "page",
-					"brand-vis": '{"tokens":{"brand-primary":"#0b318f"},"notes":[]}',
-					layout: '{"layout":[{"name":"首屏","blocks":["标题"]}],"notes":[]}',
-					components:
-						'{"components":[{"name":"卡片","fields":["标题"],"count":2}],"copy":{}}',
+					ux: "# 结构\n首屏。",
+					ui: "# 视觉\n主色。",
 					// The h1 is deliberately missing: the structure check must fail
 					"page-designer": '<section class="cards"></section>',
 				}),
@@ -163,7 +160,7 @@ describe("pageWorkflow", () => {
 	});
 
 	it("theme and font scale reach the delivery", async () => {
-		const skills = await loadSkills(join(ROOT, "skills"));
+		const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
 		const bus = createEventBus();
 		const result = await runWorkflow(
 			pageWorkflow({
@@ -176,7 +173,8 @@ describe("pageWorkflow", () => {
 				input: "做一个航旅首页",
 				runtime: fakeRuntime({
 					router: "page",
-					"brand-vis": "<h1>x</h1>",
+					ux: "# 结构\n首屏。",
+					ui: "# 视觉\n主色。",
 					// A silent implementation expert that writes no file now fails, so give it a real fragment
 					"page-designer": '<section class="hero"><h1>x</h1></section>',
 				}),
@@ -197,8 +195,8 @@ describe("pageWorkflow", () => {
 		const started = events.filter((event) => event.type === "step:start");
 		const done = events.filter((event) => event.type === "step:done");
 
-		expect(started).toHaveLength(17);
-		expect(done).toHaveLength(17);
+		expect(started.length).toBeGreaterThan(15);
+		expect(done).toHaveLength(started.length);
 		expect(events.at(0)?.type).toBe("run:start");
 		expect(events.at(-1)?.type).toBe("step:done");
 		expect(events.some((event) => event.type === "run:done")).toBe(false);

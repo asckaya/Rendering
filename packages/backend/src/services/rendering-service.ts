@@ -1,41 +1,43 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { readAuth } from "../core/auth-storage.ts";
-import { THEMES, type ThemeDefinition } from "../core/design-tokens.ts";
+import type { ExpertConfig } from "../core/config/expert-config";
+import { PRODUCT_DIRS } from "../core/config/product-dirs";
+import type { RenderingConfig } from "../core/config/spec";
+import { THEMES, type ThemeDefinition } from "../core/design/design-tokens";
+import { resolveDesignProvider } from "../core/design/integrations/index";
+import { readAuth } from "../core/infra/auth-storage";
 import {
 	describeError,
 	isCancelled,
 	isTimeout,
 	RunCancelled,
 	RunTimedOut,
-} from "../core/errors.ts";
+} from "../core/run/errors";
 import {
 	createEventBus,
 	type EventBus,
 	type RenderingEvent,
-} from "../core/event-bus.ts";
-import type { ExpertConfig } from "../core/expert-config.ts";
-import { resolveDesignProvider } from "../core/integrations/index.ts";
-import { openProject } from "../core/project.ts";
-import { withProjectLock } from "../core/project-lock.ts";
-import { buildReport } from "../core/report.ts";
-import type { RunRecord, RunStore } from "../core/run-store.ts";
-import { loadSkillRoots, type Skill } from "../core/skill-registry.ts";
-import type { RenderingConfig } from "../core/spec.ts";
-import { type RunResult, runWorkflow } from "../core/workflow.ts";
-import { loadWorkflowSpec } from "../core/workflow-spec.ts";
-import { channel } from "../utils/channel.ts";
-import { redact } from "../utils/redact.ts";
-import { type PageState, pageWorkflow } from "../workflows/page/index.ts";
-import { createArtifactService } from "./artifact-service.ts";
-import { prepareElementFeedback } from "./element-feedback.ts";
-import { deliverRun } from "./run-delivery.ts";
+} from "../core/run/event-bus";
+import { openProject } from "../core/run/project";
+import { withProjectLock } from "../core/run/project-lock";
+import { buildReport } from "../core/run/report";
+import type { RunRecord, RunStore } from "../core/run/run-store";
+import { type RunResult, runWorkflow } from "../core/run/workflow";
+import { loadWorkflowSpec } from "../core/run/workflow-spec";
+import { loadSkillRoots, type Skill } from "../core/skills/skill-registry";
+import { channel } from "../utils/channel";
+import { createLogger } from "../utils/log";
+import { redact } from "../utils/redact";
+import { type PageState, pageWorkflow } from "../workflows/page/index";
+import { createArtifactService } from "./artifact-service";
+import { prepareElementFeedback } from "./element-feedback";
+import { deliverRun } from "./run-delivery";
 import {
 	type TaskOptions,
 	taskConfiguration,
 	taskInput,
 	taskOptionsSchema,
-} from "./task-options.ts";
+} from "./task-options";
 
 export interface RunOutcome {
 	readonly id: string;
@@ -125,6 +127,7 @@ export async function createRendering(input: {
 	store: RunStore;
 }): Promise<Rendering> {
 	const { config, store } = input;
+	const logger = createLogger("run");
 	const artifacts = createArtifactService(config, store);
 	const skills = await loadSkillRoots(config.skillRoots);
 	const current = { config, skills };
@@ -157,11 +160,11 @@ export async function createRendering(input: {
 		signal: AbortSignal,
 		fallback:
 			| ((
-					form: import("../core/questions.ts").QuestionForm,
-			  ) => Promise<import("../core/questions.ts").Answers | undefined>)
+					form: import("../core/run/questions").QuestionForm,
+			  ) => Promise<import("../core/run/questions").Answers | undefined>)
 			| undefined,
 	) => {
-		return async (form: import("../core/questions.ts").QuestionForm) => {
+		return async (form: import("../core/run/questions").QuestionForm) => {
 			const formId = `${form.id}-${runId.slice(0, 8)}`;
 			bus.emit({
 				type: "question:asked",
@@ -295,6 +298,7 @@ export async function createRendering(input: {
 				...(ahead.length === 0 ? {} : { status: "queued" as const }),
 			});
 			queues.set(projectSlug, [...ahead, id]);
+			logger.debug("run queued", { run: id, project: projectSlug });
 			active.set(id, control);
 			bus.subscribe((event) => {
 				stream.push(event);
@@ -330,6 +334,7 @@ export async function createRendering(input: {
 					// Keep the executing entry until it really ends so later tasks can see they are still queued.
 					control.status = "running";
 					store.markRunning(id);
+					logger.info("run started", { run: id, project: projectSlug });
 
 					return executeRun(project);
 				});
@@ -427,14 +432,22 @@ export async function createRendering(input: {
 						answerer: buildAnswerer(id, bus, signal, config.answerer),
 						designSystem: config.designSystem,
 						themeMode: config.themeMode,
+						...(task.feedback === undefined
+							? {}
+							: {
+									feedback: task.feedback.map((item) => ({
+										file: item.file,
+										uiId: item.uiId,
+										comment: item.comment,
+									})),
+								}),
 						...(config.template === undefined
 							? {}
 							: { template: config.template }),
-						designSystemRoot: join(config.rootDir, "design-systems"),
-						templateRoot: join(config.rootDir, "design-templates"),
+						designSystemRoot: join(config.rootDir, PRODUCT_DIRS.designSystems),
+						templateRoot: join(config.rootDir, PRODUCT_DIRS.templates),
 						fontScale: config.fontScale,
 						maxRepairRounds: config.maxRepairRounds,
-						orchestrator: config.orchestrator,
 						...(config.designProvider === undefined
 							? {}
 							: {
@@ -469,10 +482,18 @@ export async function createRendering(input: {
 						keepWorkspace: config.keepWorkspace,
 						store,
 						bus,
+					}).then((outcome) => {
+						logger.info("run delivered", {
+							run: id,
+							project: projectSlug,
+						});
+						return outcome;
 					});
 				} catch (error) {
 					// Redact on the way out: a provider echoing a token must not reach disk, DB or SSE.
 					const message = redact(describeError(error));
+
+					logger.warn("run interrupted", { run: id, error: message });
 
 					if (isTimeout(error) || isTimeout(signal.reason)) {
 						const timedOut = new RunTimedOut(undefined, config.timeoutMs, {

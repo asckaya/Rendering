@@ -2,22 +2,22 @@ import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../src/core/database.ts";
-import { createEventBus } from "../src/core/event-bus.ts";
-import {
-	isPreviewFeedbackMessage,
-	withFeedbackBridge,
-} from "../src/core/preview-feedback.ts";
-import { SqliteRunStore } from "../src/core/sqlite-run-store.ts";
 import {
 	type ElementFeedback,
 	taskOptionsSchema,
-} from "../src/core/task-options.ts";
-import { collectAnchors } from "../src/core/ui-map.ts";
-import { createArtifactService } from "../src/services/artifact-service.ts";
-import { prepareElementFeedback } from "../src/services/element-feedback.ts";
-import { deliverRun } from "../src/services/run-delivery.ts";
-import { initialPageState } from "../src/workflows/page/state.ts";
+} from "../src/core/config/task-options";
+import { collectAnchors } from "../src/core/design/ui-map";
+import {
+	isPreviewFeedbackMessage,
+	withFeedbackBridge,
+} from "../src/core/infra/preview-feedback";
+import { openDatabase } from "../src/core/run/database";
+import { createEventBus } from "../src/core/run/event-bus";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
+import { createArtifactService } from "../src/services/artifact-service";
+import { prepareElementFeedback } from "../src/services/element-feedback";
+import { deliverRun } from "../src/services/run-delivery";
+import { initialPageState } from "../src/workflows/page/state";
 
 const roots: string[] = [];
 const stores: SqliteRunStore[] = [];

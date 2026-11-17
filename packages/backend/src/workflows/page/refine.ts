@@ -1,21 +1,18 @@
-import type { AgentRequest } from "../../core/agent-runtime.ts";
-import { runBrowserChecks } from "../../core/browser-checks.ts";
-import { type Check, type Finding, runChecks } from "../../core/checks.ts";
-import type { Tokens } from "../../core/design-tokens.ts";
-import { appendNote, isStuck, updateTask } from "../../core/ledger.ts";
-import { buildReport } from "../../core/report.ts";
-import { entryOf, type Target } from "../../core/target.ts";
-import type { StepContext } from "../../core/workflow-step.ts";
-import { FILES, writeFindings } from "../../core/workspace-files.ts";
-import { consume, WRITE_TOOLS } from "./agent.ts";
-import { composePage } from "./compose.ts";
-import { pointerPrompt } from "./design-source.ts";
-import type { PageWorkflowOptions } from "./options.ts";
-import {
-	ExpertConfigurationError,
-	type RoleRequests,
-} from "./role-requests.ts";
-import type { PageState } from "./state.ts";
+import type { AgentRequest } from "../../core/agents/agent-runtime";
+import type { Tokens } from "../../core/design/design-tokens";
+import { entryOf, type Target } from "../../core/design/target";
+import { runBrowserChecks } from "../../core/infra/browser-checks";
+import { type Check, type Finding, runChecks } from "../../core/run/checks";
+import { appendNote, isStuck, updateTask } from "../../core/run/ledger";
+import { buildReport } from "../../core/run/report";
+import type { StepContext } from "../../core/run/workflow-step";
+import { FILES, writeFindings } from "../../core/run/workspace-files";
+import { consume, WRITE_TOOLS } from "./agent";
+import { composePage } from "./compose";
+import { pointerPrompt } from "./design-source";
+import type { PageWorkflowOptions } from "./options";
+import { ExpertConfigurationError, type RoleRequests } from "./role-requests";
+import type { PageState } from "./state";
 
 /**
  * Repair from check findings.

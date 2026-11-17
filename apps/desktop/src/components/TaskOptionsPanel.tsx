@@ -22,8 +22,7 @@ type ChoiceKey =
   | 'theme'
   | 'themeMode'
   | 'fontScale'
-  | 'workflow'
-  | 'orchestrator';
+  | 'workflow';
 
 const knownTemplates: Record<string, string> = {
   'landing-page': 'landingPage',
@@ -231,11 +230,6 @@ export function TaskOptionsPanel({
                     />
                   </summary>
                   <div className="grid grid-cols-2 gap-x-5 pt-1 @max-[440px]:grid-cols-1">
-                    {choice('orchestrator', t('task.fields.orchestrator'), [
-                      { id: 'parallel', title: t('task.orchestrators.parallel') },
-                      { id: 'sequential', title: t('task.orchestrators.sequential') },
-                      { id: 'delegate', title: t('task.orchestrators.delegate') },
-                    ])}
                     <Field label={t('task.fields.designProvider')}>
                       <Select
                         value={provider?.id ?? ''}

@@ -2,7 +2,7 @@
 
 Version 3.2 · 2026-11-16 · Acceptance baseline for the desktop client. Implementation status and open work live in [ui-review.md](ui-review.md). Product UI copy is Chinese; this document is written in English.
 
-This spec covers the Rendering application only: window, navigation, home, conversation, artifact preview, expert team, skill library, settings and per-task options. It does not describe the websites the agents generate, and it does not modify `design-systems/`, `design-templates/` or the bundled skills.
+This spec covers the Rendering application only: window, navigation, home, conversation, artifact preview, expert team, skill library, settings and per-task options. It does not describe the websites the agents generate, and it does not modify `config/design-systems/`, `config/design-templates/` or the bundled skills.
 
 ## 1. Direction: a studio for the work
 
@@ -188,4 +188,4 @@ This spec is a target, not proof of implementation; results are recorded in [ui-
 
 ## 11. Document map
 
-This file is the single visual and interaction baseline. Brand assets live in [design/brand](brand/README.md); workflow configuration in [config/workflows](../config/workflows/README.md); bundled skill provenance in [skills/NOTICE.md](../skills/NOTICE.md). Backend layering rules live in [packages/backend/AGENTS.md](../packages/backend/AGENTS.md), desktop rules in [apps/desktop/AGENTS.md](../apps/desktop/AGENTS.md), and the repository rules in [AGENTS.md](../AGENTS.md).
+This file is the single visual and interaction baseline. Brand assets live in [design/brand](brand/README.md); workflow configuration in [config/workflows](../config/workflows/README.md); bundled skill provenance in [config/skills/NOTICE.md](../config/skills/NOTICE.md). Backend layering rules live in [packages/backend/AGENTS.md](../packages/backend/AGENTS.md), desktop rules in [apps/desktop/AGENTS.md](../apps/desktop/AGENTS.md), and the repository rules in [AGENTS.md](../AGENTS.md).

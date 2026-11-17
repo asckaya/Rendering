@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { run } from "../src/core/exec.ts";
+import { run } from "../src/core/infra/exec";
 
 describe("command execution", () => {
 	it("returns output on success", async () => {

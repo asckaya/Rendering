@@ -1,0 +1,203 @@
+import { join } from "node:path";
+import {
+	type CreateAgentSessionOptions,
+	createAgentSession,
+	createMcpExtension,
+	DefaultResourceLoader,
+	getAgentDir,
+	ModelRuntime,
+} from "@earendil-works/pi-coding-agent";
+import { channel } from "../../utils/channel";
+import { createDesignTools } from "../design/tools/pi-design-tools";
+import type { AgentEvent, AgentRequest, AgentRuntime } from "./agent-runtime";
+import { selectMcpServers } from "./mcp-servers";
+import { type ModelConfig, resolveModel } from "./model-registry";
+
+export interface PiRuntimeOptions {
+	/** Working directory, which decides project-level resource discovery. Defaults to process.cwd(). */
+	readonly cwd?: string;
+	/** Global configuration directory, defaults to ~/.pi/agent (models, credentials, settings). */
+	readonly agentDir?: string;
+	readonly thinkingLevel?: NonNullable<
+		CreateAgentSessionOptions["thinkingLevel"]
+	>;
+	/** Tool whitelist for this session; empty uses pi's defaults. */
+	readonly tools?: readonly string[];
+	readonly noTools?: NonNullable<CreateAgentSessionOptions["noTools"]>;
+	/** Model registry used to resolve aliases into provider/modelId. */
+	readonly models?: readonly ModelConfig[];
+}
+
+/**
+ * pi adapter: translates AgentSession events into this project's AgentEvent.
+ *
+ * Models and credentials come from pi's own configuration (`~/.pi/agent`) and are not reimplemented here.
+ * Swapping the kernel (Codex, Claude Code) only requires another AgentRuntime implementation.
+ */
+export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
+	let cached: Promise<ModelRuntime> | undefined;
+
+	/** One ModelRuntime per adapter instance: it owns credentials and the model catalog. */
+	const runtime = (): Promise<ModelRuntime> => {
+		cached ??= ModelRuntime.create({
+			...(options.agentDir === undefined
+				? {}
+				: {
+						authPath: join(options.agentDir, "auth.json"),
+						modelsPath: join(options.agentDir, "models.json"),
+					}),
+		});
+		return cached;
+	};
+
+	return {
+		id: "pi",
+		async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
+			request.signal?.throwIfAborted();
+			const agentDir = options.agentDir ?? getAgentDir();
+			// Only the servers this expert was granted; empty means MCP stays off for this call.
+			const mcp =
+				request.mcp === undefined || request.mcp.length === 0
+					? undefined
+					: await selectMcpServers(agentDir, request.mcp);
+			const customTools = createDesignTools({
+				ids: request.designTools ?? [],
+				agentDir,
+				...(request.designToolBaseUrls === undefined
+					? {}
+					: { baseUrls: request.designToolBaseUrls }),
+			});
+			const target =
+				options.models === undefined
+					? undefined
+					: resolveModel(options.models, request.model);
+			if (
+				(request.model !== undefined || options.models !== undefined) &&
+				target === undefined
+			)
+				throw new Error(
+					request.model === undefined
+						? "没有配置可用模型"
+						: `未配置模型别名：${request.model}`,
+				);
+			const models = await runtime();
+			request.signal?.throwIfAborted();
+			const model = target
+				? models.getModel(target.provider, target.modelId)
+				: undefined;
+			if (target !== undefined && model === undefined)
+				throw new Error(`模型未注册：${target.provider}/${target.modelId}`);
+
+			const cwd = request.cwd ?? options.cwd ?? process.cwd();
+			const resourceLoader = new DefaultResourceLoader({
+				cwd,
+				agentDir,
+				// Selected skill bodies are included by the role request builder. Do not
+				// silently load a different global/project skill set over that selection.
+				noSkills: request.skills !== undefined,
+				...(mcp === undefined
+					? { disabledBuiltinExtensions: ["mcp"] }
+					: {
+							extensionFactories: [
+								createMcpExtension({ loadConfig: () => mcp }),
+							],
+						}),
+			});
+			await resourceLoader.reload();
+			request.signal?.throwIfAborted();
+			const tools = request.tools ?? options.tools;
+			const customToolNames = customTools.map((tool) =>
+				tools?.some((name) => name.startsWith("+") || name.startsWith("-"))
+					? `+${tool.name}`
+					: tool.name,
+			);
+			const { session } = await createAgentSession({
+				cwd,
+				resourceLoader,
+				modelRuntime: models,
+				...(model === undefined
+					? {}
+					: {
+							model: model as NonNullable<CreateAgentSessionOptions["model"]>,
+						}),
+				...(options.agentDir === undefined
+					? {}
+					: { agentDir: options.agentDir }),
+				...(request.thinkingLevel === undefined &&
+				options.thinkingLevel === undefined
+					? {}
+					: { thinkingLevel: request.thinkingLevel ?? options.thinkingLevel }),
+				...(tools === undefined
+					? {}
+					: { tools: [...new Set([...tools, ...customToolNames])] }),
+				...(customTools.length ? { customTools } : {}),
+				...(mcp === undefined ? { excludeTools: ["mcp__*"] } : {}),
+				...(options.noTools === undefined ? {} : { noTools: options.noTools }),
+			});
+
+			// Connects the granted servers before the first prompt; tools appear as mcp__<server>__<tool>.
+			if (mcp !== undefined) await session.bindExtensions({});
+
+			const stream = channel<AgentEvent>();
+			let text = "";
+			let finished = false;
+			let aborting: Promise<void> | undefined;
+			const abort = () => {
+				aborting ??= session.abort();
+				stream.fail(
+					request.signal?.reason ??
+						new DOMException("运行已取消", "AbortError"),
+				);
+				void aborting.catch((error: unknown) => stream.fail(error));
+			};
+
+			const unsubscribe = session.subscribe((event) => {
+				if (
+					event.type === "message_update" &&
+					event.assistantMessageEvent.type === "text_delta"
+				) {
+					const delta = event.assistantMessageEvent.delta;
+					text += delta;
+					stream.push({ type: "delta", text: delta });
+					return;
+				}
+
+				if (event.type === "tool_execution_start") {
+					stream.push({ type: "tool", name: event.toolName });
+					return;
+				}
+			});
+
+			request.signal?.addEventListener("abort", abort, { once: true });
+			const prompt = (async () => {
+				try {
+					request.signal?.throwIfAborted();
+					await session.prompt(request.prompt);
+					request.signal?.throwIfAborted();
+					stream.push({ type: "end", text });
+					stream.close();
+				} catch (error) {
+					stream.fail(error);
+				} finally {
+					finished = true;
+				}
+			})();
+
+			try {
+				yield* stream;
+			} finally {
+				request.signal?.removeEventListener("abort", abort);
+				try {
+					if (!finished) {
+						aborting ??= session.abort();
+						await aborting;
+					}
+					await prompt;
+				} finally {
+					unsubscribe();
+					session.dispose();
+				}
+			}
+		},
+	};
+}

@@ -1,18 +1,14 @@
-# Interface design team
+# 界面设计专家团
 #
-# Editing this file edits the orchestration: adding steps, swapping models or changing read/write files needs no code.
-# kind values:
-#   internal  internal action (classify, assemble, compose, build)
-#   agent     a single expert
-#   fanout    several experts in parallel
-#   checks    rule checks
-#   browser   browser checks
-#   repair    repair from findings
-#   deliver   delivery
+# 改这个文件就是改编排：加步骤、换模型、改读写文件都不用动代码。
+# kind：internal 内部动作 / agent 单个专家 / checks 规则校验 / browser 浏览器校验
+#       repair 按问题返工 / deliver 交付
+#
+# 每一步的职责说明在 config/experts/<role>/AGENTS.md，这里只写本阶段的补充要求。
 
 id: page
 title: 界面设计专家团
-description: 从需求到可交付页面的完整链路，含设计源、实现、校验与返工。
+description: 从需求到可交付页面的完整链路：结构 → 视觉 → 实现 → 校验 → 返工。
 target: static-html
 theme: brand-blue
 output: dist
@@ -30,7 +26,7 @@ steps:
       - 只在答案会实质改变结果时才提问，否则回 SKIP。
 
   - id: assemble
-    title: 装配专家
+    title: 装配规则
     kind: internal
 
   - id: plan
@@ -41,18 +37,28 @@ steps:
     title: 写任务说明
     kind: internal
 
-  # Use the brand expert actually configured in the expert library to produce design notes.
-  - id: design
-    title: 产出设计源
-    kind: fanout
-    roles: [brand-vis]
+  - id: ux
+    title: 结构：信息架构与流程
+    kind: agent
+    role: ux
     tools: [read, write, edit, bash]
-    write: [design/]
+    read: [ledger/task.md, ledger/plan.md]
+    write: [design/ux.md]
     instructions:
-      - 只写自己那个 json，不要改别人的文件。
+      - 只定结构与流程，不写代码、不定色值与字号。
+
+  - id: ui
+    title: 视觉：细化到规格
+    kind: agent
+    role: ui
+    tools: [read, write, edit, bash]
+    read: [design/ux.md]
+    write: [design/ui.md]
+    instructions:
+      - 结构以 design/ux.md 为准，不改区块顺序。
 
   - id: spec
-    title: 汇总设计源
+    title: 固化设计源
     kind: internal
 
   - id: implement
@@ -60,11 +66,16 @@ steps:
     kind: agent
     role: page-designer
     tools: [read, write, edit, bash]
-    read: [ledger/task.md, ledger/plan.md, design/spec.json]
+    read: [ledger/task.md, ledger/plan.md, design/ux.md, design/ui.md, design/spec.json]
     write: [dist/index.html]
     instructions:
-      - 设计源已经定稿，逐条落实，不要自行改结构。
+      - 先读设计文档，再动手。
       - 文件较长时分段写，不要试图一次写完。
+
+  - id: rework
+    title: 按意见返工局部
+    kind: agent
+    role: page-designer
 
   - id: scaffold
     title: 准备工程
@@ -93,7 +104,7 @@ steps:
     kind: agent
     role: page-checker
     tools: [read, write, bash]
-    read: [dist/index.html, ledger/task.md]
+    read: [dist/index.html, ledger/task.md, design/ux.md, design/ui.md]
     write: [review/review.md]
     instructions:
       - 指出三个最该改的问题，每条一行：问题 → 建议。

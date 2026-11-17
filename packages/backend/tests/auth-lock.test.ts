@@ -8,14 +8,14 @@ import {
 	isCancelled,
 	RunCancelled,
 	WorkspaceError,
-} from "../src/core/errors.ts";
-import { isProjectBusy, withProjectLock } from "../src/core/project-lock.ts";
+} from "../src/core/run/errors";
+import { isProjectBusy, withProjectLock } from "../src/core/run/project-lock";
 import {
 	authorized,
 	issueToken,
 	presentedToken,
 	readToken,
-} from "../src/modes/http/auth.ts";
+} from "../src/modes/http/auth";
 
 describe("service token", () => {
 	it("generated once, persisted and reused", async () => {
@@ -121,14 +121,14 @@ describe("error classification", () => {
 
 describe("timeouts are not cancellations", () => {
 	it("TimeoutError counts as a timeout, not a cancellation", async () => {
-		const { isTimeout, RunTimedOut } = await import("../src/core/errors.ts");
+		const { isTimeout, RunTimedOut } = await import("../src/core/run/errors");
 		expect(isTimeout(new DOMException("timeout", "TimeoutError"))).toBe(true);
 		expect(isTimeout(new DOMException("abort", "AbortError"))).toBe(false);
 		expect(isTimeout(new RunTimedOut("deliver", 3_600_000))).toBe(true);
 	});
 
 	it("timeout messages carry the budget and the failing step", async () => {
-		const { RunTimedOut } = await import("../src/core/errors.ts");
+		const { RunTimedOut } = await import("../src/core/run/errors");
 		const error = new RunTimedOut("deliver", 900_000);
 		expect(error.code).toBe("TIMEOUT");
 		expect(error.message).toContain("15 分钟");
@@ -136,7 +136,7 @@ describe("timeouts are not cancellations", () => {
 	});
 
 	it("a timeout is never treated as a cancellation", async () => {
-		const { isCancelled, RunTimedOut } = await import("../src/core/errors.ts");
+		const { isCancelled, RunTimedOut } = await import("../src/core/run/errors");
 		expect(isCancelled(new RunTimedOut("deliver", 1000))).toBe(false);
 	});
 });

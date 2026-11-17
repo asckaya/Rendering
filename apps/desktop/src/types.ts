@@ -27,6 +27,8 @@ export interface Expert {
   id: string;
   title: string;
   brief: string;
+  /** Role contract from config/experts/<id>/AGENTS.md; null when the expert has none. */
+  instructions?: string | null;
   model: string | null;
   skills: string[];
   mcp: string[];

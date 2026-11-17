@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentEvent } from "../src/core/agent-runtime.ts";
-import { createPiRuntime } from "../src/core/pi-adapter.ts";
+import type { AgentEvent } from "../src/core/agents/agent-runtime";
+import { createPiRuntime } from "../src/core/agents/pi-adapter";
 
 type SdkEvent = {
 	type: string;
