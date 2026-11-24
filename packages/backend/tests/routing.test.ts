@@ -64,6 +64,26 @@ describe("demand routing", () => {
 		expect(route.evidence).toContain("上线");
 	});
 
+	it("the bundled policy keeps a budget page automatic while real quota applications still require handoff", async () => {
+		const bundled = await loadRoutingPolicy(join(ROOT, "config/policies"));
+		expect(bundled).toBeDefined();
+		expect(
+			routeDemand(
+				{
+					...facts,
+					input: "生成预算收支管理页面，包含预算、额度字段和图表，使用模拟数据",
+				},
+				bundled,
+			).route,
+		).toBe("auto");
+		expect(
+			routeDemand({ ...facts, input: "请帮我申请额度" }, bundled).rule?.id,
+		).toBe("quota");
+		expect(
+			routeDemand({ ...facts, input: "安排外包排期" }, bundled).rule?.id,
+		).toBe("quota");
+	});
+
 	it("no match keeps the default and says so", () => {
 		const route = routeDemand({ ...facts, input: "帮我画一个值机页" }, policy);
 		expect(route.route).toBe("auto");

@@ -61,6 +61,7 @@ import {
 	openLedger,
 	updateTask,
 } from "../../core/run/ledger";
+import { renderAnswers } from "../../core/run/questions";
 import { buildReport } from "../../core/run/report";
 import { defineWorkflow, type Workflow } from "../../core/run/workflow";
 import type { Step, StepContext } from "../../core/run/workflow-step";
@@ -68,13 +69,20 @@ import { step } from "../../core/run/workflow-step";
 import {
 	FILES,
 	readIfExists,
+	renderRequirements,
 	writeBrief,
 } from "../../core/run/workspace-files";
 import {
 	DEFAULT_MAX_PER_STAGE,
 	loadMatchingPolicy,
 } from "../../core/skills/matching-policy";
-import { type AgentReply, consult, consume, WRITE_TOOLS } from "./agent";
+import {
+	type AgentReply,
+	type Ask,
+	consult,
+	consume,
+	WRITE_TOOLS,
+} from "./agent";
 import { buildArtifacts, renderConflicts } from "./artifacts";
 import { pageChecks } from "./checks";
 import { composePage } from "./compose";
@@ -168,6 +176,48 @@ export function pageWorkflow(
 		return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 	};
 
+	async function syncBrief(ctx: StepContext<PageState>): Promise<void> {
+		const { state, workspace } = ctx;
+		await writeBrief(workspace, {
+			input: ctx.input,
+			clarifications: state.clarifications,
+			target: target.id,
+			tokens: tokens.color,
+			rules: [
+				stringRule(ctx.rules, "theme", "brand"),
+				`字号档位：${ctx.state.typeTier?.title ?? "标准"}（×${
+					ctx.state.typeTier?.multiplier ?? 1
+				}，比例 ${ctx.state.typeTier?.ratio ?? 1.25}）`,
+				`字阶：${Object.entries(tokens.font)
+					.filter(([key]) => key.endsWith("-size"))
+					.map(([key, value]) => `${key.replace("-size", "")} ${value}`)
+					.join(" / ")}`,
+				...(ctx.state.typeSources.length === 0
+					? ["字体档位来自内置默认值"]
+					: [`字体档位来源：${ctx.state.typeSources.join("、")}`]),
+				`设备档：${devices.map((profile) => profile.title).join(" / ")}`,
+			],
+			delivery: deliveryRules(target, tokens, devices),
+		});
+		state.experts.brief = FILES.brief;
+	}
+
+	function answererFor(ctx: StepContext<PageState>): Ask | undefined {
+		const ask = options.answerer;
+		if (ask === undefined) return undefined;
+		return async (form) => {
+			const answers = await ask(form);
+			if (answers === undefined) return undefined;
+			ctx.state.clarifications = [
+				...ctx.state.clarifications,
+				renderAnswers(form, answers),
+			];
+			// Persist before the answering expert resumes, so its file reads see every round.
+			await syncBrief(ctx);
+			return answers;
+		};
+	}
+
 	async function produceDesignDoc(
 		ctx: StepContext<PageState>,
 		stage: {
@@ -203,10 +253,8 @@ export function pageWorkflow(
 			},
 			ctx.emit,
 			ctx.signal,
-			options.answerer,
+			answererFor(ctx),
 		);
-		if (reply.answers !== undefined)
-			ctx.state.consultation = [...ctx.state.consultation, reply.answers];
 
 		// The file is the deliverable; a reply without one still counts if it carries the document.
 		let text = (
@@ -233,10 +281,8 @@ export function pageWorkflow(
 				},
 				ctx.emit,
 				ctx.signal,
-				options.answerer,
+				answererFor(ctx),
 			);
-			if (retry.answers !== undefined)
-				ctx.state.consultation = [...ctx.state.consultation, retry.answers];
 			text = (
 				(await readIfExists(ctx.workspace, stage.file)) ?? retry.text
 			).trim();
@@ -418,11 +464,10 @@ export function pageWorkflow(
 						},
 						ctx.emit,
 						ctx.signal,
-						options.answerer,
+						answererFor(ctx),
 					);
 					if (reply.answers === undefined) return;
 
-					ctx.state.consultation = [...ctx.state.consultation, reply.answers];
 					await appendNote(ctx.workspace, "orchestrator", "已向用户澄清需求");
 				}),
 
@@ -512,28 +557,7 @@ export function pageWorkflow(
 
 				// Write down what to build so every later role reads the same file instead of relying on prompt chatter.
 				step("brief", "写任务说明", async (ctx) => {
-					const { state, workspace } = ctx;
-					await writeBrief(workspace, {
-						input: ctx.input,
-						target: target.id,
-						tokens: tokens.color,
-						rules: [
-							stringRule(ctx.rules, "theme", "brand"),
-							`字号档位：${ctx.state.typeTier?.title ?? "标准"}（×${
-								ctx.state.typeTier?.multiplier ?? 1
-							}，比例 ${ctx.state.typeTier?.ratio ?? 1.25}）`,
-							`字阶：${Object.entries(tokens.font)
-								.filter(([key]) => key.endsWith("-size"))
-								.map(([key, value]) => `${key.replace("-size", "")} ${value}`)
-								.join(" / ")}`,
-							...(ctx.state.typeSources.length === 0
-								? ["字体档位来自内置默认值"]
-								: [`字体档位来源：${ctx.state.typeSources.join("、")}`]),
-							`设备档：${devices.map((profile) => profile.title).join(" / ")}`,
-						],
-						delivery: deliveryRules(target, tokens, devices),
-					});
-					state.experts.brief = FILES.brief;
+					await syncBrief(ctx);
 				}),
 
 				// Structure first: the implementation stage must not invent the information architecture.
@@ -662,14 +686,9 @@ export function pageWorkflow(
 						},
 						ctx.emit,
 						ctx.signal,
-						options.answerer,
+						answererFor(ctx),
 					);
 					const implementResult = implementReply.text;
-					if (implementReply.answers !== undefined)
-						ctx.state.consultation = [
-							...ctx.state.consultation,
-							implementReply.answers,
-						];
 
 					// Judge by artifacts: without a file the reply must carry the full document; neither means failure.
 					const produced = entryOf(target) ?? target.artifacts[0];
@@ -710,7 +729,7 @@ export function pageWorkflow(
 					if (produced === undefined) return;
 
 					for (const item of options.feedback) {
-						const reply = await consult(
+						await consult(
 							ctx.runtime,
 							{
 								role: designerRole,
@@ -725,13 +744,8 @@ export function pageWorkflow(
 							},
 							ctx.emit,
 							ctx.signal,
-							options.answerer,
+							answererFor(ctx),
 						);
-						if (reply.answers !== undefined)
-							ctx.state.consultation = [
-								...ctx.state.consultation,
-								reply.answers,
-							];
 						await appendNote(
 							ctx.workspace,
 							designerRole,
@@ -815,6 +829,9 @@ export function pageWorkflow(
 								read: [
 									entryOf(target) ?? target.artifacts[0] ?? "",
 									FILES.brief,
+									...["design/ux.md", "design/ui.md"].filter((file) =>
+										existsSync(join(ctx.workspace, file)),
+									),
 								],
 								write: [FILES.review],
 								extra: ["指出三个最该改的问题，每条一行：问题 → 建议。"],
@@ -823,7 +840,7 @@ export function pageWorkflow(
 						},
 						ctx.emit,
 						ctx.signal,
-						options.answerer,
+						answererFor(ctx),
 					);
 					const review = reviewReply.text;
 					ctx.state.experts[reviewerRole] = review;
@@ -969,8 +986,13 @@ export function pageWorkflow(
 				run: (context) =>
 					item.run({
 						...context,
-						runtime: agents.runtime(item.id, context.runtime, (name) =>
-							context.publish({ type: "agent:tool", name }),
+						runtime: agents.runtime(
+							item.id,
+							context.runtime,
+							(name) => context.publish({ type: "agent:tool", name }),
+							designSystemOf,
+							() =>
+								renderRequirements(context.input, context.state.clarifications),
 						),
 					}),
 			})),

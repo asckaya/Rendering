@@ -2,7 +2,7 @@
   "id": "eastern-it",
   "title": "东航 IT 系统界面规范（检查包）",
   "version": 1,
-  "source": "VIS A2 标准字体 / A5 色彩 / A7 专用字体中可判定的条目；甲方《IT 系统界面设计规范》尚未提供。规则默认只报告不拦截，是否升级为 fail 由项目在文件里决定",
+  "source": "品牌依据为 config/design-systems/eastern/source/brand-basics.pdf（36 页，至 A4.08）。东航 IT 界面规范及 VIS A5/A6/A7 详细章节尚未提供。界面设计参数与 WCAG 基线分别标注来源。",
   "rules": [
     {
       "id": "type-ramp",
@@ -10,7 +10,7 @@
       "kind": "type-ramp",
       "level": "warn",
       "provenance": {
-        "basis": "VIS A2 只规定字体与层级，具体字号档位由项目 font-tiers.json 决定",
+        "basis": "Rendering 字体档位实现参数；附件 A2 规定名称标准字，未规定正文 UI 字号。待东航 IT 界面规范确认。",
         "status": "provisional"
       },
       "tolerancePx": 0.75,
@@ -28,23 +28,13 @@
       "tolerancePx": 0.5
     },
     {
-      "id": "no-gradient",
-      "title": "不使用渐变背景",
-      "kind": "no-gradient",
-      "level": "warn",
-      "provenance": {
-        "basis": "VIS 使用原则与禁用条款：品牌没有渐变语言",
-        "status": "confirmed"
-      }
-    },
-    {
       "id": "no-glass",
       "title": "不使用玻璃拟态",
       "kind": "no-backdrop-filter",
       "level": "warn",
       "provenance": {
-        "basis": "VIS 禁用条款：过度投影、玻璃拟态",
-        "status": "confirmed"
+        "basis": "Rendering 产品界面建议；当前附件未规定玻璃拟态。待东航 IT 界面规范确认。",
+        "status": "provisional"
       }
     },
     {

@@ -15,7 +15,7 @@
 export interface Question {
 	readonly id: string;
 	readonly label: string;
-	/** radio / text / multi。 */
+	/** All choice questions are multi-select; radio is accepted only as model input. */
 	readonly type: "radio" | "text" | "multi";
 	readonly options: readonly string[];
 	readonly required: boolean;
@@ -30,6 +30,16 @@ export interface QuestionForm {
 }
 
 export type Answers = Readonly<Record<string, string>>;
+
+/** Shared by discovery and specialist follow-up questions. */
+export const QUESTION_GUIDANCE = [
+	"# 澄清与补充规则",
+	"先读本轮累计需求，已经回答的内容不要重复问。后续回答默认补充，前面未被明确取消的要求继续有效。",
+	"功能、计算类型、模块、受众、业务场景等选项默认用 type: multi，可同时选择多项。不要把组合需求强迫成单选。",
+	"所有选项题统一用 type: multi，不使用单选。每道选项题都允许用户自行补充，用户可只填写补充内容。出现互斥选择时进一步确认，不擅自删除选择。自由问答用 type: text。",
+	"后续回答不得因为没再提到某项就删掉它；冲突时询问是追加、替换还是取消，未确认不得擅自删减。",
+	'示例：<question-form id="scope">{"questions":[{"id":"modules","label":"需要哪些功能？（可多选）","type":"multi","options":["输入表单","结果汇总","图表","导出","历史记录"],"required":true}]}</question-form>',
+].join("\n");
 
 const FORM = /<question-form\b([^>]*)>([\s\S]*?)<\/question-form>/u;
 const ATTRIBUTE = /([\w-]+)\s*=\s*"([^"]*)"/gu;
@@ -60,10 +70,6 @@ export function parseQuestionForm(text: string): QuestionForm | undefined {
 		const item = entry as Record<string, unknown>;
 		if (typeof item.id !== "string" || typeof item.label !== "string") continue;
 
-		const type =
-			item.type === "radio" || item.type === "multi"
-				? (item.type as "radio" | "multi")
-				: "text";
 		const options = Array.isArray(item.options)
 			? item.options
 					.map((option) =>
@@ -75,6 +81,11 @@ export function parseQuestionForm(text: string): QuestionForm | undefined {
 					)
 					.filter((option) => option.length > 0)
 			: [];
+
+		const type =
+			options.length > 0 || item.type === "radio" || item.type === "multi"
+				? "multi"
+				: "text";
 
 		questions.push({
 			id: item.id,

@@ -1,6 +1,7 @@
 import type { Tokens } from "../../core/design/design-tokens";
 import type { Artifact } from "../../core/run/artifacts";
 import { buildReport, renderReportMarkdown } from "../../core/run/report";
+import { renderRequirements } from "../../core/run/workspace-files";
 import type { ConflictRecord, PageState } from "./state";
 
 /** Delivery assembly: page / tokens / report / conflicts. */
@@ -11,6 +12,11 @@ export function buildArtifacts(
 	const report = state.report ?? buildReport(state.findings);
 
 	return [
+		{
+			name: "requirements.md",
+			kind: "markdown",
+			contents: renderRequirements(state.input, state.clarifications),
+		},
 		{ name: "page.html", kind: "html", contents: state.html },
 		{
 			name: "tokens.json",

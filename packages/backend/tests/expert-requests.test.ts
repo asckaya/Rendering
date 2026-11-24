@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import type {
 	AgentRuntime,
 } from "../src/core/agents/agent-runtime";
 import type { ExpertConfig } from "../src/core/config/expert-config";
+import { loadDesignSystem } from "../src/core/design/design-system";
 import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
 import { runWorkflow } from "../src/core/run/workflow";
 import { parseWorkflowSpec } from "../src/core/run/workflow-spec";
@@ -134,6 +135,170 @@ describe("real expert configuration reaches execution requests", () => {
 		expect(ledger).not.toContain("page-designer");
 	});
 
+	it("all four stages receive the selected brand evidence outside their workspace, while the router stays plain", async () => {
+		const root = await mkdtemp(join(tmpdir(), "rendering-brand-"));
+		folders.push(root);
+		const brand = join(root, "brands", "custom-brand");
+		const workspace = join(root, "task");
+		await mkdir(join(brand, "assets"), { recursive: true });
+		await mkdir(join(brand, "knowledge"), { recursive: true });
+		await mkdir(workspace);
+		await writeFile(join(brand, "DESIGN.md"), "CUSTOM-BRAND-DOCUMENT");
+		await writeFile(join(brand, "tokens.json"), '{"name":"测试品牌"}');
+		await writeFile(
+			join(brand, "assets/manifest.json"),
+			'{"assets":[{"id":"original-mark","path":"assets/mark.png"}]}',
+		);
+		await writeFile(
+			join(brand, "knowledge/rules.json"),
+			'{"rule":"keep-original-mark","sourcePage":7}',
+		);
+		const fourStages = parseWorkflowSpec(
+			"id: brand-team\ntitle: 品牌协作\nsteps:\n" +
+				"  - {id: plan, title: 计划, kind: internal}\n" +
+				"  - {id: brief, title: 需求, kind: internal}\n" +
+				"  - {id: ux, title: 结构, kind: agent, role: visual}\n" +
+				"  - {id: ui, title: 视觉, kind: agent, role: visual}\n" +
+				"  - {id: implement, title: 实现, kind: agent, role: writer}\n" +
+				"  - {id: compose, title: 整理, kind: internal}\n" +
+				"  - {id: review, title: 复核, kind: agent, role: qa}\n",
+		);
+		const calls: AgentRequest[] = [];
+		const runtime: AgentRuntime = {
+			id: "brand-capture",
+			async *run(request) {
+				calls.push(request);
+				const text =
+					request.role === "writer"
+						? "<html><body><h1>交付</h1></body></html>"
+						: "# 设计意见\n\n## 页面规格\n\n保留品牌区域与主任务。";
+				yield { type: "delta", text };
+				yield { type: "end", text };
+			},
+		};
+		await runWorkflow(
+			pageWorkflow({
+				spec: fourStages,
+				experts,
+				skills,
+				designSystemRoot: join(root, "brands"),
+				designSystem: "custom-brand",
+			}),
+			{ input: "设计品牌页面", runtime, workspace, rules: [] },
+		);
+		expect(calls.map((call) => call.role)).toEqual([
+			"visual",
+			"visual",
+			"writer",
+			"qa",
+		]);
+		for (const call of calls) {
+			expect(call.prompt).toContain(brand);
+			expect(call.prompt.match(/CUSTOM-BRAND-DOCUMENT/g)).toHaveLength(1);
+			expect(call.prompt).toContain("original-mark");
+			expect(call.prompt).toContain("keep-original-mark");
+			expect(call.prompt).not.toContain("config/design-systems/eastern");
+		}
+		expect(calls[3]?.prompt).toContain("design/ui.md");
+		const system = await loadDesignSystem(join(root, "brands"), "custom-brand");
+		const requests = createRoleRequests({ spec: fourStages, experts, skills });
+		const repair = requests.prepare(
+			"implement",
+			{ role: "writer", prompt: "修复品牌问题" },
+			system,
+		);
+		expect(repair.prompt).toContain("original-mark");
+		expect(repair.prompt).toContain("keep-original-mark");
+		const route = requests.prepare(
+			"route",
+			{ role: "router", prompt: "任务分类" },
+			system,
+		);
+		expect(route.prompt).toBe("任务分类");
+	});
+
+	it("supplements with the same question id accumulate before the expert resumes and reach every later stage and delivery", async () => {
+		const workspace = await mkdtemp(join(tmpdir(), "rendering-requirements-"));
+		folders.push(workspace);
+		const cumulative = parseWorkflowSpec(
+			"id: cumulative\ntitle: 累计需求\nsteps:\n" +
+				"  - {id: discover, title: 澄清, kind: agent, role: router}\n" +
+				"  - {id: plan, title: 计划, kind: internal}\n" +
+				"  - {id: brief, title: 需求, kind: internal}\n" +
+				"  - {id: ux, title: 结构, kind: agent, role: visual}\n" +
+				"  - {id: ui, title: 视觉, kind: agent, role: visual}\n" +
+				"  - {id: implement, title: 实现, kind: agent, role: writer}\n" +
+				"  - {id: compose, title: 整理, kind: internal}\n" +
+				"  - {id: review, title: 复核, kind: agent, role: qa}\n" +
+				"  - {id: deliver, title: 交付, kind: internal}\n",
+		);
+		let discoveryTurns = 0;
+		let designTurns = 0;
+		const calls: AgentRequest[] = [];
+		const form = (id: string) =>
+			`<question-form id="${id}">{"questions":[{"id":"modules","label":"需要哪些功能","type":"radio","options":["预算收支","图表导出","贷款试算","方案对比"],"required":true}]}</question-form>`;
+		const runtime: AgentRuntime = {
+			id: "cumulative-capture",
+			async *run(request) {
+				calls.push(request);
+				let text = "# 设计文档\n\n## 功能\n\n按累计需求交付。";
+				if (request.role === "router")
+					text = ++discoveryTurns === 1 ? form("first") : "SKIP";
+				else {
+					expect(request.prompt).toContain("预算收支\n图表导出");
+					const brief = await readFile(join(workspace, "brief.md"), "utf8");
+					expect(brief).toContain("预算收支\n图表导出");
+					if (request.role === "visual" && ++designTurns === 1)
+						text = form("second");
+					else {
+						expect(request.prompt).toContain("贷款试算\n方案对比");
+						expect(brief).toContain("贷款试算\n方案对比");
+					}
+					if (request.role === "writer")
+						text =
+							"<!doctype html><html><head></head><body><main>财务工具</main></body></html>";
+				}
+				yield { type: "delta", text };
+				yield { type: "end", text };
+			},
+		};
+		const result = await runWorkflow(
+			pageWorkflow({
+				spec: cumulative,
+				experts,
+				skills,
+				answerer: async (received) => {
+					expect(received.questions[0]?.type).toBe("multi");
+					return {
+						modules:
+							received.id === "first"
+								? "预算收支\n图表导出"
+								: "贷款试算\n方案对比",
+					};
+				},
+			}),
+			{ input: "财务计算页面", runtime, rules: [], workspace },
+		);
+		expect(result.state.clarifications).toHaveLength(2);
+		expect(result.state.consultation).toEqual([]);
+		expect(calls.map((call) => call.role)).toEqual([
+			"router",
+			"router",
+			"visual",
+			"visual",
+			"visual",
+			"writer",
+			"qa",
+		]);
+		const requirements = result.state.artifacts.find(
+			(artifact) => artifact.name === "requirements.md",
+		);
+		expect(requirements?.contents).toContain("预算收支\n图表导出");
+		expect(requirements?.contents).toContain("贷款试算\n方案对比");
+		expect(requirements?.contents).toContain("第 1 轮补充");
+		expect(requirements?.contents).toContain("第 2 轮补充");
+	});
+
 	it("an expert can ask before it builds, and the answer reaches the next stage", async () => {
 		const implementation = parseWorkflowSpec(
 			"id: direct\ntitle: 直接实现\nsteps:\n  - {id: plan, title: 账本, kind: internal}\n  - {id: implement, title: 实现, kind: agent, role: writer}\n",
@@ -169,7 +334,7 @@ describe("real expert configuration reaches execution requests", () => {
 		expect(asked).toEqual(["scope"]);
 		expect(prompts).toHaveLength(2);
 		expect(prompts[1]).toContain("查看订单");
-		expect(result.state.consultation.join("")).toContain("查看订单");
+		expect(result.state.clarifications.join("")).toContain("查看订单");
 	});
 
 	it("the implementation stage can use real experts alone without silently skipping for a missing design stage", async () => {

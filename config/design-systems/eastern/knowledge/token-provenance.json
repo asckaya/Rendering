@@ -1,0 +1,154 @@
+{
+  "groups": {
+    "color": {
+      "brand-primary": {
+        "value": "#0b318f",
+        "status": "confirmed",
+        "basis": "PDF 第 5 页 A1.01"
+      },
+      "brand-accent": {
+        "value": "#e60012",
+        "status": "confirmed",
+        "basis": "PDF 第 5 页 A1.01"
+      },
+      "ink": {
+        "value": "#10233f",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "ink-muted": {
+        "value": "#5b6b85",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "line": {
+        "value": "#e3e8f0",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "surface": {
+        "value": "#ffffff",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "canvas": {
+        "value": "#f5f7fb",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "success": {
+        "value": "#0f8a5f",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "warning": {
+        "value": "#b26a00",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "danger": {
+        "value": "#c01b1b",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      }
+    },
+    "font": {
+      "sans": {
+        "value": "\"PingFang SC\", \"Noto Sans SC\", \"Source Han Sans SC\", system-ui, sans-serif",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "display-size": {
+        "value": "44px",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "body-size": {
+        "value": "16px",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "line-height": {
+        "value": "1.7",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      }
+    },
+    "radius": {
+      "card": {
+        "value": "12px",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "button": {
+        "value": "8px",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      }
+    },
+    "space": {
+      "unit": {
+        "value": "8px",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "section": {
+        "value": "64px",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      }
+    },
+    "colorDark": {
+      "brand-primary": {
+        "value": "#6f9bff",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "brand-accent": {
+        "value": "#ff4d4f",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "ink": {
+        "value": "#eef2f8",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "ink-muted": {
+        "value": "#9aa7bd",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "line": {
+        "value": "#2a3242",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "surface": {
+        "value": "#161b24",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "canvas": {
+        "value": "#0f131a",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "success": {
+        "value": "#3ddc97",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "warning": {
+        "value": "#f5b942",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      },
+      "danger": {
+        "value": "#ff6b6b",
+        "status": "product-default",
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
+      }
+    }
+  }
+}

@@ -1,4 +1,7 @@
-import type { DesignSystem } from "../../design/design-system";
+import {
+	type DesignSystem,
+	designSystemContext,
+} from "../../design/design-system";
 import type { DesignTemplate } from "../../design/templates";
 
 /**
@@ -77,9 +80,7 @@ export function composeDesignerPrompt(input: DesignerPromptInput): string {
 	const sections = [stableDesignerPrefix()];
 
 	if (input.designSystem !== undefined) {
-		sections.push(
-			`\n---\n\n# 设计系统：${input.designSystem.name}\n\n${input.designSystem.doc}`,
-		);
+		sections.push(`\n---\n\n${designSystemContext(input.designSystem)}`);
 	}
 
 	if (input.template !== undefined) {
