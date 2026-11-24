@@ -35,6 +35,8 @@ export interface PageState {
 	promptFingerprint?: import("../../core/agents/prompt-cache").PromptFingerprint;
 	/** Design advisor notes: reference for the implementation stage, not a spec to execute. */
 	consultation: readonly string[];
+	/** User answers in arrival order. Separate from optional expert advice; never merged by question id. */
+	clarifications: readonly string[];
 	/** Structured design source (optional): present only when the client supplied a design file. */
 	design: DesignSource | undefined;
 	/** Directory artifacts (a React dist, for example), used for whole-bundle copies. */
@@ -59,6 +61,7 @@ export function initialPageState(input = ""): PageState {
 		artifacts: [],
 		conflicts: [],
 		consultation: [],
+		clarifications: [],
 		design: undefined,
 		artifactDir: undefined,
 	};

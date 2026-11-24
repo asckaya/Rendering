@@ -5,6 +5,10 @@ import type {
 } from "../../core/agents/agent-runtime";
 import type { ExpertConfig } from "../../core/config/expert-config";
 import {
+	type DesignSystem,
+	designSystemContext,
+} from "../../core/design/design-system";
+import {
 	describeTools,
 	requireDesignTools,
 } from "../../core/design/tools/design-tools";
@@ -92,7 +96,12 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 	}
 
 	/** Role contract, then skills, then tools, then the stage task. Stage config wins over expert defaults. */
-	function prepare(stepId: string, request: AgentRequest): AgentRequest {
+	function prepare(
+		stepId: string,
+		request: AgentRequest,
+		designSystem?: DesignSystem,
+		requirements?: string,
+	): AgentRequest {
 		const configured = step(stepId);
 		const role = configured?.role ?? request.role;
 		// The router is a plain call: no expert, no skills, no persona.
@@ -104,6 +113,8 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			...(configured?.skills ?? []),
 			...(options.matchedSkills?.(stepId) ?? []),
 		]);
+		const brandContext =
+			member && designSystem ? designSystemContext(designSystem) : undefined;
 		const sections = [
 			...(member
 				? [`# 专家：${member.title}`, member.instructions ?? member.brief]
@@ -122,6 +133,11 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			...(member?.designTools?.length
 				? [describeTools(member.designTools)]
 				: []),
+			// Implementation prompts already contain this exact block; repair calls may not.
+			...(brandContext && !request.prompt.includes(brandContext)
+				? [brandContext]
+				: []),
+			...(requirements ? [requirements] : []),
 			request.prompt,
 			...(configured?.instructions?.length
 				? ["# 本阶段补充要求", ...configured.instructions]
@@ -193,11 +209,22 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			stepId: string,
 			runtime: AgentRuntime,
 			onTool: (name: string) => void,
+			designSystemOf?: () => Promise<DesignSystem | undefined>,
+			requirementsOf?: () => string,
 		): AgentRuntime {
 			return {
 				id: runtime.id,
 				async *run(request) {
-					for await (const event of runtime.run(prepare(stepId, request))) {
+					const designSystem =
+						request.role === "router" ? undefined : await designSystemOf?.();
+					for await (const event of runtime.run(
+						prepare(
+							stepId,
+							request,
+							designSystem,
+							request.role === "router" ? undefined : requirementsOf?.(),
+						),
+					)) {
 						if (event.type === "tool") onTool(event.name);
 						yield event;
 					}

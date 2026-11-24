@@ -1,4 +1,4 @@
-import { Checkbox, CheckboxGroup, Radio, RadioGroup } from '@heroui/react';
+import { Checkbox, CheckboxGroup } from '@heroui/react';
 import {
   ArrowDown,
   ArrowUpRight,
@@ -12,9 +12,10 @@ import {
   FileText,
   RotateCcw,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { duration } from '../lib/format';
+import { combineQuestionAnswers } from '../lib/question-answers';
 import type { Artifact, RenderingEvent, RunView } from '../types';
 import { BrandMark as Mark } from './BrandMark';
 import { RunActivity } from './RunActivity';
@@ -30,17 +31,42 @@ function QuestionForm({
   onAnswer: (answers: Record<string, string>) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const formId = useId();
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       question.questions
         .filter((item) => item.default)
-        .map((item) => [item.id, item.default as string]),
+        .map((item) => [
+          item.id,
+          item.type === 'text' && item.options.length === 0
+            ? (item.default as string)
+            : (item.default ?? '')
+                .split('\n')
+                .filter((value) => item.options.includes(value))
+                .join('\n'),
+        ]),
     ),
   );
+  const [additions, setAdditions] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      question.questions
+        .filter((item) => item.type !== 'text' || item.options.length > 0)
+        .map((item) => [
+          item.id,
+          (item.default ?? '')
+            .split('\n')
+            .filter((value) => !item.options.includes(value))
+            .join('\n'),
+        ]),
+    ),
+  );
+  const submittedAnswers = combineQuestionAnswers(question.questions, answers, additions);
   const [later, setLater] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const valid = question.questions.every((item) => !item.required || answers[item.id]?.trim());
+  const valid = question.questions.every(
+    (item) => !item.required || submittedAnswers[item.id]?.trim(),
+  );
 
   if (later)
     return (
@@ -64,7 +90,7 @@ function QuestionForm({
         setSaving(true);
         setError('');
         try {
-          await onAnswer(answers);
+          await onAnswer(submittedAnswers);
         } catch (reason) {
           setError(reason instanceof Error ? reason.message : String(reason));
         } finally {
@@ -93,7 +119,7 @@ function QuestionForm({
               <span className="ml-1 font-normal text-muted">{t('conversation.optional')}</span>
             ) : null}
           </legend>
-          {item.type === 'text' ? (
+          {item.type === 'text' && item.options.length === 0 ? (
             <Textarea
               className="mt-2"
               maxLength={500}
@@ -102,50 +128,49 @@ function QuestionForm({
               placeholder={item.placeholder ?? t('conversation.answerPlaceholder')}
               onChange={(event) => setAnswers({ ...answers, [item.id]: event.target.value })}
             />
-          ) : item.type === 'multi' ? (
-            <CheckboxGroup
-              aria-label={item.label}
-              value={(answers[item.id] ?? '').split('\n').filter(Boolean)}
-              onChange={(values) => setAnswers({ ...answers, [item.id]: values.join('\n') })}
-              className="mt-3 gap-2"
-            >
-              {item.options.map((option) => (
-                <Checkbox
-                  key={option}
-                  value={option}
-                  className="rounded-xl border border-hairline-strong bg-surface p-3 data-[selected]:border-accent/40 data-[selected]:bg-accent-soft"
-                >
-                  <Checkbox.Content className="items-center gap-3">
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    <span className="text-label">{option}</span>
-                  </Checkbox.Content>
-                </Checkbox>
-              ))}
-            </CheckboxGroup>
           ) : (
-            <RadioGroup
-              aria-label={item.label}
-              value={answers[item.id] ?? ''}
-              onChange={(value) => setAnswers({ ...answers, [item.id]: value })}
-              className="mt-3 gap-2"
-            >
-              {item.options.map((option) => (
-                <Radio
-                  key={option}
-                  value={option}
-                  className="rounded-xl border border-hairline-strong bg-surface p-3 data-[selected]:border-accent/40 data-[selected]:bg-accent-soft"
-                >
-                  <Radio.Content className="items-center gap-3">
-                    <Radio.Control>
-                      <Radio.Indicator />
-                    </Radio.Control>
-                    <span className="text-label">{option}</span>
-                  </Radio.Content>
-                </Radio>
-              ))}
-            </RadioGroup>
+            <>
+              <p className="mt-2 text-caption text-muted">{t('conversation.multiChoiceHelp')}</p>
+              <CheckboxGroup
+                aria-label={item.label}
+                value={(answers[item.id] ?? '').split('\n').filter(Boolean)}
+                onChange={(values) => setAnswers({ ...answers, [item.id]: values.join('\n') })}
+                className="mt-3 gap-2"
+              >
+                {item.options.map((option) => (
+                  <Checkbox
+                    key={option}
+                    value={option}
+                    className="rounded-xl border border-hairline-strong bg-surface p-3 data-[selected]:border-accent/40 data-[selected]:bg-accent-soft"
+                  >
+                    <Checkbox.Content className="items-center gap-3">
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                      <span className="text-label">{option}</span>
+                    </Checkbox.Content>
+                  </Checkbox>
+                ))}
+              </CheckboxGroup>
+
+              <label
+                htmlFor={`${formId}-${item.id}-custom`}
+                className="mt-3 block text-caption text-foreground"
+              >
+                {t('conversation.customAnswerLabel')}
+                <Textarea
+                  className="mt-2"
+                  maxLength={2000}
+                  rows={3}
+                  id={`${formId}-${item.id}-custom`}
+                  value={additions[item.id] ?? ''}
+                  placeholder={t('conversation.customAnswerPlaceholder')}
+                  onChange={(event) =>
+                    setAdditions({ ...additions, [item.id]: event.target.value })
+                  }
+                />
+              </label>
+            </>
           )}
         </fieldset>
       ))}

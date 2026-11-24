@@ -132,9 +132,12 @@ export async function stream(
   onEvent: (event: StreamEvent) => void,
   options: TaskOptions = {},
 ) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = await writeToken();
+  if (token !== undefined) headers.Authorization = `Bearer ${token}`;
   const response = await fetch('/api/runs', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ input, project, options }),
     signal,
   });

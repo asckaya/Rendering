@@ -19,10 +19,27 @@ export const FILES = {
 
 export interface Brief {
 	readonly input: string;
+	readonly clarifications?: readonly string[];
 	readonly target: string;
 	readonly tokens: Readonly<Record<string, string>>;
 	readonly rules: readonly string[];
 	readonly delivery: readonly string[];
+}
+
+/** Preserve original request and every supplement without implicitly replacing earlier answers. */
+export function renderRequirements(
+	input: string,
+	clarifications: readonly string[],
+): string {
+	return [
+		"# 本轮累计需求",
+		"后续回答默认追加；未再次提及不代表取消。仅用户明确要求替换或取消时调整对应项，其他需求继续有效。",
+		"需求互相冲突时先确认，不能自行选最新一轮覆盖全部内容；专家建议不能覆盖用户确认。",
+		`## 原始输入\n\n${input}`,
+		...clarifications.map(
+			(answer, index) => `## 第 ${index + 1} 轮补充\n\n${answer}`,
+		),
+	].join("\n\n");
 }
 
 /** Write the brief: request, goals, tokens and rules in one place that every later role reads. */
@@ -35,6 +52,8 @@ export async function writeBrief(
 		"",
 		`需求：${brief.input}`,
 		`交付目标：${brief.target}`,
+		"",
+		renderRequirements(brief.input, brief.clarifications ?? []),
 		"",
 		"## 设计 token",
 		"",

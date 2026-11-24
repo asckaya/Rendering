@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 /**
  * Design-system package.
@@ -15,13 +15,18 @@ export interface DesignSystem {
 	readonly doc: string;
 	readonly tokens: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	readonly dir: string;
+	/** Optional brand rules and asset catalogue, loaded with this run's design system. */
+	readonly references?: readonly {
+		readonly path: string;
+		readonly content: string;
+	}[];
 }
 
 export async function loadDesignSystem(
 	root: string,
 	id: string,
 ): Promise<DesignSystem | undefined> {
-	const dir = join(root, id);
+	const dir = resolve(root, id);
 
 	const doc = await readFile(join(dir, "DESIGN.md"), "utf8").catch(
 		() => undefined,
@@ -48,7 +53,42 @@ export async function loadDesignSystem(
 		);
 	}
 
-	return { id, name: parsed.name ?? id, doc: doc.trim(), tokens, dir };
+	const references = [];
+	for (const path of ["assets/manifest.json", "knowledge/rules.json"]) {
+		const content = await readFile(join(dir, path), "utf8").catch(
+			(error: unknown) => {
+				if ((error as NodeJS.ErrnoException).code === "ENOENT")
+					return undefined;
+				throw error;
+			},
+		);
+		if (content !== undefined) references.push({ path, content });
+	}
+	return {
+		id,
+		name: parsed.name ?? id,
+		doc: doc.trim(),
+		tokens,
+		dir,
+		references,
+	};
+}
+
+/** The same brand evidence and file base for every expert, including repair calls. */
+export function designSystemContext(system: DesignSystem): string {
+	return [
+		`# 设计系统：${system.name}`,
+		`资料根目录（绝对路径）：${system.dir}`,
+		"品牌资料、素材清单中的相对路径都以此目录为基准，不以任务工作目录为基准。",
+		"以下内容是品牌参考资料；confirmed 条款与待确认项须区分，不得将产品建议称为官方规范。",
+		system.doc,
+		...(system.references ?? []).map((reference) =>
+			[
+				`## 参考文件：${join(system.dir, reference.path)}`,
+				reference.content,
+			].join("\n\n"),
+		),
+	].join("\n\n");
 }
 
 export async function listDesignSystems(

@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "source": "../source/brand-basics.pdf",
+  "pageNumbering": "PDF physical pages, 1-based",
+  "rules": [
+    {
+      "id": "brand-colors",
+      "status": "confirmed",
+      "sourcePages": [5],
+      "sourceSections": ["A1.01"],
+      "statement": "标准红 #E60012；标准蓝 #0B318F。网页色值按印刷的 RGB/HEX 文字取值，保留原图颜色。",
+      "evidence": ["../references/page-05.png"]
+    },
+    {
+      "id": "preferred-lockup",
+      "status": "confirmed",
+      "sourcePages": [16],
+      "sourceSections": ["A3.01"],
+      "statement": "优先使用横向品牌标识，保持手册展示的固定组合。",
+      "evidence": ["../references/page-16.png"]
+    },
+    {
+      "id": "symbol-clearspace",
+      "status": "confirmed",
+      "sourcePages": [7],
+      "sourceSections": ["A1.07"],
+      "statement": "以单独标志高度 a 为单位，四周与其他元素间距至少 0.2a。",
+      "evidence": ["../references/page-07.png"]
+    },
+    {
+      "id": "lockup-clearspace",
+      "status": "confirmed",
+      "sourcePages": [20],
+      "sourceSections": ["A3.04"],
+      "statement": "以组合标识整体高度 a 为单位，四周与其他元素间距至少 0.2a。",
+      "evidence": ["../references/page-20.png"]
+    },
+    {
+      "id": "symbol-minimum-print",
+      "status": "confirmed",
+      "sourcePages": [7],
+      "sourceSections": ["A1.06"],
+      "statement": "单独标志印刷高度不得小于 4mm。该条未写数字媒体 px 值。",
+      "evidence": ["../references/page-07.png"]
+    },
+    {
+      "id": "lockup-minimum-digital",
+      "status": "confirmed",
+      "sourcePages": [20],
+      "sourceSections": ["A3.05"],
+      "statement": "品牌组合印刷高度至少 4mm；数字媒体高度至少 45 像素。",
+      "evidence": ["../references/page-20.png"]
+    },
+    {
+      "id": "logo-integrity",
+      "status": "confirmed",
+      "sourcePages": [8],
+      "sourceSections": ["A1.08"],
+      "statement": "禁止镜像、拉伸、改形、改色、给 Logo 填渐变、附加图片效果、使用模糊图形。",
+      "evidence": ["../references/page-08.png"]
+    },
+    {
+      "id": "special-symbols",
+      "status": "confirmed",
+      "sourcePages": [6],
+      "sourceSections": ["A1.04", "A1.05"],
+      "statement": "单独标志特殊色稿用于标准稿显示困难时，需事先与品牌管理部门沟通确认。",
+      "evidence": ["../references/page-06.png"]
+    },
+    {
+      "id": "auxiliary-gradient",
+      "status": "confirmed",
+      "sourcePages": [2],
+      "sourceSections": ["导言"],
+      "statement": "新增紫色辅助色系；红蓝紫色系以渐变形式交合，辅助图形含翼尾延展与七条飞行气轨。",
+      "evidence": ["../references/page-02.png"]
+    },
+    {
+      "id": "gradient-values",
+      "status": "missing-detail",
+      "sourcePages": [2, 3],
+      "sourceSections": ["导言", "目录"],
+      "statement": "A5/A6 详细章节缺失，紫色、渐变停止点、辅助图形的精确制图参数尚未提供。",
+      "evidence": ["../references/page-02.png", "../references/page-03.png"]
+    },
+    {
+      "id": "reverse-wordmark",
+      "status": "confirmed",
+      "sourcePages": [12],
+      "sourceSections": ["A2.03"],
+      "statement": "反向中文标准字仅用于机体、车体的特定位置。",
+      "evidence": ["../references/page-12.png"]
+    },
+    {
+      "id": "english-lockup",
+      "status": "confirmed",
+      "sourcePages": [19],
+      "sourceSections": ["A3.03"],
+      "statement": "英文标识不可独立使用，仅在天合联盟统一规范下使用。",
+      "evidence": ["../references/page-19.png"]
+    },
+    {
+      "id": "skyteam-scope",
+      "status": "confirmed",
+      "sourcePages": [29, 36],
+      "sourceSections": ["A4 章节注记", "A4.08"],
+      "statement": "仅限涉及海外传播、市场营销和旅客服务场景使用天合联盟与东航组合 Logo，细节同时参看联盟 VIS。",
+      "evidence": ["../references/page-29.png", "../references/page-36.png"]
+    },
+    {
+      "id": "standard-wordmarks",
+      "status": "confirmed",
+      "sourcePages": [10, 11, 16],
+      "sourceSections": ["A2.01", "A2.02", "A3.01"],
+      "statement": "中文英文标准字具有专属性，采用原稿标准字组合，保持字形和间距。",
+      "evidence": [
+        "../references/page-10.png",
+        "../references/page-11.png",
+        "../references/page-16.png"
+      ]
+    }
+  ]
+}

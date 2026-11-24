@@ -38,6 +38,27 @@ describe("structured questions", () => {
 		expect(parsed?.questions[1]?.options).toEqual(["旅客", "内部员工"]);
 	});
 
+	it("all choices stay multi even when the model requests exclusive radio", () => {
+		const parsed = parseQuestionForm(`<question-form id="scope">{"questions":[
+			{"id":"modules","label":"计算功能","type":"radio","options":["贷款","预算"]},
+			{"id":"audience","label":"使用者","type":"multi","options":["财务","管理层"]},
+			{"id":"logo","label":"是否使用标识","type":"radio","exclusive":true,"options":["是","否"]}
+		]}</question-form>`);
+		expect(parsed?.questions.map((question) => question.type)).toEqual([
+			"multi",
+			"multi",
+			"multi",
+		]);
+		if (parsed === undefined) throw new Error("parse failed");
+		expect(
+			renderAnswers(parsed, {
+				modules: "贷款\n预算",
+				audience: "财务\n管理层",
+				logo: "是",
+			}),
+		).toContain("贷款\n预算");
+	});
+
 	it("no form or broken JSON returns undefined", () => {
 		expect(parseQuestionForm("就是一段普通回复")).toBeUndefined();
 		expect(
@@ -219,7 +240,7 @@ describe("clarification and caching inside the workflow", () => {
 		});
 
 		expect(asked).toHaveLength(1);
-		expect(result.state.consultation.join("")).toContain("促成预订");
+		expect(result.state.clarifications.join("")).toContain("促成预订");
 		expect(result.state.promptFingerprint?.hash).toHaveLength(16);
 		expect(events).toContain("prompt:cache");
 	});

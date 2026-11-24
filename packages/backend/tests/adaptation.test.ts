@@ -175,9 +175,15 @@ describe("IT standard pack", () => {
 		expect(spec?.rules.length).toBeGreaterThan(0);
 
 		// The shipped pack reports rather than blocks: style clauses stay advisory until a project raises them.
-		const gradient = spec?.rules.find((rule) => rule.kind === "no-gradient");
-		expect(gradient && effectiveLevel(gradient)).toBe("warn");
-		expect(gradient && basisOf(gradient)).toContain("VIS");
+		const accessibility = spec?.rules.find((rule) => rule.kind === "axe");
+		expect(accessibility && effectiveLevel(accessibility)).toBe("warn");
+		expect(accessibility && basisOf(accessibility)).toContain("WCAG");
+		// The supplied VIS explicitly describes auxiliary gradients on PDF page 2.
+		expect(spec?.rules.some((rule) => rule.kind === "no-gradient")).toBe(false);
+		const glass = spec?.rules.find(
+			(rule) => rule.kind === "no-backdrop-filter",
+		);
+		expect(glass?.provenance.status).toBe("provisional");
 	});
 
 	it("a provisional rule can never fail the delivery", async () => {

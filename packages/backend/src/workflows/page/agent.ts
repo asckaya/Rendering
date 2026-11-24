@@ -5,6 +5,7 @@ import type {
 import {
 	type Answers,
 	parseQuestionForm,
+	QUESTION_GUIDANCE,
 	type QuestionForm,
 	renderAnswers,
 } from "../../core/run/questions";
@@ -71,7 +72,11 @@ export async function consult(
 	signal: AbortSignal | undefined,
 	ask: Ask | undefined,
 ): Promise<AgentReply> {
-	const first = await consume(runtime, request, emit, signal, {
+	const clarifiedRequest = {
+		...request,
+		prompt: [request.prompt, QUESTION_GUIDANCE].join("\n\n---\n\n"),
+	};
+	const first = await consume(runtime, clarifiedRequest, emit, signal, {
 		allowEmpty: true,
 	});
 	const form = ask === undefined ? undefined : parseQuestionForm(first);
@@ -84,7 +89,10 @@ export async function consult(
 		runtime,
 		{
 			...request,
-			prompt: [request.prompt, `# 用户回答\n\n${rendered}`].join("\n\n---\n\n"),
+			prompt: [
+				clarifiedRequest.prompt,
+				`# 本轮补充回答（与此前需求一并执行）\n\n${rendered}`,
+			].join("\n\n---\n\n"),
 		},
 		emit,
 		signal,
