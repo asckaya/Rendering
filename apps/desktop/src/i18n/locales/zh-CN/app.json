@@ -95,7 +95,7 @@
     "viewProcess": "查看协作过程",
     "stepsCompleted": "{{count}} 个步骤已完成",
     "stepsDoneTime": "{{count}} 个步骤 · {{time}}",
-    "expertsDone": "专家团队已完成协作",
+    "expertsWorking": "专家团队正在协作",
     "waitingSelection": "等待你的选择",
     "queued": "已加入项目队列",
     "toolCalls": "{{count}} 次工具调用",
@@ -251,7 +251,8 @@
     "interrupted": "已中断",
     "demoLive": "进行中的协作演示",
     "demoLiveHint": "示例事件回放，不会调用模型。",
-    "replay": "回放协作过程"
+    "replay": "回放协作过程",
+    "notCompleted": "未完成"
   },
   "documents": {
     "designTitle": "设计语言",
@@ -265,5 +266,28 @@
     "typography": "字体与排版",
     "spacing": "空间与节奏",
     "radius": "圆角语言"
+  },
+  "steps": {
+    "classify": "识别任务",
+    "match-skills": "智能匹配技能",
+    "route-demand": "需求分流",
+    "discover": "澄清需求",
+    "assemble": "装配规则",
+    "plan": "建立协作账本",
+    "brief": "写任务说明",
+    "ux": "结构：信息架构与流程",
+    "ui": "视觉：细化到规格",
+    "spec": "固化设计源",
+    "implement": "生成页面代码",
+    "rework": "按意见返工局部",
+    "scaffold": "准备工程",
+    "build": "构建",
+    "compose": "合成页面",
+    "verify": "规范校验",
+    "verify-browser": "浏览器校验",
+    "review": "专家复核",
+    "critique": "评审团",
+    "refine": "按检查返工",
+    "deliver": "交付"
   }
 }

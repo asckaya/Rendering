@@ -1,7 +1,12 @@
 import type { AgentRequest } from "../../core/agents/agent-runtime";
 import type { Tokens } from "../../core/design/design-tokens";
 import { entryOf, type Target } from "../../core/design/target";
-import { type Check, type Finding, runChecks } from "../../core/run/checks";
+import {
+	type Check,
+	type Finding,
+	mergeFindings,
+	runChecks,
+} from "../../core/run/checks";
 import { appendNote, isStuck, updateTask } from "../../core/run/ledger";
 import { buildReport } from "../../core/run/report";
 import type { StepContext } from "../../core/run/workflow-step";
@@ -58,11 +63,18 @@ export async function refine(
 			evidence: message.slice(0, 200),
 		};
 	} finally {
-		// Repair changed artifacts: verdicts and the ledger must be re-aligned at the end.
-		ctx.state.findings = [
+		// Repair changed artifacts: the check verdicts must be re-aligned at the end. Findings that
+		// came from an agent (review, critique) are kept — nobody re-asked that expert after the
+		// repair, so dropping them would report "fixed" without evidence.
+		const fresh = [
 			...(await runChecks(checks, ctx.state)),
 			...(interrupted ? [interrupted] : []),
 		];
+		ctx.state.findings = mergeFindings(
+			ctx.state.findings,
+			fresh,
+			fresh.map((finding) => finding.check),
+		);
 		ctx.state.report = buildReport(ctx.state.findings);
 
 		await updateTask(ctx.workspace, agents.designer, {
@@ -149,6 +161,8 @@ async function refineRounds(
 					write: [entryOf(target) ?? "src/"],
 					extra: [
 						`你只负责修这些问题：${findings.map((finding) => finding.message).join("；")}`,
+						// A repair round that only inspects leaves the page exactly as it was.
+						"动手顺序：先改（write/edit）再验；这一轮不要只做检查，检查完不落盘等于没做。",
 					],
 				}),
 				tools: WRITE_TOOLS,
@@ -169,10 +183,12 @@ async function refineRounds(
 		);
 		const browserFindings = await runBrowser(ctx.state, ctx.workspace);
 
-		ctx.state.findings = [
-			...(await runChecks(checks, ctx.state)),
-			...browserFindings,
-		];
+		const fresh = [...(await runChecks(checks, ctx.state)), ...browserFindings];
+		ctx.state.findings = mergeFindings(
+			ctx.state.findings,
+			fresh,
+			fresh.map((finding) => finding.check),
+		);
 		ctx.state.report = buildReport(ctx.state.findings);
 
 		const stillFailing = ctx.state.findings.filter(

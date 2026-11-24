@@ -1,13 +1,25 @@
 import type {
   ActiveRun,
   ArtifactInfo,
+  ExpertInfo,
   ArtifactManifest as Manifest,
   RenderingEvent,
   RunRecord,
+  SkillInfo,
   TaskOptions,
+  ThemeInfo,
+  WorkflowSpec,
 } from '@rendering/backend/contracts';
 
-export type { ActiveRun, RenderingEvent, RunRecord, TaskOptions };
+export type {
+  ActiveRun,
+  ExpertInfo,
+  RenderingEvent,
+  RunRecord,
+  SkillInfo,
+  TaskOptions,
+  WorkflowSpec,
+};
 export type ComposerActivity = 'idle' | 'submitting' | 'running' | 'stopping' | 'demo';
 export type StreamEvent =
   | RenderingEvent
@@ -23,42 +35,12 @@ export interface ArtifactScope {
   type: 'runs' | 'projects';
   id: string;
 }
-export interface Expert {
-  id: string;
-  title: string;
-  brief: string;
-  /** Role contract from config/experts/<id>/AGENTS.md; null when the expert has none. */
-  instructions?: string | null;
-  model: string | null;
-  skills: string[];
-  mcp: string[];
-}
-
-export interface SkillInfo {
-  name: string;
-  description: string;
-}
-export interface WorkflowInfo {
-  id: string;
-  title: string;
-  description: string;
-  steps: {
-    id: string;
-    title: string;
-    kind: string;
-    enabled: boolean;
-    role?: string;
-    roles?: string[];
-  }[];
-}
+/** The four catalogs the header reads, merged into the shape the panels render. */
 export interface Metadata {
-  experts: Expert[];
+  experts: ExpertInfo[];
   skills: SkillInfo[];
-  workflows: WorkflowInfo[];
-  themes: { id: string; name: string }[];
-}
-declare global {
-  interface Window {}
+  workflows: WorkflowSpec[];
+  themes: ThemeInfo[];
 }
 
 export function download(name: string, contents: string | Uint8Array, type = 'text/plain') {

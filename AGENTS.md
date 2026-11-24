@@ -1,6 +1,6 @@
 # Rendering development conventions
 
-These rules apply to the whole repository. Read [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) for the desktop app and [packages/backend/AGENTS.md](packages/backend/AGENTS.md) for the backend. The product UI baseline is [design/ui-spec.md](design/ui-spec.md); task tracking lives in [design/ui-review.md](design/ui-review.md). Distinguish what the spec targets from what the code currently does — a document existing is not proof a feature works.
+These rules apply to the whole repository. Read [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) for the desktop app and [packages/backend/AGENTS.md](packages/backend/AGENTS.md) for the backend. The product UI baseline is [design/ui-spec.md](design/ui-spec.md); current client state and open work live in [design/ui-review.md](design/ui-review.md). Distinguish what the spec targets from what the code currently does — a document existing is not proof a feature works.
 
 ## Product and architecture
 

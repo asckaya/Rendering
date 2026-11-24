@@ -90,12 +90,14 @@ export function pageChecks(
 					],
 		),
 
+		// A static page is delivered as a document. When the designer wrote nothing, the pipeline
+		// ships the bare envelope — that is a missing deliverable, not a suggestion.
 		check<PageState>("workspace-build", "工作目录有构建产物", ({ experts }) =>
 			experts.built === undefined
 				? [
 						{
 							check: "工作目录有构建产物",
-							level: "warn",
+							level: "fail",
 							owner: designerRole,
 							message: "没有可运行的完整页面产物，用的是最小信封",
 							evidence: "期望专家在交付目标约定的位置产出完整文档",
@@ -105,10 +107,46 @@ export function pageChecks(
 						{
 							check: "工作目录有构建产物",
 							level: "pass",
-							message: `采用工作目录产物 ${experts.built}`,
+							// "reply" is not a path: the expert answered with the document instead of writing it.
+							message:
+								experts.built === "reply"
+									? "采用专家回复中的完整文档"
+									: `采用工作目录产物 ${experts.built}`,
 						},
 					],
 		),
+
+		// Structure and viewport can both pass on an empty shell. What a reader sees is the point,
+		// so require real copy before calling a page delivered.
+		check<PageState>("page-content", "页面有实质内容", ({ html }) => {
+			const text = html
+				.replace(/<script\b[\s\S]*?<\/script>/giu, " ")
+				.replace(/<style\b[\s\S]*?<\/style>/giu, " ")
+				.replace(/<[^>]+>/gu, " ")
+				.replace(/\s+/gu, " ")
+				.trim();
+			const title = /<title>([^<]*)<\/title>/iu.exec(html)?.[1]?.trim() ?? "";
+
+			// Only the reader-visible copy decides this: an envelope with a placeholder title is the
+			// fallback for a reply that carried no document, so it fails on the text alone.
+			return text.length >= 200
+				? [
+						{
+							check: "页面有实质内容",
+							level: "pass",
+							message: `可见文本 ${text.length} 字 · 标题「${title || "缺失"}」`,
+						},
+					]
+				: [
+						{
+							check: "页面有实质内容",
+							level: "fail",
+							owner: designerRole,
+							message: "页面只有骨架，没有实际内容",
+							evidence: `可见文本 ${text.length} 字 · 标题「${title || "缺失"}」`,
+						},
+					];
+		}),
 
 		check<PageState>("expert-contract", "专家产出符合职责", ({ experts }) => {
 			const findings: Finding[] = [];

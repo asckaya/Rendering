@@ -36,9 +36,22 @@ export function step<S>(
 	id: string,
 	title: string,
 	run: (context: StepContext<S>) => Promise<void>,
-	options: { readonly optional?: boolean } = {},
+	options: {
+		readonly optional?: boolean;
+		/**
+		 * Dynamic skip: a non-empty value leaves the step unrun and records why. Used instead of an
+		 * `if (!needed) return;` inside the body, which reports a green check for work nobody did.
+		 */
+		readonly when?: (state: S) => string | undefined;
+	} = {},
 ): Step<S> {
-	return { id, title, run, optional: options.optional ?? false };
+	const built: Step<S> = {
+		id,
+		title,
+		run,
+		optional: options.optional ?? false,
+	};
+	return options.when === undefined ? built : { ...built, when: options.when };
 }
 
 /**

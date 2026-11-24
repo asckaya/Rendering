@@ -56,10 +56,11 @@ export function previewHeaders(
 	name: string,
 	origin: string,
 	immutable: boolean,
+	allowOrigin: string,
 ) {
 	return {
 		"content-type": mimeOf(name),
-		"access-control-allow-origin": "*",
+		"access-control-allow-origin": allowOrigin,
 		"x-content-type-options": "nosniff",
 		"cache-control": immutable
 			? "private, max-age=31536000, immutable"

@@ -150,7 +150,7 @@ The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532)
 ## Documentation
 
 - Client spec (visual and interaction baseline): [design/ui-spec.md](design/ui-spec.md)
-- Work packages, verification log and open work: [design/ui-review.md](design/ui-review.md)
+- Client state, verification and open work: [design/ui-review.md](design/ui-review.md)
 - Brand assets: [design/brand/README.md](design/brand/README.md)
 - Configuration layers (principles / standards / checks): [config/README.md](config/README.md)
 - Workflow configuration: [config/workflows/README.md](config/workflows/README.md)

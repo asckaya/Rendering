@@ -1,6 +1,6 @@
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, win32 } from "node:path";
-import { zipSync } from "fflate";
+import { zip } from "fflate";
 
 export type ArtifactKind = "html" | "json" | "markdown" | "asset" | "archive";
 
@@ -63,7 +63,9 @@ export async function collectBundleArtifacts(
 	return artifacts;
 }
 
-export function archiveArtifacts(artifacts: readonly Artifact[]): Artifact {
+export async function archiveArtifacts(
+	artifacts: readonly Artifact[],
+): Promise<Artifact> {
 	const files: Record<string, Uint8Array> = Object.create(null);
 	for (const artifact of artifacts) {
 		assertArtifactName(artifact.name);
@@ -71,11 +73,13 @@ export function archiveArtifacts(artifacts: readonly Artifact[]): Artifact {
 			throw new Error(`产物文件名重复：${artifact.name}`);
 		files[artifact.name] = artifactBytes(artifact);
 	}
-	return {
-		name: "project.zip",
-		kind: "archive",
-		contents: zipSync(files, { level: 6 }),
-	};
+	// Compression runs off the event loop; a bundle with images must not stall the run.
+	const contents = await new Promise<Uint8Array>((resolve, reject) =>
+		zip(files, { level: 6 }, (error, data) =>
+			error ? reject(error) : resolve(data),
+		),
+	);
+	return { name: "project.zip", kind: "archive", contents };
 }
 
 /** A delivery is a set of written files. The name is the path, and it may not escape. */

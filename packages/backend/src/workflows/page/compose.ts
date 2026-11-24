@@ -39,13 +39,15 @@ export async function composePage(
 		return;
 	}
 
-	const body =
-		state.experts[designerRole] ??
-		Object.entries(state.experts)
-			.filter(([role]) => role !== "rules" && role !== "built")
-			.map(([, value]) => value)
-			.filter((value) => value.includes("<"))
-			.join("\n");
+	// A page is markup. Narration that happens to sit in the transcript is not a document: composing it
+	// into <body> would put prose behind a normal-looking delivery check and ship a blank page.
+	const markup = (value: string): boolean =>
+		/<(section|div|main|header|footer|nav|article|aside|h1|h2|ul|p)\b/iu.test(
+			value,
+		);
+	const body = [state.experts[designerRole] ?? ""]
+		.filter((value) => markup(value))
+		.join("\n");
 
 	state.html = envelope(body, toCssVariables(tokens));
 

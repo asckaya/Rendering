@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-main/
 out/
+*.tsbuildinfo
 
 # Local state and runtime data
 .rendering/

@@ -12,6 +12,35 @@ import type { RunStore, RunSummary } from "../core/run/run-store";
 import type { Snapshot } from "./artifact-service";
 import type { RunOutcome } from "./rendering-service";
 
+/**
+ * The workspace is one run's scratch area, but the ledger, the project file and the delivered
+ * page are shared by every run in the project. Leftovers outside that set belong to an earlier
+ * run: a stage that this run skipped would otherwise read the previous run's structure or spec
+ * as if it were its own.
+ */
+async function clearRunOutputs(
+	workspace: string,
+	artifactsDir: string,
+): Promise<void> {
+	const retained = new Set([
+		basename(artifactsDir),
+		"delivery.json",
+		"ledger",
+		"project.json",
+	]);
+	for (const entry of await readdir(workspace))
+		if (!retained.has(entry))
+			await rm(join(workspace, entry), { recursive: true, force: true });
+}
+
+/** A new run must not inherit the previous run's design documents or build output. */
+export function resetWorkspace(
+	workspace: string,
+	artifactsDir: string,
+): Promise<void> {
+	return clearRunOutputs(workspace, artifactsDir);
+}
+
 /** Files, immutable snapshot and database commit precede the only completion event. */
 export async function deliverRun(input: {
 	id: string;
@@ -41,7 +70,7 @@ export async function deliverRun(input: {
 				join(workspace, result.state.artifactDir),
 			)),
 		);
-	artifacts.push(archiveArtifacts(artifacts));
+	artifacts.push(await archiveArtifacts(artifacts));
 	const snapshotArtifacts = join(snapshotDir, "artifacts");
 	const delivery = await writeArtifacts(snapshotArtifacts, artifacts);
 	const metadata: Snapshot = {
@@ -80,17 +109,8 @@ export async function deliverRun(input: {
 			path: join(snapshotArtifacts, file.name),
 		})),
 	);
-	if (input.keepWorkspace === false) {
-		const retained = new Set([
-			basename(artifactsDir),
-			"delivery.json",
-			"ledger",
-			"project.json",
-		]);
-		for (const entry of await readdir(workspace))
-			if (!retained.has(entry))
-				await rm(join(workspace, entry), { recursive: true, force: true });
-	}
+	if (input.keepWorkspace === false)
+		await clearRunOutputs(workspace, artifactsDir);
 	store.finish(id, { endedAt: Date.now(), durationMs: result.ms, summary });
 	bus.emit({
 		type: "run:done",

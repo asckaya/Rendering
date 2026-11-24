@@ -17,9 +17,12 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '../lib/format';
+import { hasCaptionOverlay, isMacShell } from '../lib/shell';
 import { cn } from '../lib/utils';
 import type { RunRecord } from '../types';
+import type { PageName } from '../useSurface';
 import { BrandMark as Mark } from './BrandMark';
+import type { OverlayName } from './Overlay';
 import { IconButton, Kbd } from './ui';
 import { LanguageSwitcher } from './ui/LanguageSwitcher';
 
@@ -73,10 +76,10 @@ interface Props {
   drawer: boolean;
   demo: boolean;
   loading: boolean;
-  activePage?: 'experts' | 'workflow' | 'library' | null;
+  activePage: PageName;
   onSelect: (id: string | null) => void;
   onToggle: () => void;
-  onOverlay: (name: 'commands' | 'experts' | 'workflow' | 'settings' | 'project') => void;
+  onOverlay: (name: OverlayName) => void;
   onNewInProject: (project: string) => void;
   onDemo: () => void;
   onExitDemo: () => void;
@@ -182,7 +185,14 @@ export function Sidebar({
       )}
       aria-label={t('nav.projects')}
     >
-      <div className={cn('flex shrink-0 items-center justify-between gap-2 px-4 pb-5 pt-5')}>
+      {/* In the desktop shell this row shares the title bar with the traffic lights, so it is
+          the same height as the workspace header and leaves them their corner. */}
+      <div
+        className={cn(
+          'drag-region flex shrink-0 items-center justify-between gap-1.5',
+          isMacShell ? 'h-12 pr-4 pl-[84px]' : hasCaptionOverlay ? 'h-12 px-4' : 'px-4 pb-5 pt-5',
+        )}
+      >
         <button
           type="button"
           className="no-drag flex min-w-0 items-center gap-2 rounded-md py-1 pr-1 text-label font-semibold tracking-[-0.01em]"
@@ -192,8 +202,14 @@ export function Sidebar({
           <span className="text-accent">
             <Mark size={24} />
           </span>
-          <span className="truncate text-section font-semibold tracking-tight">
-            Rendering<span className="ml-1 text-accent">.</span>
+          <span
+            className={cn(
+              'truncate font-semibold tracking-tight',
+              // The window buttons take the left of this row, so the wordmark gives up a step.
+              isMacShell ? 'text-label' : 'text-section',
+            )}
+          >
+            Rendering<span className="text-accent">.</span>
           </span>
         </button>
         <IconButton

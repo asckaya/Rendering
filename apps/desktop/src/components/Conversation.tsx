@@ -272,7 +272,7 @@ export function Conversation({
               ? t('conversation.waitingAnswer')
               : record.status === 'queued'
                 ? t('conversation.queued')
-                : t('conversation.expertsDone');
+                : t('conversation.expertsWorking');
 
   // While the reader stays at the bottom, new content and late layout (dock measurement, fonts)
   // keep the latest state in view. Scrolling up releases the follow until they return.
@@ -520,9 +520,11 @@ export function Conversation({
                 >
                   <RotateCcw size={13} />
                 </IconButton>
-                <span className="ml-1.5 text-micro text-muted">
-                  {duration(record.durationMs, t)}
-                </span>
+                {record.durationMs === null ? null : (
+                  <span className="ml-1.5 text-micro text-muted">
+                    {duration(record.durationMs, t)}
+                  </span>
+                )}
               </div>
             ) : null}
             {copyError ? (

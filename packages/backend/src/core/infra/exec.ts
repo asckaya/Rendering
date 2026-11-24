@@ -8,13 +8,16 @@ export interface RunOptions {
 	readonly signal?: AbortSignal;
 }
 
+/** Enough for any real log tail; the rest is dropped instead of growing the heap. */
+const OUTPUT_LIMIT = 256 * 1024;
+
 /**
  * Run one command in a directory.
  *
  * Three details, all learned the hard way:
  * - `detached` gives its own process group, so a timeout kills the group and leaves no orphans
  * - listen for `error`, so failures like a missing bash settle the promise instead of hanging
- * - return the last 800 characters, keeping long logs out of the context
+ * - keep a bounded tail of the output, so one noisy command cannot exhaust memory
  */
 export function run(
 	command: string,
@@ -32,14 +35,21 @@ export function run(
 			detached: true,
 		});
 
+		// Decode on the stream, so a chunk boundary never splits a multi-byte character.
+		child.stdout.setEncoding("utf8");
+		child.stderr.setEncoding("utf8");
+
 		let output = "";
+		let dropped = 0;
 		let settled = false;
+		let onAbort: (() => void) | undefined;
 
 		const finish = (error: Error | undefined, value?: string) => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
-			resolved.signal?.removeEventListener("abort", () => undefined);
+			if (onAbort !== undefined)
+				resolved.signal?.removeEventListener("abort", onAbort);
 			if (error) reject(error);
 			else resolve(value ?? "");
 		};
@@ -59,14 +69,18 @@ export function run(
 			finish(new Error(`命令超时（${Math.round(limit / 1000)}s）：${command}`));
 		}, limit);
 
-		child.stdout.on("data", (chunk: Buffer) => {
-			output += chunk.toString();
-		});
-		child.stderr.on("data", (chunk: Buffer) => {
-			output += chunk.toString();
-		});
+		const collect = (chunk: string) => {
+			output += chunk;
+			// Trim only past twice the limit: amortised, and the tail stays intact.
+			if (output.length > OUTPUT_LIMIT * 2) {
+				dropped += output.length - OUTPUT_LIMIT;
+				output = output.slice(-OUTPUT_LIMIT);
+			}
+		};
+		child.stdout.on("data", collect);
+		child.stderr.on("data", collect);
 
-		const onAbort = () => {
+		onAbort = () => {
 			kill("SIGKILL");
 			finish(new Error(`命令被取消：${command}`));
 		};
@@ -81,10 +95,12 @@ export function run(
 		});
 
 		child.on("close", (code) => {
-			if (code === 0) finish(undefined, output);
+			const text =
+				dropped === 0 ? output : `…（已省略前 ${dropped} 字符）\n${output}`;
+			if (code === 0) finish(undefined, text);
 			else
 				finish(
-					new Error(`命令失败（${code}）：${command}\n${output.slice(-800)}`),
+					new Error(`命令失败（${code}）：${command}\n${text.slice(-800)}`),
 				);
 		});
 	});

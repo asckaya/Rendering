@@ -27,7 +27,7 @@ describe('collaboration activity', () => {
     ]);
     expect(activities[0].text).toBe('Color system');
     expect(activities[0].terminal).toBeUndefined();
-    expect(activities[1].tools).toEqual(['browser']);
+    expect(activities[1].tools).toEqual([{ name: 'browser' }]);
     expect(activities[1].terminal?.type).toBe('step:done');
   });
   it('separates restarted steps and never interprets transport or run failure as step completion', () => {

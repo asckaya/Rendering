@@ -6,6 +6,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import { createSerialQueue } from "../../utils/serial";
 
 /**
  * Ledger: the single shared state for multi-agent collaboration.
@@ -125,19 +126,10 @@ export async function readTasks(
 }
 
 /** One lock per workspace: tasks.json is read-modify-write, so concurrency overwrites. */
-const locks = new Map<string, Promise<unknown>>();
+const locks = createSerialQueue();
 
-async function withLock<T>(
-	workspace: string,
-	task: () => Promise<T>,
-): Promise<T> {
-	const previous = locks.get(workspace) ?? Promise.resolve();
-	const next = previous.then(task, task);
-	locks.set(
-		workspace,
-		next.catch(() => undefined),
-	);
-	return next;
+function withLock<T>(workspace: string, task: () => Promise<T>): Promise<T> {
+	return locks.run(workspace, task);
 }
 
 /** Mark a task state; only the orchestrator and the owning role write it, race-free. */

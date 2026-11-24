@@ -157,6 +157,38 @@ describe("real task control", () => {
 		expect(store.get("old-running")?.status).toBe("running");
 	});
 
+	it("a run that fails or is cancelled still records how long it took", async () => {
+		const { store } = await application();
+		store.create({
+			id: "failed",
+			project: "demo",
+			workflow: "page",
+			input: "失败的任务",
+			startedAt: 1_000,
+		});
+		store.fail("failed", { endedAt: 4_500, error: "模型网关不可达" });
+		store.create({
+			id: "cancelled",
+			project: "demo",
+			workflow: "page",
+			input: "取消的任务",
+			startedAt: 2_000,
+		});
+		store.cancel("cancelled", { endedAt: 3_000, error: "运行已取消" });
+
+		// The transcript prints the duration of a finished run; a terminal run without one reads
+		// as still running.
+		expect(store.get("failed")).toMatchObject({
+			status: "failed",
+			endedAt: 4_500,
+			durationMs: 3_500,
+		});
+		expect(store.get("cancelled")).toMatchObject({
+			status: "cancelled",
+			durationMs: 1_000,
+		});
+	});
+
 	it("cancelling a running task waits for the workflow and keeps cancelRequested meanwhile", async () => {
 		const { app, store } = await application();
 		control.abortable = false;

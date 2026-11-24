@@ -33,6 +33,7 @@ export type {
 export type { TraceEntry } from "./core/run/workflow";
 export type { StepSpec, WorkflowSpec } from "./core/run/workflow-spec";
 export type { SkillMeta } from "./core/skills/skill-schema";
+export type { ExpertInfo, SkillInfo, ThemeInfo } from "./modes/http/catalog";
 export type {
 	ArtifactInfo,
 	ArtifactManifest,
