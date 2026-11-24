@@ -27,12 +27,13 @@ import { type RunResult, runWorkflow } from "../core/run/workflow";
 import { loadWorkflowSpec } from "../core/run/workflow-spec";
 import { loadSkillRoots, type Skill } from "../core/skills/skill-registry";
 import { channel } from "../utils/channel";
+import { type EventLog, eventLogFromEnv } from "../utils/event-log";
 import { createLogger } from "../utils/log";
 import { redact } from "../utils/redact";
 import { type PageState, pageWorkflow } from "../workflows/page/index";
 import { createArtifactService } from "./artifact-service";
 import { prepareElementFeedback } from "./element-feedback";
-import { deliverRun } from "./run-delivery";
+import { deliverRun, resetWorkspace } from "./run-delivery";
 import {
 	type TaskOptions,
 	taskConfiguration,
@@ -126,8 +127,10 @@ export interface Rendering {
 export async function createRendering(input: {
 	config: RenderingConfig;
 	store: RunStore;
+	eventLog?: EventLog;
 }): Promise<Rendering> {
 	const { config, store } = input;
+	const eventLog = input.eventLog ?? eventLogFromEnv();
 	const logger = createLogger("run");
 	const artifacts = createArtifactService(config, store);
 	const skills = await loadSkillRoots(config.skillRoots);
@@ -303,6 +306,7 @@ export async function createRendering(input: {
 			active.set(id, control);
 			bus.subscribe((event) => {
 				stream.push(event);
+				eventLog?.record(id, event);
 				// Streaming deltas serve live rendering only and are not persisted: hundreds of KB per run, and replay does not need them.
 				if (event.type !== "agent:delta") store.appendEvent(id, event);
 			});
@@ -402,6 +406,9 @@ export async function createRendering(input: {
 
 				try {
 					signal.throwIfAborted();
+					// The run owns its scratch files: nothing from the previous run may be read as
+					// this run's structure, spec or delivery.
+					await resetWorkspace(project.dir, project.artifactsDir);
 					const feedbackContext = task.feedback?.length
 						? await prepareElementFeedback({
 								feedback: task.feedback,
@@ -569,8 +576,11 @@ export async function createRendering(input: {
 			if (closing) return closing;
 			for (const control of active.values())
 				control.controller.abort(new RunCancelled());
-			closing = Promise.allSettled([...running, ...preparing]).then(() =>
-				store.close(),
+			closing = Promise.allSettled([...running, ...preparing]).then(
+				async () => {
+					await eventLog?.close();
+					return store.close();
+				},
 			);
 			return closing;
 		},

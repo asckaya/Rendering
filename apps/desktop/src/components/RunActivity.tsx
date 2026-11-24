@@ -94,7 +94,9 @@ export function RunActivity({
         <div className="min-w-0 flex-1">
           <h3 className="text-label font-medium">{heading}</h3>
           <p className="mt-0.5 text-micro text-muted">
-            {t('activity.completed', { count: completed })}
+            {completed === 0 && !live && view.record.status === 'failed'
+              ? t('activity.notCompleted')
+              : t('activity.completed', { count: completed })}
             {replay === null && view.record.durationMs
               ? ` · ${duration(view.record.durationMs, t)}`
               : ''}
@@ -173,7 +175,11 @@ export function RunActivity({
                         <CircleDashed size={12} />
                       )}
                     </span>
-                    <span className="min-w-0 flex-1 font-medium text-foreground">{item.title}</span>
+                    {/* A step is identified by its id, so the client owns the label: the server
+                        title stays as the fallback for ids this build does not know. */}
+                    <span className="min-w-0 flex-1 font-medium text-foreground">
+                      {t(`steps.${item.step}`, { defaultValue: item.title })}
+                    </span>
                     <span
                       className={cn(
                         'shrink-0 text-micro',
@@ -184,6 +190,11 @@ export function RunActivity({
                         ? duration(item.terminal.ms, t)
                         : status}
                     </span>
+                    {skipped ? (
+                      <span className="hidden max-w-[42%] shrink-0 truncate text-micro text-muted sm:block">
+                        {item.terminal?.type === 'step:skip' ? item.terminal.reason : ''}
+                      </span>
+                    ) : null}
                     <ChevronDown
                       size={12}
                       className="shrink-0 text-muted transition-transform group-open/activity:rotate-180"
@@ -209,12 +220,19 @@ export function RunActivity({
                           <ChevronDown size={11} />
                         </summary>
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          {item.tools.map((name, index) => (
+                          {item.tools.map((tool, index) => (
                             <code
-                              key={`${name}-${index}`}
-                              className="rounded-md border border-hairline bg-workspace px-2 py-1 font-mono text-micro text-muted"
+                              key={`${tool.name}-${index}`}
+                              className={cn(
+                                'rounded-md border border-hairline bg-workspace px-2 py-1 font-mono text-micro',
+                                tool.ok === false ? 'text-danger' : 'text-muted',
+                              )}
+                              title={tool.target}
                             >
-                              {name}
+                              {tool.name}
+                              {tool.target ? (
+                                <span className="text-muted/70"> · {tool.target}</span>
+                              ) : null}
                             </code>
                           ))}
                         </div>

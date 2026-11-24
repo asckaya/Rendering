@@ -1,4 +1,4 @@
-import type { Expert, Metadata, RenderingEvent, RunView } from './types';
+import type { ExpertInfo, Metadata, RenderingEvent, RunView } from './types';
 
 const steps = [
   ['classify', '识别页面类型', 1200],
@@ -110,11 +110,12 @@ export const demoQuestion: RunView = {
     },
   ],
 };
-const demoExperts: Expert[] = [
+const demoExperts: ExpertInfo[] = [
   {
     id: 'brand-vis',
     title: '品牌视觉专家',
     brief: '把品牌语言转化成统一的色彩、字体与视觉规范。',
+    instructions: null,
     model: 'qwen',
     skills: ['extract-design-system', 'frontend-design'],
     mcp: [],
@@ -123,6 +124,7 @@ const demoExperts: Expert[] = [
     id: 'page-designer',
     title: '界面设计专家',
     brief: '从信息架构到页面实现，让想法成为可以使用的界面。',
+    instructions: null,
     model: 'qwen',
     skills: ['frontend-design', 'web-artifacts-builder'],
     mcp: [],
@@ -131,6 +133,7 @@ const demoExperts: Expert[] = [
     id: 'page-checker',
     title: '设计评审专家',
     brief: '检查视觉一致性、响应式布局与可访问性。',
+    instructions: null,
     model: 'qwen',
     skills: ['webapp-testing'],
     mcp: [],
@@ -152,15 +155,13 @@ export const demoMetadata: Metadata = {
       steps: steps.map(([id, title]) => ({
         id,
         title,
-        kind: 'demo',
+        kind: 'internal',
         enabled: true,
-        roles: ['design', 'spec'].includes(id)
-          ? ['brand-vis']
+        role: ['design', 'spec'].includes(id)
+          ? 'brand-vis'
           : ['implement', 'refine'].includes(id)
-            ? ['page-designer']
-            : ['review', 'verify-browser'].includes(id)
-              ? ['page-checker']
-              : undefined,
+            ? 'page-designer'
+            : 'page-checker',
       })),
     },
   ],

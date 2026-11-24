@@ -14,7 +14,7 @@ import {
 } from "../src/core/run/workflow";
 import { step } from "../src/core/run/workflow-step";
 import { createArtifactService } from "../src/services/artifact-service";
-import { deliverRun } from "../src/services/run-delivery";
+import { deliverRun, resetWorkspace } from "../src/services/run-delivery";
 import { initialPageState, type PageState } from "../src/workflows/page/state";
 import { fakeRuntime } from "./support/fake-runtime";
 
@@ -67,6 +67,35 @@ async function setup() {
 		bus,
 	};
 }
+describe("resetWorkspace", () => {
+	it("drops one run's scratch files and keeps the project's shared record", async () => {
+		const root = await mkdtemp(join(tmpdir(), "wb-reset-"));
+		roots.push(root);
+		const workspace = join(root, "demo");
+		const artifacts = join(workspace, "artifacts");
+		await mkdir(join(workspace, "design"), { recursive: true });
+		await mkdir(join(workspace, "ledger"), { recursive: true });
+		await mkdir(artifacts, { recursive: true });
+		await writeFile(join(workspace, "design", "ux.md"), "# 拾光咖啡");
+		await writeFile(join(workspace, "spec.json"), "{}");
+		await writeFile(join(workspace, "page.html"), "<html></html>");
+		await writeFile(join(workspace, "ledger", "tasks.json"), "[]");
+		await writeFile(join(artifacts, "index.html"), "<html></html>");
+		await writeFile(join(workspace, "delivery.json"), "{}");
+		await writeFile(join(workspace, "project.json"), "{}");
+
+		await resetWorkspace(workspace, artifacts);
+
+		expect(existsSync(join(workspace, "design"))).toBe(false);
+		expect(existsSync(join(workspace, "spec.json"))).toBe(false);
+		expect(existsSync(join(workspace, "page.html"))).toBe(false);
+		expect(existsSync(join(workspace, "ledger", "tasks.json"))).toBe(true);
+		expect(existsSync(join(artifacts, "index.html"))).toBe(true);
+		expect(existsSync(join(workspace, "delivery.json"))).toBe(true);
+		expect(existsSync(join(workspace, "project.json"))).toBe(true);
+	});
+});
+
 describe("delivery completion event", () => {
 	it("rounds in one project stay independent, with assets and binary files inside the snapshot and package", async () => {
 		const first = await setup();

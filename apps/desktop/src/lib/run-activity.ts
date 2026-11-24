@@ -1,11 +1,17 @@
 import type { RenderingEvent } from '../types';
 
+interface ActivityTool {
+  name: string;
+  target?: string;
+  ok?: boolean;
+}
+
 interface Activity {
   id: string;
   step: string;
   title: string;
   text: string;
-  tools: string[];
+  tools: ActivityTool[];
   terminal?: Extract<RenderingEvent, { type: 'step:done' | 'step:fail' | 'step:skip' }>;
 }
 
@@ -24,17 +30,36 @@ export function activityFromEvents(events: readonly RenderingEvent[]) {
       };
       activities.push(activity);
       current.set(event.step, activity);
+    } else if (event.type === 'step:skip') {
+      // A skipped step never starts: without its own row the work it refused to do disappears
+      // from the record, and the run looks like it produced everything. A step that already
+      // started (optional failure) keeps its transcript and just ends as skipped.
+      const started = current.get(event.step);
+      if (started !== undefined && started.terminal === undefined) {
+        started.terminal = event;
+      } else {
+        const skipped: Activity = {
+          id: `${event.step}-${index}`,
+          step: event.step,
+          title: event.title ?? event.step,
+          text: '',
+          tools: [],
+          terminal: event,
+        };
+        activities.push(skipped);
+        current.set(event.step, skipped);
+      }
     } else if ('step' in event) {
       const activity = current.get(event.step);
       if (!activity) continue;
       if (event.type === 'agent:delta') activity.text += event.text;
-      else if (event.type === 'agent:tool') activity.tools.push(event.name);
-      else if (
-        event.type === 'step:done' ||
-        event.type === 'step:fail' ||
-        event.type === 'step:skip'
-      )
-        activity.terminal = event;
+      else if (event.type === 'agent:tool')
+        activity.tools.push({
+          name: event.name,
+          ...(event.target === undefined ? {} : { target: event.target }),
+          ...(event.ok === undefined ? {} : { ok: event.ok }),
+        });
+      else if (event.type === 'step:done' || event.type === 'step:fail') activity.terminal = event;
     }
   }
   return activities;

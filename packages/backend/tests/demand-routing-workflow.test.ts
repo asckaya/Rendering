@@ -39,7 +39,8 @@ async function runWith(input: string) {
 				router: "page",
 				ux: "# 结构\n首屏。",
 				ui: "# 视觉\n主色。",
-				"page-designer": '<section class="hero"><h1>x</h1></section>',
+				"page-designer":
+					'<section class="hero"><h1>航旅首页</h1><p>中国东方航空让旅程更从容，380 条航线覆盖 18 个国家和地区，会员可在线值机、选座与升舱，客服电话 95530 全天在线。</p><p>热门航线有上海到北京每天 32 班，飞行 2 小时 15 分；上海到香港每天 18 班；昆明到上海每天 12 班。行李直挂、机上网络与贵宾休息室可以随票预订，会员积分可以兑换升舱券，改签与退票规则以购票时的舱位条款为准。p><article>上海到北京每天 32 班，飞行 2 小时 15 分。</article></section>',
 			}),
 			rules: RULES,
 			bus,

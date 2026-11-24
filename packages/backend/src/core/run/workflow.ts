@@ -88,6 +88,7 @@ export async function runWorkflow<S>(
 			bus.emit({
 				type: "step:skip",
 				step: current.id,
+				title: current.title,
 				reason: skipReason,
 			});
 			trace.push({
@@ -129,6 +130,7 @@ export async function runWorkflow<S>(
 			bus.emit({
 				type: "step:skip",
 				step: current.id,
+				title: current.title,
 				reason: toMessage(error),
 			});
 			trace.push({

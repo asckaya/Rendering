@@ -95,7 +95,7 @@
     "viewProcess": "View Collaboration Process",
     "stepsCompleted": "{{count}} steps completed",
     "stepsDoneTime": "{{count}} steps · {{time}}",
-    "expertsDone": "Expert team collaboration completed",
+    "expertsWorking": "The expert team is working",
     "waitingSelection": "Waiting for your input",
     "queued": "Queued in project",
     "toolCalls": "{{count}} tool calls",
@@ -251,7 +251,8 @@
     "interrupted": "Interrupted",
     "demoLive": "Live collaboration demo",
     "demoLiveHint": "Example event replay. No model calls.",
-    "replay": "Replay collaboration"
+    "replay": "Replay collaboration",
+    "notCompleted": "Nothing completed"
   },
   "documents": {
     "designTitle": "Design language",
@@ -265,5 +266,28 @@
     "typography": "Typography",
     "spacing": "Spacing & rhythm",
     "radius": "Corner radii"
+  },
+  "steps": {
+    "classify": "Identify the task",
+    "match-skills": "Match skills",
+    "route-demand": "Route the request",
+    "discover": "Clarify requirements",
+    "assemble": "Assemble rules",
+    "plan": "Open the ledger",
+    "brief": "Write the brief",
+    "ux": "Structure: information architecture",
+    "ui": "Visual: refine the spec",
+    "spec": "Persist the design source",
+    "implement": "Generate the page",
+    "rework": "Rework the noted parts",
+    "scaffold": "Prepare the project",
+    "build": "Build",
+    "compose": "Compose the page",
+    "verify": "Check against the spec",
+    "verify-browser": "Check in the browser",
+    "review": "Expert review",
+    "critique": "Critique panel",
+    "refine": "Rework from the checks",
+    "deliver": "Deliver"
   }
 }

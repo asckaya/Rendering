@@ -12,7 +12,9 @@ import {
 	describeTools,
 	requireDesignTools,
 } from "../../core/design/tools/design-tools";
+import type { StepEvent } from "../../core/run/event-bus";
 import type { PageWorkflowOptions } from "./options";
+import type { Stage } from "./prompts";
 
 /** Resolve each stage against the real expert library, once for the whole run. */
 export class ExpertConfigurationError extends Error {}
@@ -44,11 +46,13 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 	const designer = roleFor("implement", "page-designer");
 	const reviewer = roleFor("review", "page-checker");
 	const critic = roleFor("critique", reviewer);
-	/** Design roles the team actually runs, in order: a stage left out of the spec has no role. */
-	const design = [
-		enabled("ux") ? ux : undefined,
-		enabled("ui") ? ui : undefined,
-	].filter((role): role is string => role !== undefined);
+	/**
+	 * Design stages the team actually runs, in order, with the role each one uses: a stage left out
+	 * of the spec has no role, and nothing downstream may invent a task for it.
+	 */
+	const design: { readonly stage: Stage; readonly role: string }[] = [];
+	if (enabled("ux")) design.push({ stage: "ux", role: ux });
+	if (enabled("ui")) design.push({ stage: "ui", role: ui });
 
 	function expert(role: string) {
 		const found = experts.get(role);
@@ -208,24 +212,43 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		runtime(
 			stepId: string,
 			runtime: AgentRuntime,
-			onTool: (name: string) => void,
+			publish: (event: StepEvent) => void,
+			workspace: string,
 			designSystemOf?: () => Promise<DesignSystem | undefined>,
 			requirementsOf?: () => string,
 		): AgentRuntime {
 			return {
 				id: runtime.id,
 				async *run(request) {
+					// The expert works in the run's workspace: relative paths in its prompt, its shell
+					// and its writes must all land there, not in whatever directory started the app.
 					const designSystem =
 						request.role === "router" ? undefined : await designSystemOf?.();
-					for await (const event of runtime.run(
-						prepare(
+					const prepared = {
+						...prepare(
 							stepId,
 							request,
 							designSystem,
 							request.role === "router" ? undefined : requirementsOf?.(),
 						),
-					)) {
-						if (event.type === "tool") onTool(event.name);
+						cwd: request.cwd ?? workspace,
+					};
+					for await (const event of runtime.run(prepared)) {
+						if (event.type === "tool")
+							publish({
+								type: "agent:tool",
+								name: event.name,
+								...(event.target === undefined ? {} : { target: event.target }),
+								...(event.ok === undefined ? {} : { ok: event.ok }),
+							});
+						else if (event.type === "turn")
+							publish({
+								type: "agent:turn",
+								stopReason: event.stopReason,
+								input: event.input,
+								output: event.output,
+								cacheRead: event.cacheRead,
+							});
 						yield event;
 					}
 				},

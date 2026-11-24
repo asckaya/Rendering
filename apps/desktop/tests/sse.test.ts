@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSseDecoder } from '../src/lib/sse.mjs';
+import { createSseDecoder } from '../src/lib/sse';
 
 describe('SSE chunking', () => {
   it('any character boundary decodes the same events, including CRLF, comments and multi-line data', () => {

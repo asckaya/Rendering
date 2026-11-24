@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mimeOf } from "../src/utils/mime";
 import { redact } from "../src/utils/redact";
+import { createSerialQueue } from "../src/utils/serial";
 
 describe("MIME", () => {
 	it("common artifact types are recognised", () => {
@@ -9,6 +10,46 @@ describe("MIME", () => {
 		expect(mimeOf("logo.svg")).toBe("image/svg+xml");
 		expect(mimeOf("font.woff2")).toBe("font/woff2");
 		expect(mimeOf("noext")).toBe("application/octet-stream");
+	});
+});
+
+describe("serial queue", () => {
+	it("same key runs in order, different keys do not wait", async () => {
+		const queue = createSerialQueue();
+		const order: string[] = [];
+		const first = queue.run("a", async () => {
+			order.push("a1-start");
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			order.push("a1-end");
+		});
+		const second = queue.run("a", async () => {
+			order.push("a2");
+		});
+		const other = queue.run("b", async () => {
+			order.push("b");
+		});
+
+		await Promise.all([first, second, other]);
+		expect(order.indexOf("a2")).toBeGreaterThan(order.indexOf("a1-end"));
+		expect(order).toContain("b");
+	});
+
+	it("a rejected holder does not block the next one", async () => {
+		const queue = createSerialQueue();
+		await expect(
+			queue.run("a", async () => {
+				throw new Error("boom");
+			}),
+		).rejects.toThrow("boom");
+		expect(queue.busy("a")).toBe(false);
+		await expect(queue.run("a", async () => "ok")).resolves.toBe("ok");
+	});
+
+	it("forgets a key as soon as its last holder settles", async () => {
+		const queue = createSerialQueue();
+		await queue.run("a", async () => undefined);
+		expect(queue.busy("a")).toBe(false);
+		expect(queue.size()).toBe(0);
 	});
 });
 

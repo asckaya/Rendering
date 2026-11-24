@@ -16,6 +16,21 @@ export interface Check<S> {
 	run(state: S): Promise<readonly Finding[]> | readonly Finding[];
 }
 
+/**
+ * Merge a fresh verdict set into the findings already collected. A check that just ran replaces its
+ * own earlier verdicts; findings from another source (a reviewer's must-fix list, a critique panel)
+ * stand until that source speaks again. `replaced` holds the check *titles*, which is what a finding
+ * records — not the ids used to switch checks on and off.
+ */
+export function mergeFindings(
+	existing: readonly Finding[],
+	fresh: readonly Finding[],
+	replaced: Iterable<string>,
+): readonly Finding[] {
+	const ids = new Set(replaced);
+	return [...existing.filter((finding) => !ids.has(finding.check)), ...fresh];
+}
+
 export function check<S>(
 	id: string,
 	title: string,
