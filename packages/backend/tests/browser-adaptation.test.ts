@@ -4,10 +4,9 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { resolveTheme } from "../src/core/design/design-tokens";
 import { DEFAULT_DEVICES } from "../src/core/design/devices";
-import { loadItSpec } from "../src/core/design/it-spec";
+import type { ItSpec } from "../src/core/design/it-spec";
 import { DEFAULT_TIERS, rampPixels } from "../src/core/design/type-scale";
 import { runBrowserChecks } from "../src/core/infra/browser-checks";
-import { workspaceRoot } from "../src/workspace-root";
 
 /**
  * Real Chrome over CDP.
@@ -45,7 +44,25 @@ describe("browser adaptation checks", () => {
 		dirs.push(dir);
 		await writeFile(join(dir, "index.html"), PAGE);
 
-		const itSpec = await loadItSpec(join(workspaceRoot(), "config/standards"));
+		// The gradient detector is generic; the real brand pack does not prohibit all gradients.
+		const itSpec: ItSpec = {
+			id: "browser-test",
+			title: "浏览器检查测试规则",
+			version: 1,
+			source: "测试专用，不代表东航品牌规范",
+			rules: [
+				{
+					id: "test-no-gradient",
+					title: "测试渐变检测",
+					kind: "no-gradient",
+					level: "warn",
+					provenance: {
+						basis: "测试规则：此用例禁止渐变",
+						status: "confirmed",
+					},
+				},
+			],
+		};
 		const findings = await runBrowserChecks({
 			root: dir,
 			entry: "index.html",
@@ -58,6 +75,9 @@ describe("browser adaptation checks", () => {
 
 		const byCheck = (name: string) =>
 			findings.filter((item) => item.check === name);
+		// An explicitly configured browser must actually run, not silently take the unavailable path.
+		if (process.env.CHROME_PATH)
+			expect(byCheck("浏览器 · 可打开")).toHaveLength(0);
 		// Chrome may be missing on CI runners; then the whole pass degrades to one honest warning.
 		if (byCheck("浏览器 · 可打开").length > 0) {
 			expect(byCheck("浏览器 · 可打开")[0]?.message).toContain("没能跑完");
@@ -70,7 +90,7 @@ describe("browser adaptation checks", () => {
 		expect(byCheck("浏览器 · 折叠屏")[0]?.message).toContain("折叠屏");
 		// The gradient only exists in computed style, which is why the check runs in the browser.
 		expect(byCheck("IT · 渐变背景")[0]?.level).toBe("warn");
-		expect(byCheck("IT · 渐变背景")[0]?.evidence).toContain("VIS");
+		expect(byCheck("IT · 渐变背景")[0]?.evidence).toContain("测试规则");
 		expect(byCheck("浏览器 · 明暗双模式")[0]?.level).toBe("pass");
 	});
 });
