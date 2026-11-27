@@ -52,8 +52,8 @@ export const fileConfigSchema = z.object({
 	workflowDir: z.string().default(PRODUCT_DIRS.workflows),
 	/** Default expert team id. */
 	workflow: z.string().default("page"),
-	/** Total budget for one run; long pages take a while, so 60 minutes by default. */
-	timeoutMs: z.number().int().positive().default(3_600_000),
+	/** Optional explicit total deadline in milliseconds; 0 disables it (default). */
+	timeoutMs: z.number().int().nonnegative().default(0),
 	/** Skill roots, earlier entries win. Bundled product skills come first, SDK installs second. */
 	skillRoots: z
 		.array(z.string())

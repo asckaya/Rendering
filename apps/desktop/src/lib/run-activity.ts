@@ -19,6 +19,11 @@ interface Activity {
 export function activityFromEvents(events: readonly RenderingEvent[]) {
   const activities: Activity[] = [];
   const current = new Map<string, Activity>();
+  const titles = new Map(
+    events.flatMap((event) =>
+      event.type === 'run:plan' ? event.nodes.map((node) => [node.id, node.title] as const) : [],
+    ),
+  );
   for (const [index, event] of events.entries()) {
     if (event.type === 'step:start') {
       const activity: Activity = {
@@ -41,7 +46,7 @@ export function activityFromEvents(events: readonly RenderingEvent[]) {
         const skipped: Activity = {
           id: `${event.step}-${index}`,
           step: event.step,
-          title: event.title ?? event.step,
+          title: event.title ?? titles.get(event.step) ?? event.step,
           text: '',
           tools: [],
           terminal: event,

@@ -16,6 +16,18 @@ import type { StepEvent } from "../../core/run/event-bus";
 import type { PageWorkflowOptions } from "./options";
 import type { Stage } from "./prompts";
 
+/** Soft stage contracts; scheduler budgets and durable human gates are separate concerns. */
+const HANDOFF_GUIDANCE: Readonly<Record<string, string>> = {
+	ux: "输出简洁的设计交接，重点写模块、导航、关键流程与必要状态，目标不超过 1200 字；不重复粘贴需求或品牌资料，不擅自删减已确认功能。完成交接后结束本阶段，不编写实现代码或反复搭建测试环境。",
+	ui: "输出简洁的视觉交接，重点写令牌、组件状态、品牌素材及未决冲突，目标不超过 1200 字；直接引用 UX 决策，不重写全部结构与需求。不要反复扫描整个仓库。",
+	implement:
+		"按已确认需求与设计交接实现。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
+	review:
+		"先读取存在的自动检查结果，补充需求覆盖与设计判断；只报告最重要的三到五项，标明严重程度、证据、负责人和验收方式，不重复实现专家已验证且没有变化的检查，不修改页面。",
+	refine:
+		"只修改分配到的具体问题及受影响区块；不重做整页，不重新生成长篇设计文档，不自行增加返工轮次。无法解决时明确说明原因。 资源检索限定在本轮工作区和上下文明确提供的素材目录；字体优先复用现有 assets/fonts 或已有字体包，不得运行 find / 等全盘扫描。缺少资源时明确记录缺口，不用重复搜索或安装代替交接。",
+};
+
 /** Resolve each stage against the real expert library, once for the whole run. */
 export class ExpertConfigurationError extends Error {}
 
@@ -142,6 +154,9 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 				? [brandContext]
 				: []),
 			...(requirements ? [requirements] : []),
+			...(member && HANDOFF_GUIDANCE[stepId]
+				? ["# 执行与交接约定", HANDOFF_GUIDANCE[stepId] ?? ""]
+				: []),
 			request.prompt,
 			...(configured?.instructions?.length
 				? ["# 本阶段补充要求", ...configured.instructions]
@@ -149,7 +164,9 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		];
 		const model = configured?.model ?? member?.model ?? request.model;
 		const thinkingLevel = member?.thinkingLevel ?? request.thinkingLevel;
-		const tools = configured?.tools ?? member?.tools ?? request.tools;
+		const tools = request.readOnly
+			? ["read"]
+			: (configured?.tools ?? member?.tools ?? request.tools);
 		const mcp = configured?.mcp ?? member?.mcp ?? request.mcp ?? [];
 		return {
 			...request,
@@ -158,7 +175,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 				.filter((section) => section.length > 0)
 				.join("\n\n---\n\n"),
 			skills: names,
-			designTools: member?.designTools ?? [],
+			designTools: request.readOnly ? [] : (member?.designTools ?? []),
 			...(options.designProvider?.baseUrl
 				? {
 						designToolBaseUrls: {
@@ -166,7 +183,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 						},
 					}
 				: {}),
-			mcp,
+			mcp: request.readOnly ? [] : mcp,
 			...(model === undefined ? {} : { model }),
 			...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 			...(tools === undefined ? {} : { tools }),

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import {
 	drift,
@@ -60,12 +60,19 @@ import { step } from "../../core/run/workflow-step";
 import {
 	FILES,
 	readIfExists,
+	renderRequirements,
 	writeBrief,
 } from "../../core/run/workspace-files";
 import {
 	DEFAULT_MAX_PER_STAGE,
 	loadMatchingPolicy,
 } from "../../core/skills/matching-policy";
+import {
+	bindSkillOntology,
+	loadOntology,
+	matchOntology,
+	ontologyPrompt,
+} from "../../core/skills/skill-ontology";
 import {
 	type AgentReply,
 	type Ask,
@@ -75,6 +82,7 @@ import {
 } from "./agent";
 import { buildArtifacts, renderConflicts } from "./artifacts";
 import { composePage } from "./compose";
+import { isUsableDocument } from "./design-document";
 import {
 	type DesignSource,
 	deliveryRules,
@@ -84,6 +92,8 @@ import {
 import type { PageWorkflowOptions } from "./options";
 import { parseRoute, planSkills, routePrompt, type Stage } from "./prompts";
 import { refine } from "./refine";
+import { repairFingerprint } from "./repair-fingerprint";
+import { reviewFindings as scopedReviewFindings } from "./review-findings";
 import type { createRoleRequests } from "./role-requests";
 import type { PageState } from "./state";
 
@@ -111,9 +121,7 @@ export interface PageStepDeps {
  * Order and enablement are decided by the composition in `pageWorkflow`; here a step only knows how
  * to do its own work, and `tokens` is a local because `assemble` replaces the whole set mid-run.
  */
-export function createPageSteps(
-	deps: PageStepDeps,
-): readonly Step<PageState>[] {
+export function createPageSteps(deps: PageStepDeps) {
 	const {
 		options,
 		agents,
@@ -128,6 +136,11 @@ export function createPageSteps(
 		theme,
 	} = deps;
 	let tokens = deps.initialTokens;
+	let ontologyPromise: ReturnType<typeof loadOntology> | undefined;
+	const getOntology = () =>
+		(ontologyPromise ??= loadOntology(
+			options.ontologyRoot ?? "config/ontology",
+		).then((graph) => bindSkillOntology(graph, options.skills)));
 
 	/** Whether this request asks for a stage at all; internal plumbing is not gated. */
 	const wants = (state: PageState, stage: Stage): boolean =>
@@ -303,6 +316,9 @@ export function createPageSteps(
 				? undefined
 				: await loadItSpec(options.standardsRoot);
 		return runBrowserChecks({
+			...(options.browserExecutable
+				? { browserExecutable: options.browserExecutable }
+				: {}),
 			root: workspace,
 			entry,
 			primaryColor: tokens.color["brand-primary"] ?? "",
@@ -315,17 +331,32 @@ export function createPageSteps(
 		});
 	}
 
-	return [
+	const steps = [
 		step(
 			"classify",
 			"识别任务",
 			async ({ runtime, input, state, emit, signal }) => {
+				const ontology = await getOntology();
+				const match = matchOntology(
+					ontology,
+					input,
+					options.designSystem === "eastern",
+				);
+				const catalog = options.skills.filter(
+					(skill) =>
+						!ontology?.bindings.some((b) => b.skill === skill.meta.name),
+				);
 				const plan = parseRoute(
 					await consume(
 						runtime,
 						{
 							role: "router",
-							prompt: routePrompt(input, options.skills),
+							prompt:
+								routePrompt(input, catalog) +
+								"\n本体候选（仅选本轮需要的阶段）：" +
+								JSON.stringify(match) +
+								"\n" +
+								ontologyPrompt(ontology),
 							skills: [],
 						},
 						emit,
@@ -338,42 +369,66 @@ export function createPageSteps(
 		),
 
 		// Skill selection: the router names skills from the real catalog, this step proves they exist.
-		step("match-skills", "智能匹配技能", async ({ state, workspace }) => {
-			const plan = state.route;
-			if (plan === undefined) return;
-			const policy =
-				options.policiesRoot === undefined
-					? undefined
-					: await loadMatchingPolicy(options.policiesRoot);
-			const resolved = planSkills(
-				plan.skills,
-				options.skills,
-				plan.reason,
-				policy?.maxPerStage ?? DEFAULT_MAX_PER_STAGE,
-			);
-			state.skillPlan = resolved;
-			matchedSkills.clear();
-			for (const [stage, names] of Object.entries(resolved.byStage))
-				matchedSkills.set(stage, names);
-			if (
-				Object.keys(resolved.byStage).length === 0 &&
-				resolved.dropped.length === 0
-			)
-				return;
-			await appendNote(
-				workspace,
-				"orchestrator",
-				`技能匹配：${
-					Object.entries(resolved.byStage)
-						.map(([stage, names]) => `${stage}←${names.join("/")}`)
-						.join("；") || "无"
-				}${
+		step(
+			"match-skills",
+			"智能匹配技能",
+			async ({ state, workspace, input }) => {
+				const plan = state.route;
+				if (plan === undefined) return;
+				const policy =
+					options.policiesRoot === undefined
+						? undefined
+						: await loadMatchingPolicy(options.policiesRoot);
+				const ontology = await getOntology();
+				const match = matchOntology(
+					ontology,
+					input,
+					options.designSystem === "eastern",
+					plan.concepts,
+				);
+				const requested = Object.fromEntries(
+					plan.stages.map((stage) => [
+						stage,
+						[
+							...(match.byStage[stage] ?? []),
+							...(plan.skills[stage] ?? []).filter(
+								(name) =>
+									!ontology?.bindings.some((b) => b.skill === name) ||
+									match.byStage[stage]?.includes(name),
+							),
+						],
+					]),
+				);
+				const resolved = planSkills(
+					requested,
+					options.skills,
+					`${plan.reason}；本体 ${match.version}：${match.concepts.join("、")}；语义识别：${match.semanticConcepts.join("、") || "无"}${match.unknownConcepts.length ? `；未知概念已忽略：${match.unknownConcepts.join("、")}` : ""}`,
+					policy?.maxPerStage ?? DEFAULT_MAX_PER_STAGE,
+				);
+				state.skillPlan = resolved;
+				matchedSkills.clear();
+				for (const [stage, names] of Object.entries(resolved.byStage))
+					matchedSkills.set(stage, names);
+				if (
+					Object.keys(resolved.byStage).length === 0 &&
 					resolved.dropped.length === 0
-						? ""
-						: `；忽略 ${resolved.dropped.join("、")}`
-				}`,
-			);
-		}),
+				)
+					return;
+				await appendNote(
+					workspace,
+					"orchestrator",
+					`技能匹配：${
+						Object.entries(resolved.byStage)
+							.map(([stage, names]) => `${stage}←${names.join("/")}`)
+							.join("；") || "无"
+					}${
+						resolved.dropped.length === 0
+							? ""
+							: `；忽略 ${resolved.dropped.join("、")}`
+					}`,
+				);
+			},
+		),
 
 		// Demand routing: a policy decision made before any design work is spent.
 		step("route-demand", "需求分流", async (ctx) => {
@@ -490,31 +545,74 @@ export function createPageSteps(
 				};
 				tokens = scaleFonts(merged, tier);
 			}
+			state.effectiveTokens = tokens;
 		}),
 
 		// Create the ledger: original request, plan, task table and collaboration record.
+		...(options.spec?.steps.some((item) => item.id === "baseline")
+			? [
+					step<PageState>("baseline", "恢复已确认的上一版", async (ctx) => {
+						if (!options.continuationSource || !options.continuationReference)
+							return;
+						const reference = options.continuationReference;
+						const html = await readIfExists(reference, "page.html");
+						if (html !== undefined) {
+							ctx.state.html = html;
+							const output = entryOf(target);
+							if (output !== undefined) {
+								await mkdir(join(ctx.workspace, output, ".."), {
+									recursive: true,
+								});
+								await writeFile(join(ctx.workspace, output), html);
+								if (existsSync(join(reference, "assets")))
+									await cp(
+										join(reference, "assets"),
+										join(ctx.workspace, output, "../assets"),
+										{ recursive: true },
+									);
+								ctx.state.experts.built = output;
+							}
+						}
+						for (const [role, file] of [
+							[agents.ux, "ux.md"],
+							[agents.ui, "ui.md"],
+						]) {
+							if (!role || !file) continue;
+							const document = await readIfExists(reference, file);
+							if (document !== undefined) {
+								ctx.state.experts[role] = document;
+								await mkdir(join(ctx.workspace, "design"), {
+									recursive: true,
+								});
+								await writeFile(join(ctx.workspace, "design", file), document);
+							}
+						}
+						if (existsSync(join(reference, "app")))
+							await cp(join(reference, "app"), join(ctx.workspace, "dist"), {
+								recursive: true,
+							});
+					}),
+				]
+			: []),
+
+		// Create the ledger: original request, plan, task table and collaboration record.
 		step("plan", "建立协作账本", async (ctx) => {
-			// Only the stages this request runs get a task. A routed-out stage that still owns a
-			// pending task reads as unfinished work, and the next expert goes hunting for it.
-			const sequence = (
-				ctx.state.route?.stages ??
-				(["ux", "ui", "implement", "review"] as const)
-			).join(" → ");
 			await openLedger(ctx.workspace, {
 				task: ctx.input,
 				plan: [
 					`目标：${target.title}，${options.experts.length} 个角色协作。`,
-					`路由：${ctx.state.route?.kind ?? "page"}（${ctx.state.route?.reason ?? "未路由"}）。`,
-					`顺序：${sequence}，之后构建 → 校验 → 复核（最多 ${options.maxRepairRounds ?? 2} 轮返工）→ 交付。`,
+					`路由：${ctx.state.route?.kind ?? "page"} · ${ctx.state.route?.stages.join(" → ") ?? "全部阶段"}（${ctx.state.route?.reason ?? "未路由"}）。`,
+					`顺序：${ctx.state.route?.stages.join(" → ") ?? agents.design.map((member) => member.stage).join(" → ")}；构建、检查和交付由编排负责；返工最多`,
+					`${options.maxRepairRounds ?? 2} 轮）→ 交付。`,
 					"原则：产出写文件，结论写文件，不靠对话传话。",
 				].join(" "),
 				tasks: [
 					...agents.design
-						.filter((item) => wants(ctx.state, item.stage))
-						.map(({ role }) => ({
-							id: role,
-							role,
-							desc: agents.expert(role).brief,
+						.filter((member) => wants(ctx.state, member.stage))
+						.map((member) => ({
+							id: member.role,
+							role: member.role,
+							desc: agents.expert(member.role).brief,
 						})),
 					...(agents.enabled("implement")
 						? [
@@ -548,47 +646,79 @@ export function createPageSteps(
 			await syncBrief(ctx);
 		}),
 
+		...(options.spec?.steps.some((item) => item.id === "business")
+			? [
+					step<PageState>("business", "业务准备", async (ctx) => {
+						const text = await consume(
+							ctx.runtime,
+							{
+								role: agents.ux,
+								cwd: ctx.workspace,
+								tools: ["read"],
+								readOnly: true,
+								prompt: `读取 brief.md，整理本轮的模块、字段、计算口径、模拟数据与待确认项。不得编写页面、不得发起工具写入；输出简洁业务交接，不能把假设写成东航正式规则。累计需求：\n${renderRequirements(ctx.input, ctx.state.clarifications)}`,
+							},
+							ctx.emit,
+							ctx.signal,
+						);
+						ctx.state.preparation.business = text;
+						await mkdir(join(ctx.workspace, "design"), { recursive: true });
+						await writeFile(join(ctx.workspace, "design/business.md"), text);
+					}),
+				]
+			: []),
+		...(options.spec?.steps.some((item) => item.id === "brand")
+			? [
+					step<PageState>("brand", "品牌准备", async (ctx) => {
+						const system = await designSystemOf();
+						const text = await consume(
+							ctx.runtime,
+							{
+								role: agents.ui,
+								cwd: ctx.workspace,
+								tools: ["read"],
+								readOnly: true,
+								prompt: `核对本轮品牌规范、Logo 与素材路径、颜色字体和使用禁忌。只引用提供的资料，区分正式规范与建议；不设计布局，不改文件，不提出交互问题。输出简洁交接。资料：\n${system?.doc ?? "本轮没有提供正式 VIS，不能宣称满足官方标准"}`,
+							},
+							ctx.emit,
+							ctx.signal,
+						);
+						ctx.state.preparation.brand = text;
+						await mkdir(join(ctx.workspace, "design"), { recursive: true });
+						await writeFile(join(ctx.workspace, "design/brand.md"), text);
+					}),
+				]
+			: []),
+
 		// Structure first: the implementation stage must not invent the information architecture.
-		step(
-			"ux",
-			"结构：信息架构与流程",
-			async (ctx) => {
-				await produceDesignDoc(ctx, {
-					role: agents.ux,
-					file: "design/ux.md",
-					reads: [],
-					extra: [
-						"只决定结构：用户与主任务、信息架构、关键流程、区块顺序、状态、375 下的取舍。",
-						"不写代码、不定颜色字号；甲方没给的设计要求不要自己发明，缺口写进「需要决策」。",
-					],
-				});
-			},
-			{
-				when: (state) =>
-					wants(state, "ux") ? undefined : "路由判定不需要这一阶段",
-			},
-		),
+		step("ux", "结构：信息架构与流程", async (ctx) => {
+			if (!wants(ctx.state, "ux")) return;
+			await produceDesignDoc(ctx, {
+				role: agents.ux,
+				file: "design/ux.md",
+				reads: ["design/business.md", "design/brand.md"].filter((file) =>
+					existsSync(join(ctx.workspace, file)),
+				),
+				extra: [
+					"只决定结构：用户与主任务、信息架构、关键流程、区块顺序、状态、375 下的取舍。",
+					"不写代码、不定颜色字号；甲方没给的设计要求不要自己发明，缺口写进「需要决策」。",
+				],
+			});
+		}),
 
 		// Then the visual stage, which refines the agreed structure into implementable specs.
-		step(
-			"ui",
-			"视觉：细化到规格",
-			async (ctx) => {
-				await produceDesignDoc(ctx, {
-					role: agents.ui,
-					file: "design/ui.md",
-					reads: ["design/ux.md"],
-					extra: [
-						"结构以 design/ux.md 为准，不改区块顺序；冲突写进「需要决策」。",
-						"只细化到实现所需的程度；甲方与设计系统没给依据的风格不要自己发明。",
-					],
-				});
-			},
-			{
-				when: (state) =>
-					wants(state, "ui") ? undefined : "路由判定不需要这一阶段",
-			},
-		),
+		step("ui", "视觉：细化到规格", async (ctx) => {
+			if (!wants(ctx.state, "ui")) return;
+			await produceDesignDoc(ctx, {
+				role: agents.ui,
+				file: "design/ui.md",
+				reads: ["design/ux.md"],
+				extra: [
+					"结构以 design/ux.md 为准，不改区块顺序；冲突写进「需要决策」。",
+					"只细化到实现所需的程度；甲方与设计系统没给依据的风格不要自己发明。",
+				],
+			});
+		}),
 
 		// Persist the design source: it is a deliverable and the input for implementation.
 		step("spec", "固化设计源", async ({ state, workspace }) => {
@@ -829,6 +959,10 @@ export function createPageSteps(
 			if (entry === undefined) return;
 
 			const findings = await browserFindings(state, workspace);
+			state.checkedSourceFingerprint = await repairFingerprint(
+				workspace,
+				!!target.build,
+			);
 
 			state.findings = [...state.findings, ...findings];
 			state.report = buildReport(state.findings);
@@ -873,6 +1007,13 @@ export function createPageSteps(
 				ctx.state.findings = [
 					...ctx.state.findings,
 					...reviewFindings(document, agents.designer),
+					...(document.includes('"findings"')
+						? scopedReviewFindings(document, [
+								agents.ux,
+								agents.ui,
+								agents.designer,
+							])
+						: []),
 				];
 				ctx.state.report = buildReport(ctx.state.findings);
 
@@ -953,29 +1094,40 @@ export function createPageSteps(
 		),
 
 		// Failed checks go back to the responsible expert until they pass or the round limit is reached.
-		step(
-			"refine",
-			"按检查返工",
-			async (ctx) => {
-				await refine(
-					ctx,
-					options,
-					checks,
-					tokens,
-					target,
-					agents,
-					browserFindings,
-				);
-			},
-			{
-				// Repair is driven by what failed, not by the router's forecast: a must-fix item is a
-				// finding, and a finding that nobody repairs would ship.
-				when: (state) =>
-					state.findings.some((finding) => finding.level === "fail")
-						? undefined
-						: "没有必须改的问题",
-			},
-		),
+		step("refine", "按检查返工", async (ctx) => {
+			if (!wants(ctx.state, "refine")) return;
+			await refine(
+				ctx,
+				ctx.state.manualRepair ? { ...options, maxRepairRounds: 1 } : options,
+				checks,
+				tokens,
+				target,
+				agents,
+				browserFindings,
+				options.spec?.engine === "langgraph"
+					? async (targets) => {
+							const text = await consume(
+								ctx.runtime,
+								{
+									role: reviewerRole,
+									cwd: ctx.workspace,
+									readOnly: true,
+									prompt: `重新读取 ${entryOf(target) ?? "dist/index.html"} 和 brief.md，仅复核以下问题及相邻区域的回归，不重做整页设计评审：${JSON.stringify(targets.map(({ check, message, evidence }) => ({ check, message, evidence })))}。未修改的内容沿用已确认结论。只输出 JSON {"findings":[{"level":"warn|fail","message":"问题及验收方式","evidence":"具体证据","owner":"${designerRole}"}]}，无问题时 findings: []。不得凭上轮意见直接宣布已修好。`,
+								},
+								ctx.emit,
+								ctx.signal,
+								{ allowEmpty: true },
+							);
+							return scopedReviewFindings(text, [
+								agents.ux,
+								agents.ui,
+								designerRole,
+							]);
+						}
+					: undefined,
+			);
+			ctx.state.manualRepair = false;
+		}),
 
 		step("deliver", "交付", async ({ state }) => {
 			if (state.handoff !== undefined) {
@@ -1029,15 +1181,22 @@ export function createPageSteps(
 				...matching,
 			];
 		}),
-	] as readonly Step<PageState>[] as readonly Step<PageState>[];
+	] as readonly Step<PageState>[];
+	return {
+		steps,
+		syncBrief,
+		getTokens: () => tokens,
+		restore(state: PageState) {
+			if (state.effectiveTokens) tokens = state.effectiveTokens;
+			matchedSkills.clear();
+			for (const [stage, names] of Object.entries(
+				state.skillPlan?.byStage ?? {},
+			))
+				matchedSkills.set(stage, names);
+		},
+	};
 }
 
-/**
- * Whether a reply is a document rather than a running commentary.
- *
- * Deliberately structural, not stylistic: a Markdown heading plus at least one more line. What the
- * document says is the expert's business; that it exists as a document is the pipeline's.
- */
 /**
  * The reviewer's contract separates 「必须改」 from 「建议改」; only the former blocks a delivery,
  * so only it becomes a finding. Everything else stays prose in `review/review.md`.
@@ -1056,11 +1215,6 @@ export function reviewFindings(
 			message: line.replace(/^\d+[.、)]\s*/u, "").slice(0, 300),
 			owner,
 		}));
-}
-
-export function isUsableDocument(text: string): boolean {
-	const lines = text.trim().split("\n");
-	return lines.length >= 2 && /^#{1,4}\s+\S/mu.test(text);
 }
 
 function renderMatching(state: PageState): string {

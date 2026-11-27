@@ -45,6 +45,12 @@ export type {
 	SettingsSnapshot,
 } from "./services/settings-service";
 export type {
+	SkillAssistantResult,
+	SkillAssistantService,
+	SkillUpdateProposal,
+} from "./services/skill-assistant-service";
+export type { SkillEvolutionService } from "./services/skill-evolution-service";
+export type {
 	LibraryInstalledSkill,
 	LibraryInstallRequest,
 	LibraryInstallResponse,

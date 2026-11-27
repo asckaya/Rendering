@@ -10,9 +10,11 @@ export interface Tokens {
 }
 
 const BASE_FONT = {
-	display: '"Songti SC", "Source Han Serif SC", serif',
-	body: '"PingFang SC", "Helvetica Neue", sans-serif',
-	mono: '"SF Mono", Menlo, monospace',
+	sans: '"Noto Sans SC Variable", "Noto Sans SC", Arial, "Microsoft YaHei", sans-serif',
+	display:
+		'"Noto Sans SC Variable", "Noto Sans SC", Arial, "Microsoft YaHei", sans-serif',
+	body: '"Noto Sans SC Variable", "Noto Sans SC", Arial, "Microsoft YaHei", sans-serif',
+	mono: '"Roboto Mono Variable", "Roboto Mono", Consolas, "Liberation Mono", monospace',
 } as const;
 
 const BASE_RADIUS = { sm: "4px", md: "8px", lg: "16px" } as const;

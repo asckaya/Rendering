@@ -24,6 +24,7 @@ import {
 } from './components/Overlay';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Sidebar } from './components/Sidebar';
+import { SkillAssistantDialog } from './components/SkillAssistantDialog';
 import { SkillLibraryPanel } from './components/SkillLibraryPanel';
 import { StudioHome } from './components/StudioHome';
 import { TaskOptionsPanel, type TaskSection } from './components/TaskOptionsPanel';
@@ -37,6 +38,7 @@ import { useCompactNavigation } from './useLayout';
 import { useMetadata } from './useMetadata';
 import { useRendering } from './useRendering';
 import { useSettings } from './useSettings';
+import { useSkillAssistant } from './useSkillAssistant';
 import { type ModalName, useSurface } from './useSurface';
 import { useTaskDraft } from './useTaskDraft';
 
@@ -55,7 +57,10 @@ export function App() {
   const [project, setProject] = useState('default');
   const settings = useSettings(rendering.connected);
   const demoExperts = useDemoExperts();
-  const taskDraft = useTaskDraft(`${rendering.selectedId ?? 'new'}:${project}`);
+  const taskDraft = useTaskDraft(
+    `${rendering.selectedId ?? 'new'}:${project}`,
+    rendering.view?.conversation?.task,
+  );
   const draft = taskDraft.text;
   const setDraft = taskDraft.setText;
   const [taskSection, setTaskSection] = useState<TaskSection>('design');
@@ -104,6 +109,10 @@ export function App() {
   const view = rendering.view;
   const artifacts = useArtifacts(view, rendering.connected);
   const catalog = useMetadata(rendering.connected);
+  const skillAssistant = useSkillAssistant(() => {
+    void catalog.refresh();
+    void settings.refresh();
+  });
   const runs = demo ? rendering.demoRuns : rendering.runs;
   const projects = Array.from(new Set([...runs.map((run) => run.project), ...localProjects]));
   const home = rendering.selectedId === null;
@@ -211,9 +220,15 @@ export function App() {
     setActiveArtifact('page.html');
     setPreview(true);
   }
-  function send() {
-    if ((!draft.trim() && !feedback.length) || rendering.busyId || demo) return;
+  async function send() {
+    if ((!draft.trim() && !feedback.length) || rendering.busyId || demo || skillAssistant.busy)
+      return;
     const input = draft.trim() || t('composer.defaultFeedbackPrompt');
+    if (rendering.connected && (await skillAssistant.intercept(input, () => sendPage(input, true))))
+      return;
+    sendPage(input);
+  }
+  function sendPage(input: string, pageOnly = false) {
     if (!rendering.connected) {
       void rendering.send(input, project);
       return;
@@ -227,7 +242,23 @@ export function App() {
         accepted: (id, clientId) => taskDraft.accepted(id, clientId, project, input),
         rejected: (clientId) => taskDraft.rejected(clientId, project),
       },
-      taskDraft.options,
+      {
+        ...taskDraft.options,
+        ...(pageOnly
+          ? {
+              instructions: [
+                ...(taskDraft.options.instructions ?? []),
+                '用户已确认本次仅处理当前页面，不更新长期 Skill 或全局规范。',
+              ],
+            }
+          : {}),
+        ...(taskDraft.options.conversation !== 'new' &&
+        rendering.view &&
+        rendering.view.record.project === project &&
+        !demo
+          ? { parentRunId: rendering.view.record.id }
+          : {}),
+      },
     );
   }
   function exitDemo() {
@@ -267,8 +298,8 @@ export function App() {
       value={draft}
       onChange={setDraft}
       onSend={send}
-      activity={demo ? 'demo' : rendering.activity}
-      onStop={rendering.stop}
+      activity={demo ? 'demo' : skillAssistant.busy ? 'submitting' : rendering.activity}
+      onStop={skillAssistant.busy ? skillAssistant.close : rendering.stop}
       project={project}
       projects={projects}
       onProject={setProject}
@@ -619,16 +650,16 @@ export function App() {
                       onArtifact={artifact}
                       onAnswer={(answers) => rendering.answer(view, answers)}
                       onRetry={() => {
+                        if (view.record.status === 'failed') {
+                          void rendering.resume(view);
+                          return;
+                        }
                         setDraft(view.record.input);
                         document.getElementById('design-input')?.focus();
                       }}
                       showTech={tech}
                       previewOpen={preview}
-                      controllable={
-                        rendering.activity === 'running' ||
-                        rendering.activity === 'stopping' ||
-                        demo
-                      }
+                      controllable={rendering.controllable || demo}
                     />
                   ) : (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center text-caption text-muted">
@@ -728,6 +759,7 @@ export function App() {
           </div>
         )}
       </main>
+      <SkillAssistantDialog assistant={skillAssistant} />
       {surface.modals.map((modal) => renderModal(modal))}
     </div>
   );

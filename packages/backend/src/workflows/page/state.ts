@@ -1,3 +1,4 @@
+import type { Tokens } from "../../core/design/design-tokens";
 import type { TypeTier } from "../../core/design/type-scale";
 import type { DemandRoute } from "../../core/routing/demand-routing";
 import type { HandoffRecord } from "../../core/routing/handoff";
@@ -24,9 +25,16 @@ export interface PageState {
 	/** Type tier in effect for this run, so the report can name it instead of guessing. */
 	typeTier: TypeTier | undefined;
 	typeSources: readonly string[];
+	/** Resolved tokens are checkpointed so resume does not repeat assembly or lose brand rules. */
+	effectiveTokens?: Tokens;
 	experts: Record<string, string>;
+	preparation: Record<string, string>;
+	manualRepair?: boolean;
+	repairRevision?: number;
 	html: string;
 	findings: readonly Finding[];
+	/** Source version covered by the current checks; absent in old checkpoints. */
+	checkedSourceFingerprint?: string;
 	report: Report | undefined;
 	artifacts: readonly Artifact[];
 	/** Conflicts and how they were handled during repair. */
@@ -55,6 +63,7 @@ export function initialPageState(input = ""): PageState {
 		typeTier: undefined,
 		typeSources: [],
 		experts: {},
+		preparation: {},
 		html: "",
 		findings: [],
 		report: undefined,

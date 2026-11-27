@@ -43,6 +43,14 @@ export class ExternalServiceError extends RenderingError {
 		this.provider = provider;
 		this.status = details.status;
 	}
+	/** Only explicit transient HTTP failures qualify for configured retries. */
+	get retryable(): boolean {
+		return (
+			this.status === 408 ||
+			this.status === 429 ||
+			(this.status !== undefined && this.status >= 500)
+		);
+	}
 }
 
 /** The model stopped mid-answer because its output budget ran out: no text, no tool calls. */

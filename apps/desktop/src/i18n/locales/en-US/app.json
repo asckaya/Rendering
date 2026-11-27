@@ -147,7 +147,33 @@
       }
     },
     "demoRequestAirline": "Design a China Eastern Airlines homepage that follows the brand guidelines: calm, premium, and focused on flight search and destinations.",
-    "demoRequestPortfolio": "Design a quiet personal portfolio homepage that shows I work on product design."
+    "demoRequestPortfolio": "Design a quiet personal portfolio homepage that shows I work on product design.",
+    "memory": "Continuing {{count}} previous turns · View requirements and answers",
+    "controlHelp": "Choose an action below, then use the button at the bottom. Additional notes are optional; no confirmation phrase is needed.",
+    "planSummary": "View the plan and retained requirements",
+    "nextAction": "Choose the next action",
+    "chooseActionFirst": "Choose an action above",
+    "acceptanceHelp": "Accepting delivery preserves the current check results. Failed or unverified checks do not become passes.",
+    "optionalNotesPlaceholder": "Add details here if needed, or leave this blank. Previous requirements are retained.",
+    "changeNotesPlaceholder": "Describe the changes you want. Previous requirements remain unless you explicitly replace or remove them.",
+    "controlChoices": {
+      "confirm": "The plan looks good",
+      "modify": "Change the plan",
+      "stop": "Stop this task",
+      "deliver": "Accept this delivery",
+      "repair": "Run another repair round",
+      "retry": "Retry unfinished steps",
+      "resume": "Continue execution"
+    },
+    "controlSubmit": {
+      "confirm": "Confirm and generate",
+      "modify": "Submit changes and replan",
+      "stop": "Confirm stop",
+      "deliver": "Confirm delivery",
+      "repair": "Submit and repair again",
+      "retry": "Confirm retry",
+      "resume": "Confirm and continue"
+    }
   },
   "preview": {
     "preview": "Page Preview",
@@ -179,7 +205,8 @@
     "running": "Designing",
     "done": "Completed",
     "failed": "Failed",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "paused": "Awaiting your decision"
   },
   "artifact": {
     "panel": "Artifact preview",
@@ -204,7 +231,8 @@
     "package": "Package",
     "download": "Download",
     "archiveName": "{{project}}-delivery.zip",
-    "panelFor": "{{file}} content"
+    "panelFor": "{{file}} content",
+    "draftNotice": "Draft awaiting acceptance · Review the page and checks, then accept or request further repair in the conversation."
   },
   "app": {
     "title": "Rendering · Design workbench"
@@ -289,5 +317,68 @@
     "critique": "Critique panel",
     "refine": "Rework from the checks",
     "deliver": "Deliver"
+  },
+  "skillAssistant": {
+    "title": "Automatically update CEAir skills",
+    "autoTitle": "Describe what needs to improve",
+    "requestLabel": "Skill update request",
+    "example": "For example: update the finance skill so budget amounts always state their units consistently across calculations and exports.",
+    "generate": "Find skills and generate edits",
+    "autoHint": "No manual skill selection or rewriting required. Review the automatic edits and confirm to save.",
+    "manual": "Manual editing (optional)",
+    "choose": "This request may concern both a page and long-term skills. Choose the scope for this operation.",
+    "longTerm": "Update long-term skills",
+    "pageOnly": "Work on the current page only",
+    "generating": "Finding relevant skills through the ontology and generating edits…",
+    "applying": "Saving CEAir skills…",
+    "reviewHint": "Skill selection and rewriting are complete. Nothing is saved yet. Confirm to update only the skills listed below.",
+    "details": "Compare complete instructions",
+    "before": "Before",
+    "after": "After",
+    "save": "Confirm and save edits",
+    "saved": "Saved: {{names}}. New tasks will use the updated skills; existing tasks retain their snapshots.",
+    "regenerate": "Generate again from this request",
+    "close": "Done",
+    "cancel": "Stop generation",
+    "cancelSave": "Cancel without saving"
+  },
+  "skillEvolution": {
+    "title": "CEAir skills",
+    "back": "Back to library",
+    "intro": "Save directly to this project. Concept definitions and semantic relations support skill matching. Existing tasks retain their snapshots; new tasks use saved skills.",
+    "matchTitle": "Concept index matching",
+    "query": "Describe a request",
+    "match": "Show index candidates",
+    "matchNote": "This preview matches concept names and aliases. During task routing, the same model call interprets concept definitions and returns semantic concepts for final matching.",
+    "noMatch": "No index match. Task routing will still interpret concept semantics.",
+    "skill": "Select a skill to edit or derive from",
+    "name": "CEAir skill name (ceair- prefix; a new name saves a copy)",
+    "description": "Capability and intended use",
+    "concepts": "Related concepts (multiple allowed)",
+    "stageLabel": "Applicable stages (multiple allowed)",
+    "body": "Skill instructions",
+    "save": "Save as CEAir skill",
+    "done": "Saved to {{path}}. New tasks will use this skill.",
+    "pending": "Working…",
+    "stages": {
+      "discover": "Clarification",
+      "business": "Business analysis",
+      "brand": "Brand",
+      "ux": "UX structure",
+      "ui": "Visual design",
+      "implement": "Implementation",
+      "review": "Quality checks",
+      "critique": "Expert critique",
+      "refine": "Targeted changes"
+    },
+    "openEditor": "Edit CEAir skills",
+    "edit": "Edit skill",
+    "editorTitle": "Edit skill instructions",
+    "editorHint": "Describe the capability to improve; relevant skills are selected and rewritten automatically.",
+    "bodyHint": "Update professional rules, methods and output requirements, then save below.",
+    "basics": "Name and intended use",
+    "semanticSettings": "Concepts and stages ({{concepts}} concepts, {{stages}} stages)",
+    "missingBindings": "Expand concepts and stages and select at least one of each.",
+    "saveHint": "Save your changes to use them in new tasks."
   }
 }

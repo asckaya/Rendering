@@ -1,6 +1,10 @@
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { AgentRequest } from "../../core/agents/agent-runtime";
 import type { Tokens } from "../../core/design/design-tokens";
 import { entryOf, type Target } from "../../core/design/target";
+import { run } from "../../core/infra/exec";
 import {
 	type Check,
 	type Finding,
@@ -13,8 +17,10 @@ import type { StepContext } from "../../core/run/workflow-step";
 import { FILES, writeFindings } from "../../core/run/workspace-files";
 import { consume, WRITE_TOOLS } from "./agent";
 import { composePage } from "./compose";
+import { isUsableDocument } from "./design-document";
 import { pointerPrompt } from "./design-source";
 import type { PageWorkflowOptions } from "./options";
+import { repairFingerprint } from "./repair-fingerprint";
 import { ExpertConfigurationError, type RoleRequests } from "./role-requests";
 import type { PageState } from "./state";
 
@@ -37,6 +43,9 @@ export async function refine(
 		state: PageState,
 		workspace: string,
 	) => Promise<readonly Finding[]>,
+	reviewAgain?:
+		| ((targets: readonly Finding[]) => Promise<readonly Finding[]>)
+		| undefined,
 ): Promise<void> {
 	const maxRounds = options.maxRepairRounds ?? 2;
 	let interrupted: Finding | undefined;
@@ -50,6 +59,7 @@ export async function refine(
 			maxRounds,
 			agents,
 			runBrowser,
+			reviewAgain,
 		);
 	} catch (error) {
 		if (ctx.signal.aborted || error instanceof ExpertConfigurationError)
@@ -98,13 +108,16 @@ async function refineRounds(
 		state: PageState,
 		workspace: string,
 	) => Promise<readonly Finding[]>,
+	reviewAgain?:
+		| ((targets: readonly Finding[]) => Promise<readonly Finding[]>)
+		| undefined,
 ): Promise<void> {
 	let previousIssues: readonly string[] = [];
 
 	for (let round = 1; round <= maxRounds; round += 1) {
 		ctx.signal.throwIfAborted();
 		const failing = ctx.state.findings.filter(
-			(finding) => finding.level !== "pass",
+			(finding) => finding.level !== "pass" && !finding.requiresHuman,
 		);
 		if (failing.length === 0) return;
 
@@ -128,6 +141,7 @@ async function refineRounds(
 		}
 		previousIssues = currentIssues;
 
+		const beforeRepair = await repairFingerprint(ctx.workspace, !!target.build);
 		const byOwner = groupByOwner(failing, agents);
 
 		// Write "who fixes what" to one file before repairing in parallel:
@@ -150,7 +164,26 @@ async function refineRounds(
 		);
 
 		// Repairs target the same source files, so expert edits must not race.
-		for (const [owner, findings] of byOwner) {
+		let designChanged = false;
+		const designOwner = (owner: string) =>
+			owner === agents.ux || owner === agents.ui;
+		const ownersInOrder = [...byOwner].sort(
+			([left], [right]) =>
+				Number(designOwner(right)) - Number(designOwner(left)),
+		);
+		for (const [owner, findings] of ownersInOrder) {
+			// Apply design and implementation findings together in one developer call below.
+			if (owner === agents.designer && designChanged) continue;
+			const designFile =
+				owner === agents.ux
+					? "design/ux.md"
+					: owner === agents.ui
+						? "design/ui.md"
+						: undefined;
+			const previousDocument =
+				designFile && existsSync(join(ctx.workspace, designFile))
+					? await readFile(join(ctx.workspace, designFile), "utf8")
+					: undefined;
 			const request: AgentRequest = {
 				role: owner,
 				cwd: ctx.workspace,
@@ -158,7 +191,7 @@ async function refineRounds(
 					role: "修复专家",
 					read: [FILES.brief, FILES.findings, FILES.design],
 					// Static pages edit artifact files; React/Vue edit sources and the build produces the artifact.
-					write: [entryOf(target) ?? "src/"],
+					write: [designFile ?? entryOf(target) ?? "src/"],
 					extra: [
 						`你只负责修这些问题：${findings.map((finding) => finding.message).join("；")}`,
 						// A repair round that only inspects leaves the page exactly as it was.
@@ -168,11 +201,79 @@ async function refineRounds(
 				tools: WRITE_TOOLS,
 			};
 
-			const text = await consume(ctx.runtime, request, ctx.emit, ctx.signal);
-			ctx.state.experts[owner] = text;
+			const text = await consume(ctx.runtime, request, ctx.emit, ctx.signal, {
+				allowEmpty: true,
+			});
+			let document = text;
+			if (designFile) {
+				const written = existsSync(join(ctx.workspace, designFile))
+					? await readFile(join(ctx.workspace, designFile), "utf8")
+					: undefined;
+				if (
+					written !== previousDocument &&
+					written !== undefined &&
+					isUsableDocument(written)
+				)
+					document = written;
+				else {
+					if (!isUsableDocument(text))
+						throw new Error(
+							`专家 ${owner} 未提供有效修订文档，保留已有设计文件`,
+						);
+					await mkdir(join(ctx.workspace, "design"), { recursive: true });
+					await writeFile(join(ctx.workspace, designFile), text);
+				}
+				designChanged ||= document !== previousDocument;
+			}
+			ctx.state.experts[owner] = document;
 			await appendNote(ctx.workspace, owner, text.slice(0, 120) || "已返工");
 		}
 
+		if (designChanged) {
+			await consume(
+				ctx.runtime,
+				{
+					role: agents.designer,
+					cwd: ctx.workspace,
+					tools: WRITE_TOOLS,
+					prompt: pointerPrompt({
+						role: "落实设计修复",
+						read: [FILES.brief, FILES.findings, "design/ux.md", "design/ui.md"],
+						write: [entryOf(target) ?? "src/"],
+						extra: [
+							"按已修订的设计文档，落实本轮列出的具体问题；保留未受影响模块、数据和交互。不要重做整页。",
+							`同时处理实现负责的问题：${(byOwner.get(agents.designer) ?? []).map((finding) => finding.message).join("；") || "无额外实现问题"}`,
+						],
+					}),
+				},
+				ctx.emit,
+				ctx.signal,
+				{ allowEmpty: true },
+			);
+		}
+		if (
+			beforeRepair === ctx.state.checkedSourceFingerprint &&
+			beforeRepair === (await repairFingerprint(ctx.workspace, !!target.build))
+		) {
+			for (const [owner, findings] of byOwner)
+				ctx.state.conflicts.push({
+					round,
+					owner,
+					issues: findings.map((f) => f.message),
+					resolution: "aborted",
+				});
+			const reason =
+				"本轮未产生页面、源码或资源改动，保留上次检查结果，停止重复返工与复核。";
+			await appendNote(ctx.workspace, "orchestrator", reason);
+			ctx.emit({ type: "agent:delta", text: `\n${reason}\n` });
+			return;
+		}
+		if (target.build)
+			await run(target.build, {
+				cwd: ctx.workspace,
+				signal: ctx.signal,
+				timeoutMs: 300000,
+			});
 		ctx.signal.throwIfAborted();
 		await composePage(
 			ctx.state,
@@ -189,10 +290,35 @@ async function refineRounds(
 			fresh,
 			fresh.map((finding) => finding.check),
 		);
+		if (reviewAgain) {
+			const sources = new Set(
+				failing
+					.filter(
+						(f) => f.check.startsWith("专家复核") || f.check.startsWith("评审"),
+					)
+					.map((f) => f.check),
+			);
+			if (sources.size) {
+				const refreshed = await reviewAgain(failing);
+				ctx.state.findings = [
+					...ctx.state.findings.filter(
+						(f) => !sources.has(f.check) || f.requiresHuman,
+					),
+					...refreshed,
+				];
+			}
+		}
 		ctx.state.report = buildReport(ctx.state.findings);
+		ctx.state.checkedSourceFingerprint = await repairFingerprint(
+			ctx.workspace,
+			!!target.build,
+		);
 
-		const stillFailing = ctx.state.findings.filter(
-			(finding) => finding.level !== "pass",
+		const stillFailing = groupByOwner(
+			ctx.state.findings.filter(
+				(finding) => finding.level !== "pass" && !finding.requiresHuman,
+			),
+			agents,
 		);
 
 		for (const [owner, findings] of byOwner) {
@@ -200,11 +326,11 @@ async function refineRounds(
 				round,
 				owner,
 				issues: findings.map((finding) => finding.message),
-				resolution: stillFailing.length === 0 ? "fixed" : "still-failing",
+				resolution: stillFailing.has(owner) ? "still-failing" : "fixed",
 			});
 		}
 
-		if (ctx.state.report.ok) return;
+		if (ctx.state.findings.every((finding) => finding.level === "pass")) return;
 	}
 }
 

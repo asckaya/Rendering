@@ -344,6 +344,15 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
         </p>
       ) : null}
 
+      {manifest?.draft ? (
+        <p
+          className="shrink-0 border-b border-hairline bg-warning-soft px-3 py-2 text-label text-warning-soft-foreground"
+          role="status"
+        >
+          {t('artifact.draftNotice')}
+        </p>
+      ) : null}
+
       {latest ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-warning-soft px-3 py-1.5 text-micro text-warning-soft-foreground">
           <span className="min-w-0 flex-1">{t('artifact.latestNotice')}</span>

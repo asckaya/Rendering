@@ -10,6 +10,11 @@ import { loadSkills, parseSkill } from "../core/skills/skill-registry";
 import { redact } from "../utils/redact";
 import { createSerialQueue } from "../utils/serial";
 import type { Rendering } from "./rendering-service";
+import { createSkillAssistantService } from "./skill-assistant-service";
+import {
+	createSkillEvolutionService,
+	SkillEvolutionError,
+} from "./skill-evolution-service";
 
 export class LibraryError extends Error {
 	readonly status: number;
@@ -100,6 +105,11 @@ export interface LibraryRemoveResponse extends LibraryListResponse {
 }
 
 export interface SkillLibraryService {
+	evolve(
+		action: string,
+		input?: unknown,
+		signal?: AbortSignal,
+	): Promise<unknown>;
 	list(): Promise<LibraryListResponse>;
 	search(query: string): Promise<LibrarySearchResponse>;
 	resolve(source: string): Promise<LibraryResolvedSource>;
@@ -189,6 +199,8 @@ export function createSkillLibraryService(
 	const requestFetch = options.fetch ?? globalThis.fetch;
 	const root = resolve(rendering.configuration().rootDir);
 	const managedRoot = join(root, MANAGED_SKILL_DIR);
+	const evolution = createSkillEvolutionService(rendering);
+	const assistant = createSkillAssistantService(rendering, evolution);
 	const lockPath = join(root, "skills-lock.json");
 	const sessions = new Map<string, SourceSession>();
 	const controller = new AbortController();
@@ -434,6 +446,44 @@ export function createSkillLibraryService(
 	}
 
 	return {
+		async evolve(action, input, signal) {
+			if (action === "dispatch") return track(() => assistant.dispatch(input));
+			if (action === "assist")
+				return track(() =>
+					assistant.assist(
+						input,
+						signal
+							? AbortSignal.any([controller.signal, signal])
+							: controller.signal,
+					),
+				);
+			return track(() =>
+				exclusive(async () => {
+					try {
+						if (action === "apply") return await assistant.apply(input);
+						if (action === "catalog") return await evolution.catalog();
+						if (action === "impact") return await evolution.impact(input);
+						if (action === "save") return await evolution.save(input);
+						if (action === "match") return await evolution.match(input);
+						throw new SkillEvolutionError("未知技能更新操作");
+					} catch (error) {
+						if (error instanceof SkillEvolutionError)
+							throw new LibraryError(
+								error.status,
+								"SKILL_UPDATE",
+								error.message,
+							);
+						if (error instanceof z.ZodError)
+							throw new LibraryError(
+								400,
+								"INVALID_SKILL_UPDATE",
+								error.issues.map((i) => i.message).join("；"),
+							);
+						throw error;
+					}
+				}),
+			);
+		},
 		list: () => track(async () => ({ skills: await inventory() })),
 
 		search: (input) =>
@@ -837,6 +887,14 @@ function message(error: unknown) {
 }
 
 function libraryError(error: unknown): LibraryError {
+	if (error instanceof SkillEvolutionError)
+		return new LibraryError(error.status, "SKILL_UPDATE", error.message);
+	if (error instanceof z.ZodError)
+		return new LibraryError(
+			400,
+			"INVALID_SKILL_UPDATE",
+			error.issues.map((i) => i.message).join("；"),
+		);
 	if (error instanceof LibraryError) return error;
 	if (skillsSdk.isDiagnostic(error)) {
 		const code = error.code ?? "SKILLS_ERROR";

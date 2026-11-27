@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { type Tokens, toCssVariables } from "../../core/design/design-tokens";
 import { entryOf, previewEntryOf, type Target } from "../../core/design/target";
 import { envelope, isCompleteDocument } from "./html";
@@ -22,11 +22,34 @@ export async function composePage(
 		const entry = isDir ? previewEntryOf(target) : candidate;
 		if (entry === undefined || !existsSync(join(workspace, entry))) continue;
 
+		if (!target.build && entry.endsWith(".html")) {
+			const directory = dirname(entry);
+			if (
+				directory !== "." &&
+				!existsSync(join(workspace, directory, "assets")) &&
+				existsSync(join(workspace, "assets"))
+			)
+				await cp(
+					join(workspace, "assets"),
+					join(workspace, directory, "assets"),
+					{ recursive: true },
+				);
+			if (existsSync(join(workspace, directory, "assets"))) {
+				if (directory === ".") {
+					await mkdir(join(workspace, "dist"), { recursive: true });
+					await cp(join(workspace, entry), join(workspace, "dist/index.html"));
+					await cp(join(workspace, "assets"), join(workspace, "dist/assets"), {
+						recursive: true,
+					});
+					state.artifactDir = "dist";
+				} else state.artifactDir = directory;
+			}
+		}
 		const contents = await readFile(join(workspace, entry), "utf8");
 		if (!entry.endsWith(".html") || isCompleteDocument(contents)) {
 			state.html = contents;
 			state.experts.built = entry;
-			state.artifactDir = isDir ? candidate : undefined;
+			if (isDir) state.artifactDir = candidate;
 			return;
 		}
 	}

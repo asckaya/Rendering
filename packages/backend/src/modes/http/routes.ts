@@ -122,6 +122,8 @@ export async function route(
 		if (!authorized(request, token))
 			return send(response, 401, { error: "需要令牌" }, request);
 		try {
+			if (request.method === "GET" && parts[1] === "evolution")
+				return send(response, 200, await library.evolve("catalog"), request);
 			if (request.method === "GET" && parts[1] === "installed")
 				return send(response, 200, await library.list(), request);
 			if (request.method === "GET" && parts[1] === "search")
@@ -133,6 +135,24 @@ export async function route(
 				);
 			if (request.method === "POST") {
 				const body = await readJson(request);
+				if (parts[1] === "evolution") {
+					const controller = new AbortController();
+					const closed = () => {
+						if (!response.writableEnded)
+							controller.abort(new Error("客户端已取消技能修改生成"));
+					};
+					response.on("close", closed);
+					try {
+						return send(
+							response,
+							200,
+							await library.evolve(parts[2] ?? "", body, controller.signal),
+							request,
+						);
+					} finally {
+						response.off("close", closed);
+					}
+				}
 				if (parts[1] === "sources") {
 					if (typeof body.source !== "string")
 						return send(
@@ -360,6 +380,50 @@ export async function route(
 				);
 	}
 
+	if (
+		parts[0] === "runs" &&
+		parts[1] &&
+		parts[2] === "resume" &&
+		parts.length === 3 &&
+		request.method === "POST"
+	) {
+		try {
+			const handle = await rendering.resume(parts[1]);
+			void (async () => {
+				for await (const event of handle.events) void event;
+			})();
+			void handle.result.catch(() => undefined);
+			return send(response, 202, { id: handle.id }, request);
+		} catch (error) {
+			return send(
+				response,
+				409,
+				{ error: error instanceof Error ? error.message : String(error) },
+				request,
+			);
+		}
+	}
+
+	if (
+		parts[0] === "runs" &&
+		parts[1] &&
+		parts[2] === "remove-execution-limits" &&
+		parts.length === 3 &&
+		request.method === "POST"
+	) {
+		try {
+			await rendering.removeExecutionLimits(parts[1]);
+			return send(response, 200, { ok: true }, request);
+		} catch (error) {
+			return send(
+				response,
+				409,
+				{ error: error instanceof Error ? error.message : String(error) },
+				request,
+			);
+		}
+	}
+
 	// Answer a running question: POST /runs/:id/answers { answers: {...} }
 	if (
 		parts[0] === "runs" &&
@@ -375,14 +439,22 @@ export async function route(
 			return send(response, 400, { error: "answers 必须是对象" }, request);
 		}
 
-		const accepted = rendering.answer(
-			runId,
-			Object.fromEntries(
-				Object.entries(answers as Record<string, unknown>).map(
-					([key, value]) => [key, String(value)],
-				),
-			),
+		const normalized = Object.fromEntries(
+			Object.entries(answers as Record<string, unknown>).map(([key, value]) => [
+				key,
+				String(value),
+			]),
 		);
+		const formId = typeof body.formId === "string" ? body.formId : undefined;
+		const problem = rendering.validateAnswer(runId, normalized, formId);
+		if (problem)
+			return send(
+				response,
+				problem.code === "INVALID_ANSWER" ? 422 : 409,
+				{ error: problem.message, code: problem.code },
+				request,
+			);
+		const accepted = rendering.answer(runId, normalized, formId);
 
 		return accepted
 			? send(response, 202, { ok: true }, request)

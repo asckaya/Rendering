@@ -64,6 +64,7 @@ export async function request<T>(
   body?: unknown,
   format?: 'text' | 'bytes',
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  signal?: AbortSignal,
 ): Promise<T> {
   const method_ = method ?? (body === undefined ? 'GET' : 'POST');
   // `/settings` requires the token even for reads, so every call carries it once it is known.
@@ -72,9 +73,11 @@ export async function request<T>(
     method: method_,
     headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(
-      path === '/health' ? 2500 : path.startsWith('/library/') ? 120000 : 10000,
-    ),
+    signal:
+      signal ??
+      AbortSignal.timeout(
+        path === '/health' ? 2500 : path.startsWith('/library/') ? 120000 : 10000,
+      ),
   });
   if (!response.ok) throw await failure(response);
   if (response.status === 204) return undefined as T;
@@ -89,6 +92,7 @@ export const api = {
   health: () => request<{ ok: boolean; skills: number }>('/health'),
   runs: async (limit = 100) => (await request<{ runs: RunRecord[] }>(`/runs?limit=${limit}`)).runs,
   active: async () => (await request<{ runs: ActiveRun[] }>('/runs/active')).runs,
+  resume: (id: string) => request<{ id: string }>(`/runs/${encodeURIComponent(id)}/resume`, {}),
   cancel: (id: string) => request(`/runs/${encodeURIComponent(id)}/cancel`, {}),
   run: (id: string) => request<RunView>(`/runs/${encodeURIComponent(id)}`),
   artifacts: (scope: ArtifactScope) =>
@@ -105,8 +109,8 @@ export const api = {
       undefined,
       'bytes',
     ),
-  answer: (id: string, answers: Record<string, string>) =>
-    request(`/runs/${encodeURIComponent(id)}/answers`, { answers }),
+  answer: (id: string, answers: Record<string, string>, formId?: string) =>
+    request(`/runs/${encodeURIComponent(id)}/answers`, { answers, formId }),
   importTokens: (content: string) => request<{ path: string }>('/import/tokens', { content }),
   expertInstructions: (id: string) =>
     request<{ id: string; text: string }>(`/experts/${encodeURIComponent(id)}/instructions`),
@@ -141,6 +145,9 @@ export async function stream(
   onEvent: (event: StreamEvent) => void,
   options: TaskOptions = {},
 ) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = await writeToken();
+  if (token !== undefined) headers.Authorization = `Bearer ${token}`;
   const response = await fetch('/api/runs', {
     method: 'POST',
     headers: await trustworthyHeaders(true),

@@ -43,6 +43,8 @@
 	},
 	"dependencies": {
 		"@earendil-works/pi-coding-agent": "^1.5.2",
+		"@langchain/langgraph": "^1.7.5",
+		"@langchain/langgraph-checkpoint": "^1.2.3",
 		"axe-core": "4.14.1",
 		"fflate": "^0.8.3",
 		"jira.js": "6.4.0",

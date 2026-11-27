@@ -4,6 +4,8 @@ import type { Skill } from "../../core/skills/skill-registry";
 /** Optional agent stages: any subset of them can be asked for, from "only the structure" to a small fix. */
 const STAGES = [
 	"discover",
+	"business",
+	"brand",
 	"ux",
 	"ui",
 	"implement",
@@ -19,9 +21,11 @@ export type Stage = (typeof STAGES)[number];
  */
 export interface RoutePlan {
 	readonly kind: "page" | "prototype" | "review" | "research";
+	readonly mode?: "create" | "modify" | "inspect" | "research";
 	readonly stages: readonly Stage[];
 	/** Why this route, in one line, for the ledger. */
 	readonly reason: string;
+	readonly concepts?: readonly string[];
 	/** Stage → skill names the router asked for; validated against the real registry later. */
 	readonly skills: Readonly<Record<string, readonly string[]>>;
 }
@@ -84,11 +88,15 @@ export function routePrompt(input: string, skills: readonly Skill[]): string {
 	return [
 		"先判断这条需求，再给出执行计划。只输出一个 JSON 对象，不要解释，不要代码块：",
 		"",
-		'{"kind":"page|prototype|review|research","stages":["ux","ui","implement"],"skills":{"ui":["技能名"]},"reason":"一句话理由"}',
+		'{"kind":"page|prototype|review|research","mode":"create|modify|inspect|research","stages":["business","brand","ux","ui","implement"],"skills":{"ui":["技能名"]},"reason":"一句话理由"}',
 		"",
 		`stages 只能取这些值，按需取子集：${STAGES.join(" / ")}`,
 		"",
+		"mode 必须输出 create / modify / inspect / research：创建新页面、接着已有页面修改、只读检查、资料研究。",
+		"存在会话记忆时，只依据最后的本轮用户指令选择本轮模式，历史需求用来保留约束。完整新任务选择业务和品牌准备；局部修改只选择受影响的设计阶段及 implement、review、refine，不重复整页规划。只读检查不选择 implement 或 refine。",
 		"各阶段在做什么：",
+		"- business：业务模块、字段、计算口径和模拟数据准备（不确定口径标注待确认）",
+		"- brand：核对品牌资料、可用素材、颜色字体与使用约束",
 		"- discover：需求还缺关键信息，先澄清",
 		"- ux：结构、信息架构、流程与状态",
 		"- ui：视觉规格与设计令牌",
@@ -137,8 +145,19 @@ export function parseRoute(text: string): RoutePlan {
 
 	return {
 		kind,
+		...(["create", "modify", "inspect", "research"].includes(
+			String(record.mode),
+		)
+			? { mode: record.mode as NonNullable<RoutePlan["mode"]> }
+			: {}),
 		stages: stages ?? [...STAGES],
 		reason,
+		concepts: Array.isArray(record.concepts)
+			? record.concepts
+					.filter((id): id is string => typeof id === "string")
+					.map((id) => id.trim())
+					.filter(Boolean)
+			: [],
 		skills: readSkills(record.skills),
 	};
 }

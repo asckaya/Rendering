@@ -2,17 +2,20 @@ import { mkdtempSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AgentRuntime } from "../src/core/agents/agent-runtime";
 import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
 import type { RuleLayer } from "../src/core/config/rule-resolver";
+import * as browserChecks from "../src/core/infra/browser-checks";
 import { writeArtifacts } from "../src/core/run/artifacts";
 import { OutputBudgetError } from "../src/core/run/errors";
 import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
 import { runWorkflow } from "../src/core/run/workflow";
 import { loadSkills } from "../src/core/skills/skill-registry";
+import { pageChecks } from "../src/workflows/page/checks";
 import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index";
+import { initialPageState } from "../src/workflows/page/state";
 import { workspaceRoot } from "../src/workspace-root";
 import { fakeRuntime } from "./support/fake-runtime";
 
@@ -267,16 +270,30 @@ describe("pageWorkflow", () => {
 		).rejects.toThrow(/交付内容为空/u);
 	});
 
-	it("a page without dark-mode styling keeps its failing browser verdict", async () => {
-		const { result } = await run();
-		const failing = result.state.findings.filter(
-			(finding) => finding.level === "fail",
-		);
+	it("keeps a failing browser verdict through repair", async () => {
+		const browser = vi
+			.spyOn(browserChecks, "runBrowserChecks")
+			.mockResolvedValue([
+				{
+					check: "浏览器 · 明暗双模式",
+					level: "fail",
+					message: "暗色模式未生效",
+					owner: "adaptation",
+				},
+			]);
+		try {
+			const { result } = await run();
+			const failing = result.state.findings.filter(
+				(finding) => finding.level === "fail",
+			);
 
-		expect(
-			failing.some((finding) => finding.check === "浏览器 · 明暗双模式"),
-		).toBe(true);
-		expect(result.state.report?.ok).toBe(false);
+			expect(
+				failing.some((finding) => finding.check === "浏览器 · 明暗双模式"),
+			).toBe(true);
+			expect(result.state.report?.ok).toBe(false);
+		} finally {
+			browser.mockRestore();
+		}
 	});
 
 	it("hard-coded colour values are detected", async () => {
@@ -381,4 +398,17 @@ describe("pageWorkflow", () => {
 		expect(events.at(-1)?.type).toBe("step:done");
 		expect(events.some((event) => event.type === "run:done")).toBe(false);
 	});
+});
+
+it("accepts numbered CSS color tokens while still detecting literal component colors", async () => {
+	const check = pageChecks({ designer: "dev", ux: "ux", ui: "ui" }).find(
+		(item) => item.id === "token-source",
+	);
+	if (!check) throw new Error("Missing token check");
+	const state = initialPageState();
+	state.html =
+		"<style>:root{--color-chart-1: #0b318f;--color-chart-2:#2e5cb8} .bar{color:var(--color-chart-1)}</style>";
+	expect((await check.run(state))[0]?.level).toBe("pass");
+	state.html += '<div style="color:#abcdef">literal</div>';
+	expect((await check.run(state))[0]?.level).toBe("warn");
 });

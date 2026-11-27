@@ -17,6 +17,7 @@ import type {
 const RUN_STATUSES = [
 	"queued",
 	"running",
+	"paused",
 	"done",
 	"failed",
 	"cancelled",
@@ -80,7 +81,14 @@ export class SqliteRunStore implements RunStore {
 	}
 
 	appendEvent(runId: string, event: RenderingEvent): void {
-		const seq = this.#seq.get(runId) ?? 0;
+		const row = this.#seq.has(runId)
+			? undefined
+			: this.#db
+					.prepare(
+						"SELECT COALESCE(MAX(seq), -1) + 1 AS seq FROM events WHERE run_id = ?",
+					)
+					.get(runId);
+		const seq = this.#seq.get(runId) ?? Number(row?.seq ?? 0);
 		this.#seq.set(runId, seq + 1);
 
 		this.#db
@@ -108,9 +116,15 @@ export class SqliteRunStore implements RunStore {
 	markRunning(runId: string): void {
 		this.#db
 			.prepare(
-				"UPDATE runs SET status = 'running', started_at = ? WHERE id = ?",
+				"UPDATE runs SET status = 'running', error = NULL, ended_at = NULL WHERE id = ?",
 			)
-			.run(Date.now(), runId);
+			.run(runId);
+	}
+
+	pause(runId: string): void {
+		this.#db
+			.prepare("UPDATE runs SET status = 'paused' WHERE id = ?")
+			.run(runId);
 	}
 
 	finish(

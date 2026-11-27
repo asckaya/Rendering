@@ -6,6 +6,44 @@ import type { ElementFeedback } from "../config/task-options";
  */
 export type RenderingEvent =
 	| {
+			readonly type: "run:limits";
+			readonly nodeLimitsDisabled: true;
+			readonly runTimeoutDisabled?: true;
+			readonly reason: string;
+	  }
+	| {
+			readonly type: "run:memory";
+			readonly parentRunId?: string;
+			readonly task: import("../config/task-options").TaskOptions;
+			readonly turns: readonly {
+				readonly id: string;
+				readonly input: string;
+				readonly answers: readonly string[];
+			}[];
+	  }
+	| {
+			readonly type: "run:rescheduled";
+			readonly nodes: readonly string[];
+			readonly reason: string;
+	  }
+	| {
+			readonly type: "run:plan";
+			readonly nodes: readonly {
+				readonly id: string;
+				readonly title: string;
+				readonly dependsOn: readonly string[];
+			}[];
+			readonly concurrency: number;
+	  }
+	| { readonly type: "run:paused"; readonly reason: string }
+	| { readonly type: "run:resumed" }
+	| {
+			readonly type: "step:retry";
+			readonly step: string;
+			readonly attempt: number;
+			readonly reason: string;
+	  }
+	| {
 			readonly type: "run:feedback";
 			readonly feedback: readonly ElementFeedback[];
 	  }
@@ -31,8 +69,8 @@ export type RenderingEvent =
 				readonly type: "radio" | "text" | "multi";
 				readonly options: readonly string[];
 				readonly required: boolean;
-				readonly placeholder?: string;
-				readonly default?: string;
+				readonly placeholder?: string | undefined;
+				readonly default?: string | undefined;
 			}[];
 	  }
 	| {
@@ -49,12 +87,19 @@ export type RenderingEvent =
 	| {
 			readonly type: "step:start";
 			readonly step: string;
+			readonly attempt?: number;
 			readonly title: string;
 	  }
-	| { readonly type: "step:done"; readonly step: string; readonly ms: number }
+	| {
+			readonly type: "step:done";
+			readonly step: string;
+			readonly attempt?: number;
+			readonly ms: number;
+	  }
 	| {
 			readonly type: "step:fail";
 			readonly step: string;
+			readonly attempt?: number;
 			readonly error: string;
 	  }
 	| {
@@ -67,11 +112,13 @@ export type RenderingEvent =
 	| {
 			readonly type: "agent:delta";
 			readonly step: string;
+			readonly attempt?: number;
 			readonly text: string;
 	  }
 	| {
 			readonly type: "agent:tool";
 			readonly step: string;
+			readonly attempt?: number;
 			readonly name: string;
 			/** Path or command the call touched; absent when the tool reports no target. */
 			readonly target?: string;
@@ -91,6 +138,7 @@ export type RenderingEvent =
 	| {
 			readonly type: "prompt:cache";
 			readonly step: string;
+			readonly attempt?: number;
 			readonly hash: string;
 			readonly changed: readonly string[];
 	  }
@@ -132,8 +180,8 @@ export type StepEvent =
 				readonly type: "radio" | "text" | "multi";
 				readonly options: readonly string[];
 				readonly required: boolean;
-				readonly placeholder?: string;
-				readonly default?: string;
+				readonly placeholder?: string | undefined;
+				readonly default?: string | undefined;
 			}[];
 	  }
 	| {

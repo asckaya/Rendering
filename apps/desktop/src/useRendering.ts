@@ -267,6 +267,7 @@ export function useRendering() {
                     [actual.record.id]: {
                       ...view,
                       record: { ...view.record, workflow: actual.record.workflow },
+                      ...(actual.conversation ? { conversation: actual.conversation } : {}),
                     },
                   }
                 : previous;
@@ -290,20 +291,34 @@ export function useRendering() {
         const view = previous[id];
         if (!view) return previous;
         const status =
-          event.type === 'run:done'
-            ? 'done'
-            : event.type === 'run:cancelled'
-              ? 'cancelled'
-              : event.type === 'run:fail'
-                ? 'failed'
-                : event.type === 'run:queued'
-                  ? 'queued'
-                  : event.type === 'run:start'
-                    ? 'running'
-                    : view.record.status;
+          event.type === 'run:paused'
+            ? 'paused'
+            : event.type === 'run:resumed'
+              ? 'running'
+              : event.type === 'run:done'
+                ? 'done'
+                : event.type === 'run:cancelled'
+                  ? 'cancelled'
+                  : event.type === 'run:fail'
+                    ? 'failed'
+                    : event.type === 'run:queued'
+                      ? 'queued'
+                      : event.type === 'run:start'
+                        ? 'running'
+                        : view.record.status;
         return {
           ...previous,
           [id]: {
+            ...view,
+            ...(event.type === 'run:memory'
+              ? {
+                  conversation: {
+                    task: event.task,
+                    turns: event.turns,
+                    ...(event.parentRunId ? { parentRunId: event.parentRunId } : {}),
+                  },
+                }
+              : {}),
             record: {
               ...view.record,
               status,
@@ -363,8 +378,24 @@ export function useRendering() {
         }));
       return;
     }
-    await api.answer(view.record.id, answers);
-    if (!activeIds.includes(view.record.id)) await select(view.record.id);
+    const question = view.events.findLast((event) => event.type === 'question:asked');
+    await api.answer(
+      view.record.id,
+      answers,
+      question?.type === 'question:asked' ? question.formId : undefined,
+    );
+    if (!activeIds.includes(view.record.id) && selected.current === view.record.id)
+      await select(view.record.id);
+  }
+  async function resume(view: RunView) {
+    setError('');
+    try {
+      await api.resume(view.record.id);
+      await refresh();
+      if (selected.current === view.record.id) await select(view.record.id);
+    } catch (reason) {
+      setError(message(reason), view.record.id);
+    }
   }
   const runs = records.map((record) =>
     activeIds.includes(record.id) ? (views[record.id]?.record ?? record) : record,
@@ -372,9 +403,13 @@ export function useRendering() {
   const live = runtimeRuns.find((run) => run.id === selectedId);
   const local = [...controllers.current.entries()].find(([, entry]) => entry.id === selectedId);
   const currentView = selectedId ? views[selectedId] : undefined;
-  const terminal = currentView && !['running', 'queued'].includes(currentView.record.status);
+  const terminal =
+    currentView && !['running', 'queued', 'paused'].includes(currentView.record.status);
   const busy =
-    !terminal && (live !== undefined || (selectedId !== null && activeIds.includes(selectedId)));
+    !terminal &&
+    (currentView?.record.status === 'paused' ||
+      live !== undefined ||
+      (selectedId !== null && activeIds.includes(selectedId)));
   const activity: ComposerActivity = !busy
     ? 'idle'
     : local && local[0] === local[1].id
@@ -404,7 +439,7 @@ export function useRendering() {
       .filter((view) => {
         const question = view.events.findLast((event) => event.type === 'question:asked');
         return (
-          view.record.status === 'running' &&
+          ['running', 'paused'].includes(view.record.status) &&
           question?.type === 'question:asked' &&
           !view.events.some(
             (event) =>
@@ -425,9 +460,11 @@ export function useRendering() {
     select,
     send,
     answer,
+    resume,
     busyId: busy ? selectedId : null,
     activity,
-    controllable: live !== undefined || local !== undefined,
+    controllable:
+      live !== undefined || local !== undefined || currentView?.record.status === 'paused',
     hasMoreHistory: records.length >= historyLimit,
     loadMoreHistory: () => setHistoryLimit((value) => value + 100),
     clearError: () => setError(''),

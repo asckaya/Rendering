@@ -23,6 +23,8 @@ export default defineConfig({
   build: {
     target: 'chrome156',
     cssTarget: 'chrome156',
+    // Keep fonts as same-origin files: the workbench CSP disallows data: fonts.
+    assetsInlineLimit: (path) => (/\.(woff2?|ttf|otf)$/i.test(path) ? false : undefined),
     // Split by change frequency: vendor code stays cached across app releases.
     rollupOptions: {
       output: {

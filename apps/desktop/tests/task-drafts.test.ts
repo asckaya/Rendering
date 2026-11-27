@@ -2,6 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { acknowledgeDraft, rejectDraft } from '../src/lib/task-drafts';
 
 describe('task drafts during submit', () => {
+  it('consumes the explicit new-conversation flag once so subsequent turns keep memory', () => {
+    const next = acknowledgeDraft(
+      {
+        source: {
+          text: '新会话',
+          options: { conversation: 'new', parentRunId: 'old', themeMode: 'light' },
+        },
+        pending: {
+          text: '',
+          options: { conversation: 'new', parentRunId: 'old', themeMode: 'light' },
+        },
+      },
+      'source',
+      'pending',
+      'actual',
+      '新会话',
+    );
+    expect(next.actual?.options).toEqual({ themeMode: 'light' });
+  });
   it('sent region comments are not carried twice into the next round, while new ones typed during submit survive', () => {
     const feedback = {
       sourceRunId: 'source',

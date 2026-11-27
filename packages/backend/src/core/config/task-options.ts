@@ -4,6 +4,11 @@ import { fileConfigSchema } from "./config-schema";
 /** Missing task fields inherit preferences; they must never inject schema defaults. */
 export const taskOptionsSchema = z
 	.object({
+		conversation: z.enum(["continue", "new"]).optional(),
+		parentRunId: z
+			.string()
+			.regex(/^[a-zA-Z0-9_-]{1,100}$/)
+			.optional(),
 		feedback: z
 			.array(
 				z

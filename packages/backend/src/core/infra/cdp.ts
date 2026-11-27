@@ -25,8 +25,10 @@ const CANDIDATES = [
 	"/usr/bin/chromium",
 ].filter((path): path is string => typeof path === "string" && path.length > 0);
 
-function findChrome(): string {
-	const found = CANDIDATES.find((path) => existsSync(path));
+function findChrome(executable?: string): string {
+	const found = [executable, ...CANDIDATES]
+		.filter((path): path is string => !!path)
+		.find((path) => existsSync(path));
 	if (!found) throw new Error("找不到 Chrome；用 CHROME_PATH 指定可执行文件");
 	return found;
 }
@@ -38,10 +40,11 @@ function findChrome(): string {
  */
 export async function withChrome<T>(
 	fn: (session: ChromeSession) => Promise<T>,
+	executable?: string,
 ): Promise<T> {
 	const profile = mkdtempSync(join(tmpdir(), "wb-chrome-"));
 	const child = spawn(
-		findChrome(),
+		findChrome(executable),
 		[
 			"--headless=new",
 			"--remote-debugging-port=0",

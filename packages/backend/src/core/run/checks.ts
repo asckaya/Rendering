@@ -8,6 +8,8 @@ export interface Finding {
 	readonly evidence?: string;
 	/** Which expert should fix this finding (expert id). */
 	readonly owner?: string;
+	/** Missing evidence/ownership needs a person, not an automatic code rewrite. */
+	readonly requiresHuman?: boolean;
 }
 
 export interface Check<S> {

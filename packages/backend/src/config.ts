@@ -85,7 +85,13 @@ export async function loadConfig(
 	const builtinSkills = join(options.root, PRODUCT_DIRS.builtinSkills);
 	if (!skillRoots.includes(builtinSkills)) skillRoots.unshift(builtinSkills);
 
+	const managedBrowser = join(options.root, ".rendering/browser/launch-chrome");
 	return {
+		...(process.env.CHROME_PATH
+			? { browserExecutable: process.env.CHROME_PATH }
+			: existsSync(managedBrowser)
+				? { browserExecutable: managedBrowser }
+				: {}),
 		skillRoots,
 		outDir: absolute(base, options.outOverride ?? resolved.outDir),
 		databasePath: absolute(base, resolved.database),

@@ -10,6 +10,7 @@ import {
 import type { EventBus } from "../core/run/event-bus";
 import type { RunStore, RunSummary } from "../core/run/run-store";
 import type { Snapshot } from "./artifact-service";
+import { collectProjectSource } from "./project-source";
 import type { RunOutcome } from "./rendering-service";
 
 /**
@@ -46,12 +47,14 @@ export async function deliverRun(input: {
 	id: string;
 	result: RunOutcome["result"];
 	workspace: string;
+	projectDir?: string;
 	artifactsDir: string;
 	snapshotDir: string;
 	summary: RunSummary;
 	store: RunStore;
 	bus: EventBus;
 	keepWorkspace?: boolean;
+	beforeFinish?: () => Promise<void>;
 }): Promise<RunOutcome> {
 	const {
 		id,
@@ -70,6 +73,7 @@ export async function deliverRun(input: {
 				join(workspace, result.state.artifactDir),
 			)),
 		);
+	artifacts.push(...(await collectProjectSource(workspace)));
 	artifacts.push(await archiveArtifacts(artifacts));
 	const snapshotArtifacts = join(snapshotDir, "artifacts");
 	const delivery = await writeArtifacts(snapshotArtifacts, artifacts);
@@ -92,13 +96,14 @@ export async function deliverRun(input: {
 	});
 
 	// Stage the project copy; the pointer changes only after a complete copy exists.
-	const stage = join(workspace, `.delivery-${id}`);
+	const projectDir = input.projectDir ?? workspace;
+	const stage = join(projectDir, `.delivery-${id}`);
 	await writeArtifacts(stage, artifacts);
 	await rm(artifactsDir, { recursive: true, force: true });
 	await rename(stage, artifactsDir);
-	const pointer = join(workspace, `.delivery-${id}.json`);
+	const pointer = join(projectDir, `.delivery-${id}.json`);
 	await writeFile(pointer, serialized);
-	await rename(pointer, join(workspace, "delivery.json"));
+	await rename(pointer, join(projectDir, "delivery.json"));
 
 	store.addArtifacts(
 		id,
@@ -111,6 +116,7 @@ export async function deliverRun(input: {
 	);
 	if (input.keepWorkspace === false)
 		await clearRunOutputs(workspace, artifactsDir);
+	await input.beforeFinish?.();
 	store.finish(id, { endedAt: Date.now(), durationMs: result.ms, summary });
 	bus.emit({
 		type: "run:done",

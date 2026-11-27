@@ -25,10 +25,15 @@ const PAGE = `<!doctype html>
   .wide { width: 1200px; height: 40px; background: #eee; }
   .tiny { width: 20px; height: 20px; }
   h1 { font-size: 2rem; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  .real-clipped { height:8px; overflow:hidden; }
+  .broken-state { display: flex; }
+  .unreachable-chart { width: 120px; overflow-x: auto; }
+  .unreachable-chart span { display: block; width: 400px; }
   p { font-size: 1rem; }
 </style></head>
-<body><main class="hero"><h1>航班查询</h1><p>正文</p>
-<button class="tiny">x</button><div class="wide"></div></main></body></html>`;
+<body><nav><a href="#alternate">另一个视图</a></nav><section id="alternate" hidden><div id="fake-error" class="broken-state" hidden>不应显示的错误</div><div class="unreachable-chart"><span>横向图表</span></div></section><script>addEventListener("hashchange",()=>{document.getElementById("alternate").hidden=location.hash!=="#alternate"})</script><main class="hero"><h1>航班查询</h1><p>正文</p>
+<table><caption class="sr-only">供屏幕阅读器读取的表格说明</caption><tr><td>预算</td></tr></table><p class="real-clipped">应当报告的真实裁切文字</p><button class="tiny">x</button><div class="wide"></div></main></body></html>`;
 
 const dirs: string[] = [];
 
@@ -84,6 +89,11 @@ describe("browser adaptation checks", () => {
 			return;
 		}
 
+		expect(byCheck("浏览器 · 隐藏状态")[0]?.level).toBe("fail");
+		expect(byCheck("浏览器 · 隐藏状态")[0]?.evidence).toContain("fake-error");
+		expect(byCheck("浏览器 · 滚动区域键盘可达")[0]?.level).toBe("warn");
+		expect(byCheck("浏览器 · 文字裁切")[0]?.evidence).toContain("real-clipped");
+		expect(byCheck("浏览器 · 文字裁切")[0]?.evidence).not.toContain("sr-only");
 		expect(byCheck("浏览器 · 横向溢出")[0]?.level).toBe("fail");
 		expect(byCheck("浏览器 · 触控尺寸")[0]?.level).toBe("warn");
 		expect(byCheck("浏览器 · 横竖屏")[0]?.level).toBe("fail");

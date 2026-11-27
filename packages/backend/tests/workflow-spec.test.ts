@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { fileConfigSchema } from "../src/core/config/config-schema";
 import {
 	activeSteps,
 	loadWorkflowSpec,
@@ -29,6 +30,35 @@ steps:
 `;
 
 describe("orchestration spec", () => {
+	it("has no default total deadline and rejects negative values", () => {
+		expect(fileConfigSchema.parse({}).timeoutMs).toBe(0);
+		expect(fileConfigSchema.parse({ timeoutMs: 0 }).timeoutMs).toBe(0);
+		expect(fileConfigSchema.parse({ timeoutMs: 25 }).timeoutMs).toBe(25);
+		expect(() => fileConfigSchema.parse({ timeoutMs: -1 })).toThrow();
+	});
+	it("leaves normal expert execution uncapped in both bundled graph workflows", async () => {
+		for (const id of ["page", "adaptive-page"]) {
+			const spec = await loadWorkflowSpec(
+				join(workspaceRoot(), "config/workflows"),
+				id,
+			);
+			expect(spec.engine).toBe("langgraph");
+			expect(spec.steps.every((step) => step.budget === undefined)).toBe(true);
+		}
+	});
+	it("requires an enabled approval target and a graph engine", () => {
+		const raw =
+			"id: gate\ntitle: 确认\napprovalBefore: implement\nsteps:\n  - {id: implement, title: 实现, kind: agent}\n";
+		expect(() => parseWorkflowSpec(raw)).toThrow("langgraph");
+		expect(parseWorkflowSpec(`engine: langgraph\n${raw}`).approvalBefore).toBe(
+			"implement",
+		);
+		expect(() =>
+			parseWorkflowSpec(
+				`engine: langgraph\n${raw.replace("kind: agent", "kind: agent, enabled: false")}`,
+			),
+		).toThrow("已启用");
+	});
 	it("parses and preserves order", () => {
 		const spec = parseWorkflowSpec(raw);
 		expect(spec.steps.map((step) => step.id)).toEqual([

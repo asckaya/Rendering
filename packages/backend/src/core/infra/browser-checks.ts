@@ -28,6 +28,7 @@ const WCAG_TARGET = 24;
 const WCAG_TARGET_TOUCH = 44;
 
 export interface BrowserCheckInput {
+	readonly browserExecutable?: string;
 	/** Static asset root (usually the project directory). */
 	readonly root: string;
 	/** Entry relative to root, e.g. `dist/index.html`. */
@@ -84,7 +85,8 @@ export async function runBrowserChecks(
 			await session.send("Runtime.enable");
 			await navigate(session, url);
 
-			const findings: Finding[] = [];
+			const findings: Finding[] = [...(await auditViewStates(session))];
+			await navigate(session, url);
 			const audits: ProfileAudit[] = [];
 			const rotations: string[] = [];
 			const rotationFailures: string[] = [];
@@ -303,11 +305,12 @@ export async function runBrowserChecks(
 				findings.push(...(await axeFindings(session, axeRule)));
 
 			return findings;
-		});
+		}, input.browserExecutable);
 	} catch (error) {
 		return [
 			{
 				check: "浏览器 · 可打开",
+				requiresHuman: true,
 				level: "warn",
 				message: "浏览器校验没能跑完",
 				evidence: error instanceof Error ? error.message : String(error),
@@ -316,6 +319,84 @@ export async function runBrowserChecks(
 	} finally {
 		await server.close();
 	}
+}
+
+/** Visit same-document navigation in an isolated browser; static markup checks cannot see state collisions. */
+async function auditViewStates(session: ChromeSession): Promise<Finding[]> {
+	const routes = await evaluate<string[]>(
+		session,
+		`Array.from(new Set([location.href, ...Array.from(document.querySelectorAll('nav a[href]')).map(a => new URL(a.getAttribute('href'), location.href)).filter(u => u.origin === location.origin && u.pathname === location.pathname && u.search === location.search && u.hash).map(u => u.href)]))`,
+	);
+	const hidden: string[] = [];
+	const unreachable: string[] = [];
+	let missingFonts = false;
+	for (const route of routes) {
+		await session.send("Page.navigate", { url: route });
+		await evaluate(
+			session,
+			"new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+		);
+		const audit = await evaluate<{
+			hidden: string[];
+			unreachable: string[];
+			missingFonts: boolean;
+		}>(
+			session,
+			`(() => {
+			const visible = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+			const name = e => e.id || e.getAttribute('data-ui-id') || e.tagName.toLowerCase();
+			return {
+				hidden: Array.from(document.querySelectorAll('[hidden]')).filter(e => e.getAttribute('hidden') !== 'until-found' && visible(e)).map(name),
+				unreachable: Array.from(document.querySelectorAll('body *')).filter(e => visible(e) && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 2 && ['auto','scroll'].includes(getComputedStyle(e).overflowX) && e.tabIndex < 0 && !e.querySelector('a[href],button,input,select,textarea,[tabindex="0"]')).map(name),
+				missingFonts: /Noto Sans SC/.test(getComputedStyle(document.body).fontFamily) && document.fonts.size === 0,
+			};
+		})()`,
+		);
+		hidden.push(
+			...audit.hidden.map(
+				(name) => `${new URL(route).hash || "首页"}: ${name}`,
+			),
+		);
+		unreachable.push(
+			...audit.unreachable.map(
+				(name) => `${new URL(route).hash || "首页"}: ${name}`,
+			),
+		);
+		missingFonts ||= audit.missingFonts;
+	}
+	return [
+		{
+			check: "浏览器 · 隐藏状态",
+			level: hidden.length ? "fail" : "pass",
+			owner: "components",
+			message: hidden.length
+				? "标记为隐藏的状态仍显示，可能同时出现错误、加载与成功结果"
+				: "导航视图中的隐藏状态均未显示",
+			...(hidden.length ? { evidence: hidden.slice(0, 12).join(" · ") } : {}),
+		},
+		{
+			check: "浏览器 · 滚动区域键盘可达",
+			level: unreachable.length ? "warn" : "pass",
+			owner: "adaptation",
+			message: unreachable.length
+				? "有横向滚动区域无法通过键盘聚焦"
+				: "当前内容中的横向滚动区域可用键盘访问",
+			...(unreachable.length
+				? { evidence: unreachable.slice(0, 8).join(" · ") }
+				: {}),
+		},
+		...(missingFonts
+			? [
+					{
+						check: "浏览器 · 字体资源",
+						level: "warn" as const,
+						owner: "components",
+						message:
+							"指定了 Noto Sans SC，但未加载字体文件，跨设备表现仍依赖系统字体",
+					},
+				]
+			: []),
+	];
 }
 
 /** What the foldable profile reports, said honestly when the browser exposes nothing. */
@@ -419,6 +500,9 @@ function auditExpression(minTarget: number): string {
       const style = getComputedStyle(el);
       const hidesOverflow = style.overflow === 'hidden' || style.overflow === 'clip' || style.overflowY === 'hidden' || style.overflowY === 'clip';
       if (!hidesOverflow) continue;
+      const rect = el.getBoundingClientRect();
+      const intentionallyHidden = ['absolute','fixed'].includes(style.position) && rect.width <= 1 && rect.height <= 1 && (style.clip !== 'auto' || style.clipPath !== 'none');
+      if (intentionallyHidden) continue;
       if (el.clientHeight === 0) continue;
       if ((el.textContent ?? '').trim().length === 0) continue;
       if (el.scrollHeight > el.clientHeight + 2)
@@ -430,7 +514,7 @@ function auditExpression(minTarget: number): string {
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
       if (rect.width < ${minTarget} || rect.height < ${minTarget})
-        smallTargets.push(el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''));
+        smallTargets.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.className ? '.' + String(el.className).split(' ')[0] : '') + '「' + ((el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)) + '」');
     }
     const segments = [];
     if (matchMedia('(horizontal-viewport-segments: 2)').matches) segments.push('横向 2 段');
