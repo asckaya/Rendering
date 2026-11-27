@@ -9,7 +9,9 @@ import { writeArtifacts } from "../src/core/run/artifacts";
 import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
 import { runWorkflow } from "../src/core/run/workflow";
 import { loadSkills } from "../src/core/skills/skill-registry";
+import { pageChecks } from "../src/workflows/page/checks";
 import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index";
+import { initialPageState } from "../src/workflows/page/state";
 import { workspaceRoot } from "../src/workspace-root";
 import { fakeRuntime } from "./support/fake-runtime";
 
@@ -236,4 +238,17 @@ describe("pageWorkflow", () => {
 		expect(events.at(-1)?.type).toBe("step:done");
 		expect(events.some((event) => event.type === "run:done")).toBe(false);
 	});
+});
+
+it("accepts numbered CSS color tokens while still detecting literal component colors", async () => {
+	const check = pageChecks({ designer: "dev", ux: "ux", ui: "ui" }).find(
+		(item) => item.id === "token-source",
+	);
+	if (!check) throw new Error("Missing token check");
+	const state = initialPageState();
+	state.html =
+		"<style>:root{--color-chart-1: #0b318f;--color-chart-2:#2e5cb8} .bar{color:var(--color-chart-1)}</style>";
+	expect((await check.run(state))[0]?.level).toBe("pass");
+	state.html += '<div style="color:#abcdef">literal</div>';
+	expect((await check.run(state))[0]?.level).toBe("warn");
 });
