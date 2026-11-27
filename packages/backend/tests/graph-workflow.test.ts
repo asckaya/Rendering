@@ -229,13 +229,15 @@ describe("page graph integration", () => {
 			],
 		});
 		const state = workflow.init("局部修改");
-		for (const id of ["discover", "ux", "ui", "implement"])
+		expect(
+			workflow.steps.find((item) => item.id === "discover")?.when?.(state),
+		).toBeDefined();
+		for (const id of ["ux", "ui", "implement"])
 			expect(
 				workflow.steps.find((item) => item.id === id)?.when?.(state),
 			).toContain("局部批注修改");
 		for (const id of [
 			"rework",
-			"build",
 			"compose",
 			"verify",
 			"verify-browser",
@@ -244,6 +246,9 @@ describe("page graph integration", () => {
 			expect(
 				workflow.steps.find((item) => item.id === id)?.when?.(state),
 			).toBeUndefined();
+		expect(
+			workflow.steps.find((item) => item.id === "build")?.when?.(state),
+		).toBe("静态页面没有构建命令");
 	});
 
 	it("shows real route skips, confirms the design once and forwards cumulative requirements to implementation", async () => {

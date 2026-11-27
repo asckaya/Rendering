@@ -1,3 +1,5 @@
+import { createSerialQueue } from "../../utils/serial";
+
 /**
  * Project-level mutual exclusion.
  *
@@ -5,7 +7,7 @@
  * `dist/index.html` is interleaved between two agents, artifacts mix. Calls queue in-process,
  * and a later caller gets an explicit "already running" error instead of quietly corrupting the run.
  */
-const queues = new Map<string, Promise<unknown>>();
+const queue = createSerialQueue();
 
 export class ProjectBusyError extends Error {
 	readonly project: string;
@@ -22,24 +24,10 @@ export async function withProjectLock<T>(
 	project: string,
 	task: () => Promise<T>,
 ): Promise<T> {
-	const previous = queues.get(project) ?? Promise.resolve();
-	const current = previous.then(task, task);
-
-	const tail = current.then(
-		() => undefined,
-		() => undefined,
-	);
-	queues.set(project, tail);
-
-	try {
-		return await current;
-	} finally {
-		// Only the last waiter cleans up, so a later holder's lock is never deleted.
-		if (queues.get(project) === tail) queues.delete(project);
-	}
+	return queue.run(project, task);
 }
 
 /** Check whether something is running without queueing; for "is it busy" questions. */
 export function isProjectBusy(project: string): boolean {
-	return queues.has(project);
+	return queue.busy(project);
 }

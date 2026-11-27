@@ -1,17 +1,17 @@
 import i18n from './i18n';
-import { createSseDecoder } from './lib/sse.mjs';
+import { createSseDecoder } from './lib/sse';
 import type {
   ActiveRun,
   ArtifactManifest,
   ArtifactScope,
-  Expert,
+  ExpertInfo,
   Metadata,
   RunRecord,
   RunView,
   SkillInfo,
   StreamEvent,
   TaskOptions,
-  WorkflowInfo,
+  WorkflowSpec,
 } from './types';
 
 class ApiError extends Error {
@@ -47,6 +47,18 @@ function writeToken(): Promise<string | undefined> {
   return session;
 }
 
+/**
+ * Headers for a call the server must trust. Every write needs them, including the event stream,
+ * which cannot go through `request` because it stays open while the run progresses.
+ */
+async function trustworthyHeaders(json: boolean): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  if (json) headers['Content-Type'] = 'application/json';
+  const token = await writeToken();
+  if (token !== undefined) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 export async function request<T>(
   path: string,
   body?: unknown,
@@ -55,11 +67,8 @@ export async function request<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const method_ = method ?? (body === undefined ? 'GET' : 'POST');
-  const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
   // `/settings` requires the token even for reads, so every call carries it once it is known.
-  const token = await writeToken();
-  if (token !== undefined) headers.Authorization = `Bearer ${token}`;
+  const headers = await trustworthyHeaders(body !== undefined);
   const response = await fetch(`/api${path}`, {
     method: method_,
     headers,
@@ -121,9 +130,9 @@ export const api = {
     ),
   async metadata(): Promise<Metadata> {
     const [experts, skills, workflows, themes] = await Promise.all([
-      request<{ experts: Expert[] }>('/experts'),
+      request<{ experts: ExpertInfo[] }>('/experts'),
       request<{ skills: SkillInfo[] }>('/skills'),
-      request<{ workflows: WorkflowInfo[] }>('/workflows'),
+      request<{ workflows: WorkflowSpec[] }>('/workflows'),
       request<{ themes: Metadata['themes'] }>('/themes'),
     ]);
     return { ...experts, ...skills, ...workflows, ...themes };
@@ -141,7 +150,7 @@ export async function stream(
   if (token !== undefined) headers.Authorization = `Bearer ${token}`;
   const response = await fetch('/api/runs', {
     method: 'POST',
-    headers,
+    headers: await trustworthyHeaders(true),
     body: JSON.stringify({ input, project, options }),
     signal,
   });

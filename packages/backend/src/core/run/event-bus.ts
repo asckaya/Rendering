@@ -105,7 +105,8 @@ export type RenderingEvent =
 	| {
 			readonly type: "step:skip";
 			readonly step: string;
-			readonly attempt?: number;
+			/** Present for a step skipped before it started, so the UI can name it. */
+			readonly title?: string;
 			readonly reason: string;
 	  }
 	| {
@@ -119,6 +120,19 @@ export type RenderingEvent =
 			readonly step: string;
 			readonly attempt?: number;
 			readonly name: string;
+			/** Path or command the call touched; absent when the tool reports no target. */
+			readonly target?: string;
+			/** False when the tool call itself failed. */
+			readonly ok?: boolean;
+	  }
+	/** One finished model call, with the provider's own stop reason and token counts. */
+	| {
+			readonly type: "agent:turn";
+			readonly step: string;
+			readonly stopReason: string;
+			readonly input: number;
+			readonly output: number;
+			readonly cacheRead: number;
 	  }
 	/** Prompt prefix fingerprint: a changed hash invalidates the cache and drift names the section. */
 	| {
@@ -143,7 +157,19 @@ export type StepEvent =
 			readonly hash: string;
 			readonly changed: readonly string[];
 	  }
-	| { readonly type: "agent:tool"; readonly name: string }
+	| {
+			readonly type: "agent:tool";
+			readonly name: string;
+			readonly target?: string;
+			readonly ok?: boolean;
+	  }
+	| {
+			readonly type: "agent:turn";
+			readonly stopReason: string;
+			readonly input: number;
+			readonly output: number;
+			readonly cacheRead: number;
+	  }
 	| {
 			readonly type: "question:asked";
 			readonly formId: string;

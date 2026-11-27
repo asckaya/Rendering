@@ -203,7 +203,7 @@ describe("clarification and caching inside the workflow", () => {
 				const text = request.prompt.includes("判断这个需求还缺哪些关键信息")
 					? '<question-form id="discovery" title="快速对齐">{"questions":[{"id":"goal","label":"要促成什么动作？","type":"text","required":true}]}</question-form>'
 					: request.role === "page-designer"
-						? '<!DOCTYPE html><html><head></head><body><main data-ui-id="hero"><h1>首页</h1></main></body></html>'
+						? '<!DOCTYPE html><html><head><title>航旅首页</title></head><body><main data-ui-id="hero"><h1>首页</h1><p>中国东方航空让旅程更从容，380 条航线覆盖 18 个国家和地区，会员可在线值机、选座与升舱，客服电话 95530 全天在线。</p><p>热门航线有上海到北京每天 32 班，飞行 2 小时 15 分；上海到香港每天 18 班；昆明到上海每天 12 班。行李直挂、机上网络与贵宾休息室可以随票预订，会员积分可以兑换升舱券，改签与退票规则以购票时的舱位条款为准。p><section class="cards"><article>上海到北京每天 32 班，飞行 2 小时 15 分。</article></section></main></body></html>'
 						: request.role === "page-checker"
 							? '{"score":90,"mustFix":[],"notes":"可以"}'
 							: "# 设计文档\n\n结论";

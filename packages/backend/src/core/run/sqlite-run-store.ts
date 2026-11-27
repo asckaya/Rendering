@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
 import { compactDatabase } from "./database";
 import type { RenderingEvent } from "./event-bus";
 import type {
@@ -9,20 +10,44 @@ import type {
 	RunSummary,
 } from "./run-store";
 
-interface RunRow {
-	id: string;
-	project: string;
-	workflow: string;
-	input: string;
-	status: string;
-	started_at: number;
-	ended_at: number | null;
-	duration_ms: number | null;
-	error: string | null;
-	pass_count: number | null;
-	warn_count: number | null;
-	fail_count: number | null;
-}
+/**
+ * Rows are validated rather than asserted: `node:sqlite` hands back plain records, and a schema
+ * change that outlived its code should surface as a clear error instead of `undefined` fields.
+ */
+const RUN_STATUSES = [
+	"queued",
+	"running",
+	"paused",
+	"done",
+	"failed",
+	"cancelled",
+] as const satisfies readonly RunStatus[];
+
+const runRow = z.object({
+	id: z.string(),
+	project: z.string(),
+	workflow: z.string(),
+	input: z.string(),
+	status: z.enum(RUN_STATUSES),
+	started_at: z.number(),
+	ended_at: z.number().nullable(),
+	duration_ms: z.number().nullable(),
+	error: z.string().nullable(),
+	pass_count: z.number().nullable(),
+	warn_count: z.number().nullable(),
+	fail_count: z.number().nullable(),
+});
+type RunRow = z.infer<typeof runRow>;
+
+const artifactRow = z.object({
+	name: z.string(),
+	kind: z.string(),
+	bytes: z.number(),
+	path: z.string(),
+});
+const idRow = z.object({ id: z.string() });
+const countRow = z.object({ n: z.number() });
+const payloadRow = z.object({ payload: z.string() });
 
 export class SqliteRunStore implements RunStore {
 	readonly #db: DatabaseSync;
@@ -123,39 +148,45 @@ export class SqliteRunStore implements RunStore {
 	}
 
 	fail(runId: string, input: { endedAt: number; error: string }): void {
+		// A finished run has a duration whatever the outcome; the transcript prints it instead of
+		// guessing from the status.
 		this.#db
 			.prepare(
-				"UPDATE runs SET status = 'failed', ended_at = ?, error = ? WHERE id = ?",
+				"UPDATE runs SET status = 'failed', ended_at = ?, duration_ms = ? - started_at, error = ? WHERE id = ?",
 			)
-			.run(input.endedAt, input.error, runId);
+			.run(input.endedAt, input.endedAt, input.error, runId);
 	}
 
 	cancel(runId: string, input: { endedAt: number; error: string }): void {
+		// A finished run has a duration whatever the outcome; the transcript prints it instead of
+		// guessing from the status.
 		this.#db
 			.prepare(
-				"UPDATE runs SET status = 'cancelled', ended_at = ?, error = ? WHERE id = ?",
+				"UPDATE runs SET status = 'cancelled', ended_at = ?, duration_ms = ? - started_at, error = ? WHERE id = ?",
 			)
-			.run(input.endedAt, input.error, runId);
+			.run(input.endedAt, input.endedAt, input.error, runId);
 	}
 
 	list(limit: number, project?: string): readonly RunRecord[] {
-		const rows = (project === undefined
-			? this.#db
-					.prepare("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?")
-					.all(limit)
-			: this.#db
-					.prepare(
-						"SELECT * FROM runs WHERE project = ? ORDER BY started_at DESC LIMIT ?",
-					)
-					.all(project, limit)) as unknown as RunRow[];
-		return rows.map(toRecord);
+		const rows =
+			project === undefined
+				? this.#db
+						.prepare("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?")
+						.all(limit)
+				: this.#db
+						.prepare(
+							"SELECT * FROM runs WHERE project = ? ORDER BY started_at DESC LIMIT ?",
+						)
+						.all(project, limit);
+		return runRow.array().parse(rows).map(toRecord);
 	}
 
 	countByProject(project: string): number {
-		const row = this.#db
-			.prepare("SELECT count(*) AS n FROM runs WHERE project = ?")
-			.get(project) as unknown as { n: number };
-		return row.n;
+		return countRow.parse(
+			this.#db
+				.prepare("SELECT count(*) AS n FROM runs WHERE project = ?")
+				.get(project),
+		).n;
 	}
 
 	deleteByProject(project: string): number {
@@ -165,33 +196,48 @@ export class SqliteRunStore implements RunStore {
 	}
 
 	get(id: string): RunRecord | undefined {
-		const row = this.#db.prepare("SELECT * FROM runs WHERE id = ?").get(id) as
-			| RunRow
-			| undefined;
+		const row = runRow
+			.optional()
+			.parse(this.#db.prepare("SELECT * FROM runs WHERE id = ?").get(id));
 		return row ? toRecord(row) : undefined;
 	}
 
 	events(id: string, limit = 500): readonly RenderingEvent[] {
-		const rows = this.#db
-			.prepare(
-				"SELECT payload FROM events WHERE run_id = ? ORDER BY seq ASC LIMIT ?",
-			)
-			.all(id, limit) as unknown as { payload: string }[];
+		const rows = payloadRow
+			.array()
+			.parse(
+				this.#db
+					.prepare(
+						"SELECT payload FROM events WHERE run_id = ? ORDER BY seq ASC LIMIT ?",
+					)
+					.all(id, limit),
+			);
+		// Payloads are written by `appendEvent` from this type; the parse here is the JSON boundary.
 		return rows.map((row) => JSON.parse(row.payload) as RenderingEvent);
 	}
 
 	artifacts(id: string): readonly ArtifactRecord[] {
-		return this.#db
-			.prepare(
-				"SELECT name, kind, bytes, path FROM artifacts WHERE run_id = ? ORDER BY name",
-			)
-			.all(id) as unknown as ArtifactRecord[];
+		return artifactRow
+			.array()
+			.parse(
+				this.#db
+					.prepare(
+						"SELECT name, kind, bytes, path FROM artifacts WHERE run_id = ? ORDER BY name",
+					)
+					.all(id),
+			);
 	}
 
 	prune(keep: number): number {
-		const stale = this.#db
-			.prepare("SELECT id FROM runs ORDER BY started_at DESC LIMIT -1 OFFSET ?")
-			.all(keep) as unknown as { id: string }[];
+		const stale = idRow
+			.array()
+			.parse(
+				this.#db
+					.prepare(
+						"SELECT id FROM runs ORDER BY started_at DESC LIMIT -1 OFFSET ?",
+					)
+					.all(keep),
+			);
 
 		const remove = this.#db.prepare("DELETE FROM runs WHERE id = ?");
 		for (const row of stale) remove.run(row.id);
@@ -219,7 +265,7 @@ function toRecord(row: RunRow): RunRecord {
 		project: row.project,
 		workflow: row.workflow,
 		input: row.input,
-		status: row.status as RunStatus,
+		status: row.status,
 		startedAt: row.started_at,
 		endedAt: row.ended_at,
 		durationMs: row.duration_ms,

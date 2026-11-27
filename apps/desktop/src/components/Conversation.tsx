@@ -60,38 +60,13 @@ function QuestionForm({
         ]),
     ),
   );
-  const actions = question.formId.startsWith('design-approval')
-    ? ['确认', '修改方案', '停止']
-    : question.formId.startsWith('delivery-approval')
-      ? ['确认交付', '继续修复', '停止']
-      : question.formId.startsWith('retry-')
-        ? ['重试', '停止']
-        : question.formId.startsWith('recover-')
-          ? ['继续', '停止']
-          : [];
-  const actionKeys: Record<string, string> = {
-    确认: 'confirm',
-    修改方案: 'modify',
-    停止: 'stop',
-    确认交付: 'deliver',
-    继续修复: 'repair',
-    重试: 'retry',
-    继续: 'resume',
-  };
-  const selectedAction = actions.includes(answers.decision ?? '') ? answers.decision : undefined;
-  const needsNotes = selectedAction === '修改方案';
-  const decisionLabel = question.questions.find((item) => item.id === 'decision')?.label ?? '';
-  const summary = question.formId.startsWith('design-approval')
-    ? (decisionLabel.split('当前方案摘要：')[1] ?? decisionLabel)
-    : '';
   const submittedAnswers = combineQuestionAnswers(question.questions, answers, additions);
   const [later, setLater] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const valid =
-    question.questions.every((item) => !item.required || submittedAnswers[item.id]?.trim()) &&
-    (!actions.length || !!selectedAction) &&
-    (!needsNotes || !!answers.notes?.trim());
+  const valid = question.questions.every(
+    (item) => !item.required || submittedAnswers[item.id]?.trim(),
+  );
 
   if (later)
     return (
@@ -130,62 +105,27 @@ function QuestionForm({
         <div className="min-w-0">
           <strong className="block text-label font-medium text-foreground">{question.title}</strong>
           <small className="mt-0.5 block text-micro leading-relaxed text-muted">
-            {t(actions.length ? 'conversation.controlHelp' : 'conversation.answeringHelp')}
+            {t('conversation.answeringHelp')}
           </small>
         </div>
       </div>
 
-      {summary ? (
-        <details className="mt-4 rounded-lg border border-hairline px-3 py-2">
-          <summary className="cursor-pointer text-label text-muted">
-            {t('conversation.planSummary')}
-          </summary>
-          <p className="mt-3 whitespace-pre-wrap break-words text-caption leading-relaxed text-muted">
-            {summary}
-          </p>
-        </details>
-      ) : null}
-      {actions.length && question.formId.startsWith('delivery-approval') ? (
-        <p className="mt-3 text-caption text-muted">{t('conversation.acceptanceHelp')}</p>
-      ) : null}
       {question.questions.map((item, index) => (
         <fieldset className="mt-4 border-0 p-0" key={item.id}>
           <legend className="text-caption font-medium text-foreground">
             {question.questions.length > 1 ? `${index + 1}. ` : ''}
-            {item.id === 'decision' && actions.length ? t('conversation.nextAction') : item.label}
-            {!item.required && !(item.id === 'notes' && needsNotes) ? (
+            {item.label}
+            {!item.required ? (
               <span className="ml-1 font-normal text-muted">{t('conversation.optional')}</span>
             ) : null}
           </legend>
-          {item.id === 'decision' && actions.length ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {actions.map((action) => (
-                <Button
-                  key={action}
-                  type="button"
-                  variant={answers[item.id] === action ? 'ink' : 'outline'}
-                  aria-pressed={answers[item.id] === action}
-                  onPress={() => setAnswers({ ...answers, [item.id]: action })}
-                >
-                  {t(`conversation.controlChoices.${actionKeys[action]}`)}
-                </Button>
-              ))}
-            </div>
-          ) : item.type === 'text' && item.options.length === 0 ? (
+          {item.type === 'text' && item.options.length === 0 ? (
             <Textarea
               className="mt-2"
-              maxLength={2000}
+              maxLength={500}
               rows={3}
               value={answers[item.id] ?? ''}
-              placeholder={
-                item.id === 'notes' && actions.length
-                  ? t(
-                      needsNotes
-                        ? 'conversation.changeNotesPlaceholder'
-                        : 'conversation.optionalNotesPlaceholder',
-                    )
-                  : (item.placeholder ?? t('conversation.answerPlaceholder'))
-              }
+              placeholder={item.placeholder ?? t('conversation.answerPlaceholder')}
               onChange={(event) => setAnswers({ ...answers, [item.id]: event.target.value })}
             />
           ) : (
@@ -245,13 +185,7 @@ function QuestionForm({
           {t('conversation.answerLater')}
         </Button>
         <Button type="submit" variant="ink" size="sm" isDisabled={!valid || saving}>
-          {saving
-            ? t('conversation.submitting')
-            : actions.length
-              ? selectedAction
-                ? t(`conversation.controlSubmit.${actionKeys[selectedAction]}`)
-                : t('conversation.chooseActionFirst')
-              : t('conversation.submitAndContinue')}
+          {saving ? t('conversation.submitting') : t('conversation.submitAndContinue')}
           <ArrowUpRight size={14} />
         </Button>
       </div>
@@ -304,20 +238,16 @@ export function Conversation({
     question &&
     !answered &&
     controllable &&
-    ['running', 'queued', 'paused'].includes(record.status);
-  const busy = controllable && ['running', 'queued', 'paused'].includes(record.status);
-  const detached = !controllable && ['running', 'queued', 'paused'].includes(record.status);
+    (record.status === 'running' || record.status === 'queued');
+  const busy = controllable && (record.status === 'running' || record.status === 'queued');
+  const detached = !controllable && (record.status === 'running' || record.status === 'queued');
   const delivered = events.findLast((event) => event.type === 'run:done');
   const deliveredNames =
     delivered?.type === 'run:done'
       ? delivered.files
           .map((path) => (path.startsWith('/') ? (path.split(/[\\/]/).at(-1) as string) : path))
           .filter((name) => /\.(html|json|md)$/.test(name) && !name.includes('/'))
-      : record.status === 'paused'
-        ? artifacts
-            .map((file) => file.name)
-            .filter((name) => /\.(html|json|md)$/.test(name) && !name.includes('/'))
-        : [];
+      : [];
   const hasFiles = deliveredNames.length > 0;
   const primaryFile = deliveredNames.find((name) => name.endsWith('.html')) ?? deliveredNames[0];
   const primaryArtifact = artifacts.find((file) => file.name === primaryFile);
@@ -328,23 +258,21 @@ export function Conversation({
     'design.json': t('conversation.designSource'),
   };
   const conclusion =
-    record.status === 'paused'
-      ? t('conversation.waitingAnswer')
-      : record.status === 'done'
-        ? hasFiles
-          ? t('conversation.resultReady')
-          : t('conversation.roundCompleted')
-        : record.status === 'cancelled'
-          ? t('conversation.designStopped')
-          : record.status === 'failed'
-            ? t('conversation.roundFailed')
-            : detached
-              ? t('conversation.noProcess')
-              : pending
-                ? t('conversation.waitingAnswer')
-                : record.status === 'queued'
-                  ? t('conversation.queued')
-                  : t('conversation.expertsDone');
+    record.status === 'done'
+      ? hasFiles
+        ? t('conversation.resultReady')
+        : t('conversation.roundCompleted')
+      : record.status === 'cancelled'
+        ? t('conversation.designStopped')
+        : record.status === 'failed'
+          ? t('conversation.roundFailed')
+          : detached
+            ? t('conversation.noProcess')
+            : pending
+              ? t('conversation.waitingAnswer')
+              : record.status === 'queued'
+                ? t('conversation.queued')
+                : t('conversation.expertsWorking');
 
   // While the reader stays at the bottom, new content and late layout (dock measurement, fonts)
   // keep the latest state in view. Scrolling up releases the follow until they return.
@@ -396,33 +324,6 @@ export function Conversation({
               <span className="size-1 rounded-full bg-accent" />
               {t('conversation.demoIndicator')}
             </div>
-          ) : null}
-
-          {view.conversation?.turns.some((turn) => turn.id !== record.id) ? (
-            <details className="mb-5 rounded-xl border border-hairline bg-surface px-5 py-4">
-              <summary className="cursor-pointer text-label font-medium text-foreground">
-                {t('conversation.memory', {
-                  count: view.conversation.turns.filter((turn) => turn.id !== record.id).length,
-                })}
-              </summary>
-              <ol className="mt-4 space-y-4">
-                {view.conversation.turns
-                  .filter((turn) => turn.id !== record.id)
-                  .map((turn) => (
-                    <li key={turn.id} className="border-l-2 border-accent/30 pl-4">
-                      <p className="whitespace-pre-wrap text-body">{turn.input}</p>
-                      {turn.answers.map((answer, index) => (
-                        <p
-                          key={`${turn.id}-${index}`}
-                          className="mt-2 whitespace-pre-wrap text-label text-muted"
-                        >
-                          {answer}
-                        </p>
-                      ))}
-                    </li>
-                  ))}
-              </ol>
-            </details>
           ) : null}
 
           <div className="mb-8 rounded-xl border border-hairline bg-surface-secondary px-5 py-4">
@@ -485,7 +386,7 @@ export function Conversation({
               </div>
             ) : null}
 
-            {(record.status === 'done' || record.status === 'paused') && hasFiles ? (
+            {record.status === 'done' && hasFiles ? (
               <>
                 {demo ? (
                   <div className="mt-6">
@@ -619,9 +520,11 @@ export function Conversation({
                 >
                   <RotateCcw size={13} />
                 </IconButton>
-                <span className="ml-1.5 text-micro text-muted">
-                  {duration(record.durationMs, t)}
-                </span>
+                {record.durationMs === null ? null : (
+                  <span className="ml-1.5 text-micro text-muted">
+                    {duration(record.durationMs, t)}
+                  </span>
+                )}
               </div>
             ) : null}
             {copyError ? (

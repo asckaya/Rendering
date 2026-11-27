@@ -32,7 +32,25 @@ export interface AgentRequest {
 
 export type AgentEvent =
 	| { readonly type: "delta"; readonly text: string }
-	| { readonly type: "tool"; readonly name: string }
+	| {
+			readonly type: "tool";
+			readonly name: string;
+			/** What the call touched: a path, a command, a URL. Absent when the tool takes no target. */
+			readonly target?: string;
+			/** False when the tool itself failed; the agent usually reacts in its next message. */
+			readonly ok?: boolean;
+	  }
+	/**
+	 * One finished model call. `stopReason` is the provider's own verdict: `length` means the
+	 * output budget ran out, which is how a turn ends without text or tool calls.
+	 */
+	| {
+			readonly type: "turn";
+			readonly stopReason: string;
+			readonly input: number;
+			readonly output: number;
+			readonly cacheRead: number;
+	  }
 	| { readonly type: "end"; readonly text: string };
 
 export interface AgentRuntime {

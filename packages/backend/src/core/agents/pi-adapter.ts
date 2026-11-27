@@ -9,6 +9,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { channel } from "../../utils/channel";
 import { createDesignTools } from "../design/tools/pi-design-tools";
+import { OutputBudgetError } from "../run/errors";
 import type { AgentEvent, AgentRequest, AgentRuntime } from "./agent-runtime";
 import { selectMcpServers } from "./mcp-servers";
 import { type ModelConfig, resolveModel } from "./model-registry";
@@ -154,7 +155,28 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				void aborting.catch((error: unknown) => stream.fail(error));
 			};
 
+			// Tool calls are the only record of what an expert actually did. The call's input names the
+			// target; the end event carries the outcome, so pair them and emit once.
+			const targets = new Map<string, string>();
+			// The provider's stop verdict decides whether a turn produced anything at all.
+			let stopped: string | undefined;
 			const unsubscribe = session.subscribe((event) => {
+				if (
+					event.type === "message_end" &&
+					event.message.role === "assistant"
+				) {
+					const message = event.message;
+					stopped = message.stopReason;
+					stream.push({
+						type: "turn",
+						stopReason: message.stopReason,
+						input: message.usage.input,
+						output: message.usage.output,
+						cacheRead: message.usage.cacheRead,
+					});
+					return;
+				}
+
 				if (
 					event.type === "message_update" &&
 					event.assistantMessageEvent.type === "text_delta"
@@ -166,7 +188,21 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				}
 
 				if (event.type === "tool_execution_start") {
-					stream.push({ type: "tool", name: event.toolName });
+					const target = describeToolTarget(event.args);
+					if (target !== undefined) targets.set(event.toolCallId, target);
+					return;
+				}
+
+				if (event.type === "tool_execution_end") {
+					const target =
+						targets.get(event.toolCallId) ?? describeToolTarget(event.result);
+					targets.delete(event.toolCallId);
+					stream.push({
+						type: "tool",
+						name: event.toolName,
+						ok: !event.isError,
+						...(target === undefined ? {} : { target }),
+					});
 					return;
 				}
 			});
@@ -177,6 +213,10 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 					request.signal?.throwIfAborted();
 					await session.prompt(request.prompt);
 					request.signal?.throwIfAborted();
+					if (stopped === "length")
+						throw new OutputBudgetError(
+							"这一轮把输出预算用完了，没来得及写完内容或调用工具；提高模型的 maxTokens 后重试",
+						);
 					stream.push({ type: "end", text });
 					stream.close();
 				} catch (error) {
@@ -203,4 +243,29 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			}
 		},
 	};
+}
+
+/**
+ * Best-effort one-line summary of what a tool call addressed: the input carries the path, the
+ * command or the URL, which is what makes a recorded tool call readable later.
+ */
+function describeToolTarget(input: unknown): string | undefined {
+	const record =
+		input !== null && typeof input === "object"
+			? (input as Record<string, unknown>)
+			: undefined;
+	const details =
+		record?.details !== null && typeof record?.details === "object"
+			? (record.details as Record<string, unknown>)
+			: record;
+	const target =
+		details?.path ??
+		details?.file ??
+		details?.command ??
+		details?.url ??
+		undefined;
+
+	return typeof target === "string" && target.length > 0
+		? target.slice(0, 160)
+		: undefined;
 }

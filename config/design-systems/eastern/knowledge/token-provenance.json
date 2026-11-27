@@ -54,24 +54,24 @@
     },
     "font": {
       "sans": {
-        "value": "\"Noto Sans SC Variable\", \"Noto Sans SC\", Arial, \"Microsoft YaHei\", sans-serif",
+        "value": "\"PingFang SC\", \"Noto Sans SC\", \"Source Han Sans SC\", system-ui, sans-serif",
         "status": "product-default",
-        "basis": "Rendering 跨平台字体与字号约定，非东航 VIS 官方正文排版条款。"
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
       },
       "display-size": {
-        "value": "2rem",
+        "value": "44px",
         "status": "product-default",
-        "basis": "Rendering 跨平台字体与字号约定，非东航 VIS 官方正文排版条款。"
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
       },
       "body-size": {
-        "value": "1rem",
+        "value": "16px",
         "status": "product-default",
-        "basis": "Rendering 跨平台字体与字号约定，非东航 VIS 官方正文排版条款。"
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
       },
       "line-height": {
-        "value": "1.625",
+        "value": "1.7",
         "status": "product-default",
-        "basis": "Rendering 跨平台字体与字号约定，非东航 VIS 官方正文排版条款。"
+        "basis": "现有 Rendering 产品默认值；此附件未提供相应 IT 界面标准。"
       }
     },
     "radius": {

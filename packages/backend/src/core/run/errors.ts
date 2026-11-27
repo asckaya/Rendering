@@ -27,26 +27,36 @@ export class ConfigError extends RenderingError {
 	}
 }
 
-/** External service failure (Figma / Penpot / model gateway): says whether a retry can help. */
+/** External service failure (Figma / Penpot / model gateway): names the provider and HTTP status. */
 export class ExternalServiceError extends RenderingError {
 	readonly provider: string;
 	readonly status: number | undefined;
-	readonly retryable: boolean;
 
 	constructor(
 		provider: string,
 		message: string,
-		details: { status?: number; retryable?: boolean; cause?: unknown } = {},
+		details: { status?: number; cause?: unknown } = {},
 	) {
 		super(`${provider}：${message}`, "EXTERNAL_SERVICE", {
 			cause: details.cause,
 		});
 		this.provider = provider;
 		this.status = details.status;
-		// Missing status means the network layer, which is retryable; 4xx is never retried.
-		this.retryable =
-			details.retryable ??
-			(details.status === undefined ? true : details.status >= 500);
+	}
+	/** Only explicit transient HTTP failures qualify for configured retries. */
+	get retryable(): boolean {
+		return (
+			this.status === 408 ||
+			this.status === 429 ||
+			(this.status !== undefined && this.status >= 500)
+		);
+	}
+}
+
+/** The model stopped mid-answer because its output budget ran out: no text, no tool calls. */
+export class OutputBudgetError extends ExternalServiceError {
+	constructor(message: string) {
+		super("模型网关", message);
 	}
 }
 

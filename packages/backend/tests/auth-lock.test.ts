@@ -92,6 +92,22 @@ describe("project lock", () => {
 		expect(isProjectBusy("/p/d")).toBe(true);
 		await running;
 	});
+
+	it("a finished run stops reporting the project as busy", async () => {
+		await expect(withProjectLock("/p/e", async () => "done")).resolves.toBe(
+			"done",
+		);
+		expect(isProjectBusy("/p/e")).toBe(false);
+	});
+
+	it("a failed run stops reporting the project as busy", async () => {
+		await expect(
+			withProjectLock("/p/f", async () => {
+				throw new Error("boom");
+			}),
+		).rejects.toThrow("boom");
+		expect(isProjectBusy("/p/f")).toBe(false);
+	});
 });
 
 describe("error classification", () => {
@@ -101,14 +117,11 @@ describe("error classification", () => {
 		expect(isCancelled(new Error("命令失败（1）"))).toBe(false);
 	});
 
-	it("external service errors decide retryability from the status", () => {
-		expect(
-			new ExternalServiceError("Figma", "x", { status: 500 }).retryable,
-		).toBe(true);
-		expect(
-			new ExternalServiceError("Figma", "x", { status: 401 }).retryable,
-		).toBe(false);
-		expect(new ExternalServiceError("Figma", "网络故障").retryable).toBe(true);
+	it("external service errors name the provider and keep the status", () => {
+		const error = new ExternalServiceError("Figma", "x", { status: 401 });
+		expect(error.message).toContain("Figma");
+		expect(error.status).toBe(401);
+		expect(error.code).toBe("EXTERNAL_SERVICE");
 	});
 
 	it("configuration and workspace errors carry locating information", () => {

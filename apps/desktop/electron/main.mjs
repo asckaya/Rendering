@@ -63,6 +63,15 @@ async function ensureBackend() {
   backend = await startBackend(root);
 }
 
+/** The renderer draws a 48pt toolbar row; the Windows caption buttons sit inside it. */
+function titleBarOverlay() {
+  return {
+    color: nativeTheme.shouldUseDarkColors ? '#151518' : '#ffffff',
+    symbolColor: nativeTheme.shouldUseDarkColors ? '#ececec' : '#101010',
+    height: 48,
+  };
+}
+
 async function createWindow() {
   const available = screen.getPrimaryDisplay().workAreaSize;
   const preferred = { width: 1440, height: 920 };
@@ -77,12 +86,12 @@ async function createWindow() {
     minWidth: 640,
     minHeight: 520,
     title: 'Rendering',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 17 },
+    // Chromium draws the caption buttons itself on Windows and Linux; macOS keeps its own.
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+    // Centre the window buttons on the 48pt toolbar row the renderer draws.
+    trafficLightPosition: { x: 16, y: 18 },
     // Opaque window: no vibrancy or translucency, so the first paint matches the canvas instead of showing desktop content.
-    ...(process.platform !== 'darwin'
-      ? { titleBarOverlay: { color: '#151518', symbolColor: '#ececec', height: 54 } }
-      : {}),
+    ...(process.platform !== 'darwin' ? { titleBarOverlay: titleBarOverlay() } : {}),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#151518' : '#ffffff',
     show: false,
     webPreferences: {
@@ -103,6 +112,14 @@ async function createWindow() {
     callback(false),
   );
   mainWindow.once('ready-to-show', () => mainWindow.show());
+  // The caption buttons and the window edge follow the system theme while the window is open.
+  const followTheme = () => {
+    if (!mainWindow) return;
+    mainWindow.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#151518' : '#ffffff');
+    if (process.platform !== 'darwin') mainWindow.setTitleBarOverlay(titleBarOverlay());
+  };
+  nativeTheme.on('updated', followTheme);
+  mainWindow.on('closed', () => nativeTheme.off('updated', followTheme));
   mainWindow.on('close', () => {
     saveWindowBounds(mainWindow.getNormalBounds());
   });

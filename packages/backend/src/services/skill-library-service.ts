@@ -8,6 +8,7 @@ import { z } from "zod";
 import { MANAGED_SKILL_DIR, PRODUCT_DIRS } from "../core/config/product-dirs";
 import { loadSkills, parseSkill } from "../core/skills/skill-registry";
 import { redact } from "../utils/redact";
+import { createSerialQueue } from "../utils/serial";
 import type { Rendering } from "./rendering-service";
 import { createSkillAssistantService } from "./skill-assistant-service";
 import {
@@ -188,7 +189,7 @@ interface SourceSession {
 }
 
 // HTTP and IPC instances in the same process must not race the SDK's replace-on-install behavior.
-const projectQueues = new Map<string, Promise<unknown>>();
+const installQueue = createSerialQueue();
 
 export function createSkillLibraryService(
 	rendering: Rendering,
@@ -230,15 +231,7 @@ export function createSkillLibraryService(
 	}
 
 	function exclusive<T>(operation: () => Promise<T>): Promise<T> {
-		const previous = projectQueues.get(root) ?? Promise.resolve();
-		const work = previous.catch(() => undefined).then(operation);
-		projectQueues.set(root, work);
-		void work
-			.finally(() => {
-				if (projectQueues.get(root) === work) projectQueues.delete(root);
-			})
-			.catch(() => undefined);
-		return work;
+		return installQueue.run(root, operation);
 	}
 
 	async function assertProjectPaths() {
@@ -812,7 +805,7 @@ export function createSkillLibraryService(
 		close() {
 			closing ??= (async () => {
 				controller.abort(new Error("技能库服务正在关闭"));
-				await Promise.allSettled([...pending, projectQueues.get(root)]);
+				await Promise.allSettled([...pending, installQueue.drain()]);
 				const results = await Promise.allSettled(
 					[...sessions.keys()].map(disposeSession),
 				);

@@ -9,7 +9,7 @@ import {
   PanelRightOpen,
   Search,
 } from 'lucide-react';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArtifactPane } from './components/ArtifactPane';
 import { Composer, ErrorBanner } from './components/Composer';
@@ -30,6 +30,7 @@ import { StudioHome } from './components/StudioHome';
 import { TaskOptionsPanel, type TaskSection } from './components/TaskOptionsPanel';
 import { IconButton, Segmented } from './components/ui';
 import { demoMetadata, demoRun } from './demo';
+import { hasCaptionOverlay, isMacShell, windowControlInset } from './lib/shell';
 import { cn } from './lib/utils';
 import { useArtifacts } from './useArtifacts';
 import { useDemoExperts } from './useDemoExperts';
@@ -38,6 +39,7 @@ import { useMetadata } from './useMetadata';
 import { useRendering } from './useRendering';
 import { useSettings } from './useSettings';
 import { useSkillAssistant } from './useSkillAssistant';
+import { type ModalName, useSurface } from './useSurface';
 import { useTaskDraft } from './useTaskDraft';
 
 function readPreference<T>(key: string, fallback: T): T {
@@ -81,9 +83,8 @@ export function App() {
     () => new URLSearchParams(location.search).get('demo') === '1',
   );
   const [activeArtifact, setActiveArtifact] = useState('page.html');
-  const [overlay, setOverlay] = useState<OverlayName | null>(null);
-  const [page, setPage] = useState<'experts' | 'workflow' | 'library' | null>(null);
-  const [libraryOpen, setLibraryOpen] = useState(false);
+  const surface = useSurface();
+  const page = surface.page === 'run' ? null : surface.page;
   const [theme, setTheme] = useState<Theme>(() => readPreference('theme', 'dark'));
   const [tech, setTech] = useState(() => readPreference('tech', false));
   const [previewWidth, setPreviewWidth] = useState(() => readPreference('preview-width', 0));
@@ -115,6 +116,7 @@ export function App() {
   const runs = demo ? rendering.demoRuns : rendering.runs;
   const projects = Array.from(new Set([...runs.map((run) => run.project), ...localProjects]));
   const home = rendering.selectedId === null;
+  const modalOpen = surface.modals.length > 0;
   const catalogProps = {
     data: demo ? demoMetadata : catalog.data,
     loading: !demo && catalog.loading,
@@ -124,7 +126,7 @@ export function App() {
       void rendering.refresh();
       void catalog.refresh();
     },
-    onClose: () => setOverlay(null),
+    onClose: () => surface.closeModals(),
   };
 
   useEffect(() => {
@@ -158,40 +160,42 @@ export function App() {
     document.getElementById('navigation-close')?.focus();
     return () => navigationTrigger.current?.focus();
   }, [compactNavigation, navigationDrawer]);
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape' && navigationDrawer && !modalOpen) {
+      event.preventDefault();
+      setNavigationDrawer(false);
+      return;
+    }
+    if (!(event.metaKey || event.ctrlKey)) return;
+    // The library owns its own search field: global shortcuts would steal typed keys.
+    if (surface.modals.includes('library')) return;
+    if (event.key.toLowerCase() === 'k' || (event.shiftKey && event.key.toLowerCase() === 'p')) {
+      event.preventDefault();
+      surface.toggleModal('commands');
+    } else if (event.key.toLowerCase() === 'b') {
+      event.preventDefault();
+      toggleNavigation();
+    } else if (event.key.toLowerCase() === 'n') {
+      event.preventDefault();
+      select(null);
+      setPreview(false);
+      surface.closeModals();
+    } else if (event.key === ',') {
+      event.preventDefault();
+      surface.openModal('settings');
+    } else if (event.key === '.') {
+      event.preventDefault();
+      rendering.stop();
+    }
+  });
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && navigationDrawer && !overlay) {
-        event.preventDefault();
-        setNavigationDrawer(false);
-        return;
-      }
-      if (!(event.metaKey || event.ctrlKey)) return;
-      if (libraryOpen) return;
-      if (event.key.toLowerCase() === 'k' || (event.shiftKey && event.key.toLowerCase() === 'p')) {
-        event.preventDefault();
-        setOverlay((previous) => (previous === 'commands' ? null : 'commands'));
-      } else if (event.key.toLowerCase() === 'b') {
-        event.preventDefault();
-        toggleNavigation();
-      } else if (event.key.toLowerCase() === 'n') {
-        event.preventDefault();
-        select(null);
-        setPreview(false);
-        setOverlay(null);
-      } else if (event.key === ',') {
-        event.preventDefault();
-        setOverlay('settings');
-      } else if (event.key === '.') {
-        event.preventDefault();
-        rendering.stop();
-      }
-    };
+    const listener = (event: KeyboardEvent) => onShortcut(event);
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
-  });
+  }, []);
 
   function select(id: string | null) {
-    setPage(null);
+    surface.showRun();
     if (id !== rendering.selectedId) setDemoFeedback([]);
     setActiveArtifact('');
     if (!id) taskDraft.newTask(project);
@@ -205,10 +209,8 @@ export function App() {
   }
   function navigate(name: OverlayName) {
     setNavigationDrawer(false);
-    if (name === 'experts' || name === 'workflow') {
-      setPage(name);
-      setOverlay(null);
-    } else setOverlay(name);
+    if (name === 'experts' || name === 'workflow') surface.showPage(name);
+    else surface.openModal(name);
   }
   function showDemo() {
     if (!demo) realProject.current = project;
@@ -227,7 +229,7 @@ export function App() {
     sendPage(input);
   }
   function sendPage(input: string, pageOnly = false) {
-    if (!rendering.connected || rendering.busyId) {
+    if (!rendering.connected) {
       void rendering.send(input, project);
       return;
     }
@@ -270,7 +272,7 @@ export function App() {
   }
   function taskOptions(section: TaskSection) {
     setTaskSection(section);
-    setOverlay('task');
+    surface.openModal('task');
   }
   function artifact(name: string) {
     setActiveArtifact(name);
@@ -301,7 +303,7 @@ export function App() {
       project={project}
       projects={projects}
       onProject={setProject}
-      onNewProject={() => setOverlay('project')}
+      onNewProject={() => surface.openModal('project')}
       onWorkflow={() => taskOptions('design')}
       home={home}
       feedback={feedback}
@@ -343,11 +345,117 @@ export function App() {
     </Composer>
   );
 
+  /** Overlays render in stack order, so the last one opened is also the one on top. */
+  function renderModal(modal: ModalName) {
+    switch (modal) {
+      case 'experts':
+        return (
+          <ExpertsOverlay
+            key={modal}
+            {...catalogProps}
+            state={settings}
+            demoState={demoExperts}
+            onSaved={() => void catalog.refresh()}
+            onLibrary={() => surface.openModal('library')}
+            onClose={() => surface.closeModal('experts')}
+          />
+        );
+      case 'workflow':
+        return (
+          <WorkflowOverlay
+            key={modal}
+            {...catalogProps}
+            onClose={() => surface.closeModal('workflow')}
+          />
+        );
+      case 'settings':
+        return (
+          <SettingsPanel
+            key={modal}
+            state={settings}
+            theme={theme}
+            setTheme={setTheme}
+            tech={tech}
+            setTech={setTech}
+            onSaved={() => {
+              void catalog.refresh();
+            }}
+            onClose={() => surface.closeModal('settings')}
+          />
+        );
+      case 'task':
+        return (
+          <TaskOptionsPanel
+            key={modal}
+            snapshot={settings.snapshot}
+            loading={settings.loading}
+            error={settings.error}
+            demo={demo}
+            options={taskDraft.options}
+            onChange={taskDraft.setOptions}
+            initialSection={taskSection}
+            onRefresh={() => void settings.refresh()}
+            onClose={() => surface.closeModal('task')}
+            onLibrary={() => surface.openModal('library')}
+          />
+        );
+      case 'project':
+        return (
+          <ProjectOverlay
+            key={modal}
+            projects={projects}
+            onClose={() => surface.closeModal('project')}
+            onCreate={(name) => {
+              setLocalProjects((previous) => [...previous, name]);
+              setProject(name);
+              taskDraft.newTask(name);
+              void rendering.select(null);
+              setPreview(false);
+              setNavigationDrawer(false);
+              surface.closeModal('project');
+            }}
+          />
+        );
+      case 'commands':
+        return (
+          <CommandsOverlay
+            key={modal}
+            hasMore={!demo && rendering.hasMoreHistory}
+            onLoadMore={rendering.loadMoreHistory}
+            runs={runs}
+            onSelect={select}
+            onClose={() => surface.closeModal('commands')}
+            onAction={(action) => {
+              if (action === 'new') {
+                select(null);
+                surface.closeModals();
+              } else surface.openModal(action);
+            }}
+          />
+        );
+      case 'library':
+        return (
+          <SkillLibraryPanel
+            key={modal}
+            onClose={() => surface.closeModal('library')}
+            onChanged={() => {
+              void catalog.refresh();
+              void settings.refresh();
+            }}
+          />
+        );
+    }
+  }
+
   return (
     <div
       className={cn(
         'app-shell relative grid h-dvh min-h-[520px] grid-rows-[minmax(0,1fr)] overflow-clip bg-canvas text-foreground',
-        navigationVisible ? 'grid-cols-[248px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]',
+        navigationVisible
+          ? isMacShell
+            ? 'grid-cols-[264px_minmax(0,1fr)]'
+            : 'grid-cols-[248px_minmax(0,1fr)]'
+          : 'grid-cols-[minmax(0,1fr)]',
         compactNavigation && 'max-[1199px]:grid-cols-[minmax(0,1fr)]',
       )}
     >
@@ -368,7 +476,7 @@ export function App() {
         drawer={compactNavigation}
         demo={demo}
         loading={rendering.initialLoading}
-        activePage={page}
+        activePage={surface.page}
         onSelect={select}
         onToggle={toggleNavigation}
         onOverlay={navigate}
@@ -382,7 +490,7 @@ export function App() {
         onDemo={showDemo}
         onExitDemo={exitDemo}
         onLibrary={() => {
-          setPage('library');
+          surface.showPage('library');
           setNavigationDrawer(false);
         }}
       />
@@ -391,11 +499,16 @@ export function App() {
         ref={workspace}
         inert={compactNavigation && navigationDrawer}
       >
+        {/* The window has no title bar, so the toolbar is the drag handle; every control
+            inside it opts out with `no-drag`. */}
         <header
           className={cn(
-            'relative z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas pr-4',
-            navigationVisible ? 'pl-5' : 'pl-5',
+            'drag-region relative z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas',
+            'pl-5 pr-4',
+            isMacShell && !navigationVisible ? 'pl-[84px]' : '',
           )}
+          // The caption buttons are drawn over this row, at its end.
+          style={hasCaptionOverlay ? { paddingRight: windowControlInset } : undefined}
         >
           <div className="no-drag flex min-w-0 items-center gap-1.5">
             {compactNavigation || !navigationVisible ? (
@@ -444,7 +557,7 @@ export function App() {
             <IconButton
               aria-label={t('workspace.searchTasks')}
               title={t('workspace.searchTasks')}
-              onPress={() => setOverlay('commands')}
+              onPress={() => surface.openModal('commands')}
             >
               <Search size={16} />
             </IconButton>
@@ -487,15 +600,15 @@ export function App() {
             state={settings}
             demoState={demoExperts}
             onSaved={() => void catalog.refresh()}
-            onLibrary={() => setLibraryOpen(true)}
-            onClose={() => setPage(null)}
+            onLibrary={() => surface.openModal('library')}
+            onClose={() => surface.showRun()}
           />
         ) : page === 'workflow' ? (
-          <WorkflowOverlay {...catalogProps} embedded onClose={() => setPage(null)} />
+          <WorkflowOverlay {...catalogProps} embedded onClose={() => surface.showRun()} />
         ) : page === 'library' ? (
           <SkillLibraryPanel
             embedded
-            onClose={() => setPage(null)}
+            onClose={() => surface.showRun()}
             onChanged={() => {
               void catalog.refresh();
               void settings.refresh();
@@ -646,83 +759,8 @@ export function App() {
           </div>
         )}
       </main>
-      {overlay === 'experts' ? (
-        <ExpertsOverlay
-          {...catalogProps}
-          state={settings}
-          demoState={demoExperts}
-          onSaved={() => void catalog.refresh()}
-          onLibrary={() => setLibraryOpen(true)}
-        />
-      ) : null}
-      {overlay === 'workflow' ? <WorkflowOverlay {...catalogProps} /> : null}
-      {overlay === 'settings' ? (
-        <SettingsPanel
-          state={settings}
-          theme={theme}
-          setTheme={setTheme}
-          tech={tech}
-          setTech={setTech}
-          onSaved={() => {
-            void catalog.refresh();
-          }}
-          onClose={() => setOverlay(null)}
-        />
-      ) : null}
-      {overlay === 'task' ? (
-        <TaskOptionsPanel
-          snapshot={settings.snapshot}
-          loading={settings.loading}
-          error={settings.error}
-          demo={demo}
-          options={taskDraft.options}
-          onChange={taskDraft.setOptions}
-          initialSection={taskSection}
-          onRefresh={() => void settings.refresh()}
-          onClose={() => setOverlay(null)}
-          onLibrary={() => setLibraryOpen(true)}
-        />
-      ) : null}
-      {overlay === 'project' ? (
-        <ProjectOverlay
-          projects={projects}
-          onClose={() => setOverlay(null)}
-          onCreate={(name) => {
-            setLocalProjects((previous) => [...previous, name]);
-            setProject(name);
-            taskDraft.newTask(name);
-            void rendering.select(null);
-            setPreview(false);
-            setNavigationDrawer(false);
-            setOverlay(null);
-          }}
-        />
-      ) : null}
-      {overlay === 'commands' ? (
-        <CommandsOverlay
-          hasMore={!demo && rendering.hasMoreHistory}
-          onLoadMore={rendering.loadMoreHistory}
-          runs={runs}
-          onSelect={select}
-          onClose={() => setOverlay(null)}
-          onAction={(action) => {
-            if (action === 'new') {
-              select(null);
-              setOverlay(null);
-            } else setOverlay(action);
-          }}
-        />
-      ) : null}
       <SkillAssistantDialog assistant={skillAssistant} />
-      {libraryOpen ? (
-        <SkillLibraryPanel
-          onClose={() => setLibraryOpen(false)}
-          onChanged={() => {
-            void catalog.refresh();
-            void settings.refresh();
-          }}
-        />
-      ) : null}
+      {surface.modals.map((modal) => renderModal(modal))}
     </div>
   );
 }

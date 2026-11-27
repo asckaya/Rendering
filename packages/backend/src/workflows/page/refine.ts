@@ -4,9 +4,13 @@ import { join } from "node:path";
 import type { AgentRequest } from "../../core/agents/agent-runtime";
 import type { Tokens } from "../../core/design/design-tokens";
 import { entryOf, type Target } from "../../core/design/target";
-import { anchorChecks } from "../../core/design/ui-map";
 import { run } from "../../core/infra/exec";
-import { type Check, type Finding, runChecks } from "../../core/run/checks";
+import {
+	type Check,
+	type Finding,
+	mergeFindings,
+	runChecks,
+} from "../../core/run/checks";
 import { appendNote, isStuck, updateTask } from "../../core/run/ledger";
 import { buildReport } from "../../core/run/report";
 import type { StepContext } from "../../core/run/workflow-step";
@@ -69,11 +73,18 @@ export async function refine(
 			evidence: message.slice(0, 200),
 		};
 	} finally {
-		// Repair changed artifacts: verdicts and the ledger must be re-aligned at the end.
-		ctx.state.findings = [
-			...ctx.state.findings,
+		// Repair changed artifacts: the check verdicts must be re-aligned at the end. Findings that
+		// came from an agent (review, critique) are kept — nobody re-asked that expert after the
+		// repair, so dropping them would report "fixed" without evidence.
+		const fresh = [
+			...(await runChecks(checks, ctx.state)),
 			...(interrupted ? [interrupted] : []),
 		];
+		ctx.state.findings = mergeFindings(
+			ctx.state.findings,
+			fresh,
+			fresh.map((finding) => finding.check),
+		);
 		ctx.state.report = buildReport(ctx.state.findings);
 
 		await updateTask(ctx.workspace, agents.designer, {
@@ -183,12 +194,8 @@ async function refineRounds(
 					write: [designFile ?? entryOf(target) ?? "src/"],
 					extra: [
 						`你只负责修这些问题：${findings.map((finding) => finding.message).join("；")}`,
-						"资源查找只用当前工作区与已提供的素材路径，禁止 find / 或扫描其他挂载盘。字体缺失时先记录具体缺口，不阻塞在全盘检索。",
-						...(designFile
-							? [
-									"只修复对应设计文档，不编写页面代码。返回完整修订文档，平台将交给实现专家落实。",
-								]
-							: ["只修改受影响页面区域，保留其余功能和交互。"]),
+						// A repair round that only inspects leaves the page exactly as it was.
+						"动手顺序：先改（write/edit）再验；这一轮不要只做检查，检查完不落盘等于没做。",
 					],
 				}),
 				tools: WRITE_TOOLS,
@@ -277,26 +284,30 @@ async function refineRounds(
 		);
 		const browserFindings = await runBrowser(ctx.state, ctx.workspace);
 
-		ctx.state.findings = [
-			...(await runChecks(checks, ctx.state)),
-			...anchorChecks(ctx.state.html),
-			...browserFindings,
-			...(reviewAgain
-				? [
-						...ctx.state.findings.filter(
-							(finding) =>
-								finding.requiresHuman &&
-								(finding.check.startsWith("专家复核") ||
-									finding.check.startsWith("评审")),
-						),
-						...(await reviewAgain(failing)),
-					]
-				: ctx.state.findings.filter(
-						(finding) =>
-							finding.check.startsWith("专家复核") ||
-							finding.check.startsWith("评审"),
-					)),
-		];
+		const fresh = [...(await runChecks(checks, ctx.state)), ...browserFindings];
+		ctx.state.findings = mergeFindings(
+			ctx.state.findings,
+			fresh,
+			fresh.map((finding) => finding.check),
+		);
+		if (reviewAgain) {
+			const sources = new Set(
+				failing
+					.filter(
+						(f) => f.check.startsWith("专家复核") || f.check.startsWith("评审"),
+					)
+					.map((f) => f.check),
+			);
+			if (sources.size) {
+				const refreshed = await reviewAgain(failing);
+				ctx.state.findings = [
+					...ctx.state.findings.filter(
+						(f) => !sources.has(f.check) || f.requiresHuman,
+					),
+					...refreshed,
+				];
+			}
+		}
 		ctx.state.report = buildReport(ctx.state.findings);
 		ctx.state.checkedSourceFingerprint = await repairFingerprint(
 			ctx.workspace,

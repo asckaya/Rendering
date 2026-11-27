@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -29,7 +29,7 @@ describe("complete configured scheduling and continuation", () => {
 			release = resolve;
 		});
 		const page = (exportButton: boolean) =>
-			`<!doctype html><html lang="zh-CN"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>预算工作台</title></head><body><main data-ui-id="budget"><h1>预算总览</h1><p>审批记录、部门预算与执行情况</p>${exportButton ? '<button data-ui-id="export">导出</button>' : ""}</main></body></html>`;
+			`<!doctype html><html lang="zh-CN"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>预算工作台</title></head><body><main data-ui-id="budget"><h1>预算总览</h1><p>审批记录、部门预算与执行情况</p><section><h2>部门预算</h2><table><thead><tr><th>部门</th><th>年度预算</th><th>已执行金额</th><th>可用余额</th><th>执行情况</th></tr></thead><tbody><tr><td>财务管理部</td><td>1,200万元</td><td>680万元</td><td>520万元</td><td>正常执行，按季度跟踪费用与预算差异</td></tr><tr><td>客户服务部</td><td>800万元</td><td>490万元</td><td>310万元</td><td>关注服务保障支出，未超年度额度</td></tr></tbody></table></section><section><h2>审批记录</h2><p>季度预算调整申请，申请部门为财务管理部，申请金额50万元，当前状态为待负责人审批。</p><p>客户服务培训费用申请，申请部门为客户服务部，申请金额20万元，当前状态为已通过。</p><p>以上金额、部门和审批状态均为模拟数据，用于演示预算查询、执行分析和审批记录浏览，不连接真实业务接口。</p></section>${exportButton ? '<button data-ui-id="export">导出</button>' : ""}</main></body></html>`;
 		const config: RenderingConfig = {
 			rootDir: root,
 			agentDir: join(root, "agent"),
@@ -97,7 +97,13 @@ describe("complete configured scheduling and continuation", () => {
 						text = "# 视觉\n明亮、清晰、使用统一字体和品牌令牌";
 					else if (request.role === "page-checker")
 						text = JSON.stringify({ findings: [] });
-					else text = page(request.prompt.includes("增加导出按钮"));
+					else {
+						if (!request.cwd) throw new Error("实现专家缺少任务工作区");
+						const brief = await readFile(join(request.cwd, "brief.md"), "utf8");
+						text = page(brief.includes("增加导出按钮"));
+						await mkdir(join(request.cwd, "dist"), { recursive: true });
+						await writeFile(join(request.cwd, "dist/index.html"), text);
+					}
 					yield { type: "delta", text };
 					yield { type: "end", text };
 				},

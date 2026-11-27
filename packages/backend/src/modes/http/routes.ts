@@ -24,6 +24,7 @@ import {
 	taskOptionsSchema,
 } from "../../services/task-options";
 import { authorized } from "./auth";
+import { expertInfo, skillInfo, themeInfo } from "./catalog";
 import { cors, readJson, send, sendFile } from "./respond";
 
 /**
@@ -255,7 +256,7 @@ export async function route(
 		if (request.method !== "POST")
 			return send(response, 405, { error: "不支持的请求方法" }, request);
 		try {
-			const body = await readJson(request);
+			const body = await readJson(request, 4 * 1024 * 1024);
 			const path = await saveImportedTokens(
 				rendering.configuration().rootDir,
 				body,
@@ -294,15 +295,7 @@ export async function route(
 					response,
 					200,
 					{
-						experts: rendering.experts.map((expert) => ({
-							id: expert.id,
-							title: expert.title,
-							brief: expert.brief,
-							instructions: expert.instructions ?? null,
-							model: expert.model ?? null,
-							skills: expert.skills,
-							mcp: expert.mcp,
-						})),
+						experts: rendering.experts.map(expertInfo),
 					},
 					request,
 				);
@@ -345,19 +338,13 @@ export async function route(
 
 	if (url.pathname === "/skills") {
 		return send(response, 200, {
-			skills: rendering.skills.map((skill) => ({
-				name: skill.meta.name,
-				description: skill.meta.description,
-			})),
+			skills: rendering.skills.map(skillInfo),
 		});
 	}
 
 	if (url.pathname === "/themes") {
 		return send(response, 200, {
-			themes: rendering.themes.map((theme) => ({
-				id: theme.id,
-				name: theme.name,
-			})),
+			themes: rendering.themes.map(themeInfo),
 		});
 	}
 

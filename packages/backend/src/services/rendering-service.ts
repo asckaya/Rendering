@@ -34,6 +34,7 @@ import { loadWorkflowSpec } from "../core/run/workflow-spec";
 import { snapshotEnterpriseSkills } from "../core/skills/skill-package";
 import { loadSkillRoots, type Skill } from "../core/skills/skill-registry";
 import { channel } from "../utils/channel";
+import { type EventLog, eventLogFromEnv } from "../utils/event-log";
 import { createLogger } from "../utils/log";
 import { redact } from "../utils/redact";
 import { codeRevisionWorkflow } from "../workflows/code-revision";
@@ -46,7 +47,7 @@ import {
 	saveMemory,
 } from "./conversation-memory";
 import { prepareElementFeedback } from "./element-feedback";
-import { deliverRun } from "./run-delivery";
+import { deliverRun, resetWorkspace } from "./run-delivery";
 import {
 	freezeExecution,
 	type RunJournal,
@@ -231,8 +232,10 @@ export interface Rendering {
 export async function createRendering(input: {
 	config: RenderingConfig;
 	store: RunStore;
+	eventLog?: EventLog;
 }): Promise<Rendering> {
 	const { config, store } = input;
+	const eventLog = input.eventLog ?? eventLogFromEnv();
 	const logger = createLogger("run");
 	const artifacts = createArtifactService(config, store);
 	const skills = await snapshotEnterpriseSkills(
@@ -501,6 +504,7 @@ export async function createRendering(input: {
 		active.set(id, control);
 		bus.subscribe((event) => {
 			stream.push(event);
+			eventLog?.record(id, event);
 			// Streaming deltas serve live rendering only and are not persisted: hundreds of KB per run, and replay does not need them.
 			if (event.type !== "agent:delta") store.appendEvent(id, event);
 		});
@@ -527,6 +531,8 @@ export async function createRendering(input: {
 			const project = await opening;
 			workspacePath = restored?.workspace ?? join(project.dir, ".runs", id);
 			await mkdir(workspacePath, { recursive: true });
+			if (!restored)
+				await resetWorkspace(workspacePath, join(workspacePath, "artifacts"));
 			controller.signal.throwIfAborted();
 
 			while (true) {

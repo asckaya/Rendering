@@ -170,7 +170,12 @@ export async function executeStep<S>(
 	}
 	const skipReason = current.skipReason ?? current.when?.(state);
 	if (skipReason !== undefined) {
-		bus.emit({ type: "step:skip", step: current.id, reason: skipReason });
+		bus.emit({
+			type: "step:skip",
+			step: current.id,
+			title: current.title,
+			reason: skipReason,
+		});
 		return { step: current.id, title: current.title, ms: 0, status: "skipped" };
 	}
 	const startedAt = performance.now();
@@ -194,7 +199,12 @@ export async function executeStep<S>(
 			});
 			throw error;
 		}
-		bus.emit({ type: "step:skip", step: current.id, reason: toMessage(error) });
+		bus.emit({
+			type: "step:skip",
+			step: current.id,
+			title: current.title,
+			reason: toMessage(error),
+		});
 		return {
 			step: current.id,
 			attempt,

@@ -12,7 +12,9 @@ import { previewHeaders } from "../../services/artifact-service";
 import { createRendering } from "../../services/rendering-service";
 import { createSettingsService } from "../../services/settings-service";
 import { createSkillLibraryService } from "../../services/skill-library-service";
+import { mimeOf } from "../../utils/mime";
 import { issueToken } from "./auth";
+import { allowedOrigin, HttpError } from "./respond";
 import { route } from "./routes";
 
 export interface ServeOptions {
@@ -23,19 +25,6 @@ export interface ServeOptions {
 	/** Built renderer to host at `/`; absent while the client is loaded another way. */
 	readonly rendererDir?: string;
 }
-
-const MIME: Record<string, string> = {
-	".html": "text/html; charset=utf-8",
-	".js": "text/javascript; charset=utf-8",
-	".css": "text/css; charset=utf-8",
-	".svg": "image/svg+xml",
-	".json": "application/json; charset=utf-8",
-	".woff2": "font/woff2",
-	".png": "image/png",
-	".jpg": "image/jpeg",
-	".webp": "image/webp",
-	".ico": "image/x-icon",
-};
 
 /** Backend roots; a renderer must never answer these, even without the `/api` prefix. */
 const API_ROOTS = new Set([
@@ -76,7 +65,7 @@ async function serveRenderer(
 	if (data === undefined) return false;
 
 	response.writeHead(200, {
-		"content-type": MIME[extname(file)] ?? "application/octet-stream",
+		"content-type": mimeOf(file),
 		"cache-control":
 			extname(file) === ".html"
 				? "no-store"
@@ -92,23 +81,36 @@ export async function serve(options: ServeOptions) {
 	const rendering = await createRendering({ config: options.config, store });
 	const settings = createSettingsService(rendering);
 	const library = createSkillLibraryService(rendering);
-	// Writes need the token: any local process can reach localhost, so leaving them open means no boundary at all.
+	// The token stops web pages from driving this service. It is not a boundary against local
+	// processes: they can read the workspace and the token file anyway.
 	const token = issueToken(options.config.workspaceRoot);
 
 	const host = options.host ?? "127.0.0.1";
 	const port = options.port ?? 8787;
 	const rendererDir = options.rendererDir;
-	const fail = (response: ServerResponse, error: unknown) => {
+	const fail = (
+		request: IncomingMessage,
+		response: ServerResponse,
+		error: unknown,
+	) => {
 		if (response.headersSent) {
 			response.end();
 			return;
 		}
-		response.writeHead(500, {
+		const status =
+			error instanceof HttpError
+				? error.status
+				: error instanceof SyntaxError
+					? 400
+					: 500;
+		response.writeHead(status, {
 			"content-type": "application/json; charset=utf-8",
+			"access-control-allow-origin": allowedOrigin(request),
 		});
 		response.end(
 			JSON.stringify({
 				error: error instanceof Error ? error.message : String(error),
+				...(error instanceof HttpError ? { code: error.code } : {}),
 			}),
 		);
 	};
@@ -140,6 +142,7 @@ export async function serve(options: ServeOptions) {
 							resource.name,
 							`http://${previewHost}.localhost:${request.socket.localPort}`,
 							resource.immutable,
+							allowedOrigin(request),
 						),
 					);
 					response.end(request.method === "HEAD" ? undefined : resource.data);
@@ -148,7 +151,7 @@ export async function serve(options: ServeOptions) {
 					response
 						.writeHead(failure.status ?? 500, {
 							"content-type": "text/plain; charset=utf-8",
-							"access-control-allow-origin": "*",
+							"access-control-allow-origin": allowedOrigin(request),
 						})
 						.end(failure.message);
 				}
@@ -159,13 +162,13 @@ export async function serve(options: ServeOptions) {
 			void serveRenderer(rendererDir, request, response).then((served) => {
 				if (served) return;
 				route(rendering, request, response, token, settings, library).catch(
-					(error: unknown) => fail(response, error),
+					(error: unknown) => fail(request, response, error),
 				);
 			});
 			return;
 		}
 		route(rendering, request, response, token, settings, library).catch(
-			(error: unknown) => fail(response, error),
+			(error: unknown) => fail(request, response, error),
 		);
 	});
 

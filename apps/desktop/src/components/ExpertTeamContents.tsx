@@ -31,9 +31,14 @@ export function ExpertTeamContents({
   );
   const form = useRef<HTMLFormElement>(null);
   const panelId = useId();
+  // Demo experts are a draft baseline, so they need the editable shape: mutable lists, no nulls.
   const demoMembers: EditableExpert[] = data.experts.map((expert) => ({
-    ...expert,
+    id: expert.id,
+    title: expert.title,
+    brief: expert.brief,
     model: expert.model ?? undefined,
+    skills: [...expert.skills],
+    mcp: [...expert.mcp],
   }));
   const catalog = demo
     ? { skills: data.skills, designProviders: [], builtinSkillRoot: '' }

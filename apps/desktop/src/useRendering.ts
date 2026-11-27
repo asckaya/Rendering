@@ -20,9 +20,30 @@ export interface SendLifecycle {
 function message(reason: unknown) {
   return reason instanceof Error ? reason.message : String(reason);
 }
+/**
+ * Deltas of one step arrive dozens of times a second. The transcript only concatenates their text,
+ * so adjacent deltas of the same step collapse into one event: streaming costs one string instead
+ * of thousands of objects per step.
+ */
+function appendEvents(
+  events: readonly RenderingEvent[],
+  additions: readonly RenderingEvent[],
+): RenderingEvent[] {
+  const next = [...events];
+  for (const event of additions) {
+    const last = next.at(-1);
+    if (event.type === 'agent:delta' && last?.type === 'agent:delta' && last.step === event.step)
+      next[next.length - 1] = { ...last, text: last.text + event.text };
+    else next.push(event);
+  }
+  return next;
+}
 function retainText(previous: RunView | undefined, next: RunView): RunView {
   const deltas = previous?.events.filter((event) => event.type === 'agent:delta') ?? [];
-  return deltas.length ? { ...next, events: [...next.events, ...deltas] } : next;
+  return deltas.length ? { ...next, events: appendEvents(next.events, deltas) } : next;
+}
+function isTerminal(status: RunRecord['status']) {
+  return status !== 'running' && status !== 'queued';
 }
 export function useRendering() {
   const [records, setRecords] = useState<RunRecord[]>([]);
@@ -65,7 +86,7 @@ export function useRendering() {
         for (const [id, events] of buffered) {
           const view = next[id];
           if (!view) continue;
-          next = { ...next, [id]: { ...view, events: [...view.events, ...events] } };
+          next = { ...next, [id]: { ...view, events: appendEvents(view.events, events) } };
         }
         return next;
       });
@@ -101,11 +122,21 @@ export function useRendering() {
             list: failed.map((result) => message(result.reason)).join('; '),
           }),
         );
-      if (loaded.length)
+      if (loaded.length || ids.size)
         setViews((previous) => {
           const updated = { ...previous };
           for (const view of loaded)
             updated[view.record.id] = retainText(previous[view.record.id], view);
+          // Transcripts of runs nobody is watching are re-read on selection; keep only their record.
+          for (const [id, view] of Object.entries(updated))
+            if (
+              !ids.has(id) &&
+              id !== selected.current &&
+              !id.startsWith('demo-') &&
+              view.events.length > 0 &&
+              isTerminal(view.record.status)
+            )
+              updated[id] = { ...view, events: [] };
           return updated;
         });
       return true;
@@ -134,6 +165,9 @@ export function useRendering() {
   useEffect(
     () => () => {
       for (const entry of controllers.current.values()) entry.controller.abort();
+      if (deltaFrame.current !== null) cancelAnimationFrame(deltaFrame.current);
+      deltaFrame.current = null;
+      deltaBuffer.current.clear();
     },
     [],
   );

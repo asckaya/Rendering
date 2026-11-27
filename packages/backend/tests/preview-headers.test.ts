@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { previewHeaders } from "../src/services/artifact-service";
+
+/**
+ * Preview responses are served from a per-project host, so they are same-origin with the app.
+ * The header must carry the allowlisted app origin, never a wildcard: a page on any site would
+ * otherwise be able to read another user's delivered page.
+ */
+describe("previewHeaders", () => {
+	it("answers CORS with the allowlisted origin instead of a wildcard", () => {
+		const headers = previewHeaders(
+			"page.html",
+			"http://127.0.0.1:5173",
+			false,
+			"http://127.0.0.1:5173",
+		);
+
+		expect(headers["access-control-allow-origin"]).toBe(
+			"http://127.0.0.1:5173",
+		);
+		expect(headers["content-type"]).toBe("text/html; charset=utf-8");
+		expect(headers["x-content-type-options"]).toBe("nosniff");
+		expect(headers["content-security-policy"]).toContain("default-src 'none'");
+	});
+
+	it("caches immutable assets but never the mutable entry", () => {
+		const mutable = previewHeaders("page.html", "http://x", false, "http://x");
+		const asset = previewHeaders("logo.svg", "http://x", true, "http://x");
+
+		expect(mutable["cache-control"]).toBe("no-store");
+		expect(asset["cache-control"]).toContain("immutable");
+	});
+});
