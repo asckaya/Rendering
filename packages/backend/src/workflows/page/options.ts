@@ -7,12 +7,16 @@ import type { Skill } from "../../core/skills/skill-registry";
 
 /** Workflow options: experts, theme, target and design source all come from configuration, not code. */
 export interface PageWorkflowOptions {
+	readonly browserExecutable?: string;
+	readonly ontologyRoot?: string;
 	readonly experts: readonly ExpertConfig[];
 	readonly skills: readonly Skill[];
 	readonly theme?: string;
 	readonly fontScale?: FontScale;
 	readonly maxRepairRounds?: number;
 	readonly target?: string;
+	readonly continuationSource?: string;
+	readonly continuationReference?: string;
 	readonly outputDir?: string;
 	/** Orchestration spec: which steps are enabled, their order and model overrides. */
 	readonly spec?: WorkflowSpec;

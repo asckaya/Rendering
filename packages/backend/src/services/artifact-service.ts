@@ -33,6 +33,8 @@ export interface ArtifactInfo {
 	runId?: string;
 }
 export interface ArtifactManifest {
+	draft?: boolean;
+	draftRevision?: string;
 	available: boolean;
 	artifacts: ArtifactInfo[];
 	previewEntry?: string;
@@ -163,11 +165,28 @@ export function createArtifactService(
 		return join(runsRoot, id);
 	};
 	async function runManifest(id: string): Promise<ArtifactManifest> {
-		const directory = runDir(id);
+		let directory = runDir(id);
+		let draftRevision: string | undefined;
 		const record = store.get(id);
 		if (!record)
 			throw new ArtifactAccessError("任务不存在", 404, "RUN_NOT_FOUND");
-		if (record.status !== "done")
+		if (record.status === "paused") {
+			let preview: unknown;
+			try {
+				preview = JSON.parse(
+					await readFile(join(directory, "preview.json"), "utf8"),
+				);
+			} catch (error) {
+				if (!missing(error)) throw error;
+			}
+			if (preview !== undefined) {
+				draftRevision = z
+					.object({ revision: z.string().regex(/^[a-f0-9]{24}$/) })
+					.parse(preview).revision;
+				directory = join(directory, "previews", draftRevision);
+			}
+		}
+		if (record.status !== "done" && draftRevision === undefined)
 			return {
 				available: false,
 				artifacts: [],
@@ -202,16 +221,17 @@ export function createArtifactService(
 			);
 		const records = store.artifacts(id);
 		if (
-			records.length !== metadata.files.length ||
-			metadata.files.some(
-				(file) =>
-					!records.some(
-						(entry) =>
-							entry.name === file.name &&
-							entry.bytes === file.bytes &&
-							entry.path === join(directory, "artifacts", file.name),
-					),
-			)
+			!draftRevision &&
+			(records.length !== metadata.files.length ||
+				metadata.files.some(
+					(file) =>
+						!records.some(
+							(entry) =>
+								entry.name === file.name &&
+								entry.bytes === file.bytes &&
+								entry.path === join(directory, "artifacts", file.name),
+						),
+				))
 		)
 			throw new ArtifactAccessError(
 				"交付清单与历史记录不一致",
@@ -234,7 +254,12 @@ export function createArtifactService(
 				};
 			}),
 		);
-		return { available: true, artifacts, ...presentation(artifacts) };
+		return {
+			available: true,
+			artifacts,
+			...(draftRevision ? { draft: true, draftRevision } : {}),
+			...presentation(artifacts),
+		};
 	}
 	async function readRun(id: string, name: string) {
 		safeName(name);
@@ -245,7 +270,9 @@ export function createArtifactService(
 				409,
 				manifest.code ?? "NOT_DELIVERED",
 			);
-		const directory = runDir(id);
+		const directory = manifest.draftRevision
+			? join(runDir(id), "previews", manifest.draftRevision)
+			: runDir(id);
 		const metadata = await readSnapshot(directory);
 		if (!metadata)
 			throw new ArtifactAccessError(
@@ -368,12 +395,16 @@ export function createArtifactService(
 					: `${metadata.resourceRoot}/${file}`;
 			return preview(await readProject(project, name), name, false);
 		}
-		const metadata = await readSnapshot(runDir(host));
+		const manifest = await runManifest(host);
+		const directory = manifest.draftRevision
+			? join(runDir(host), "previews", manifest.draftRevision)
+			: runDir(host);
+		const metadata = await readSnapshot(directory);
 		const name =
 			file === "page.html" || !metadata?.resourceRoot
 				? file
 				: `${metadata.resourceRoot}/${file}`;
-		return preview(await readRun(host, name), name, true);
+		return preview(await readRun(host, name), name, !manifest.draft);
 	}
 	return {
 		runManifest,

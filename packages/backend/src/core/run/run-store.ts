@@ -4,6 +4,7 @@ export type RunStatus =
 	/** Queued: the project already has a run, waiting for the lock. */
 	| "queued"
 	| "running"
+	| "paused"
 	| "done"
 	/** The run failed; artifacts may still exist (see the salvage note in report.md). */
 	| "failed"
@@ -54,6 +55,7 @@ export interface RunStore {
 	}): void;
 	/** Queueing ended and the run really started. */
 	markRunning(runId: string): void;
+	pause(runId: string): void;
 	appendEvent(runId: string, event: RenderingEvent): void;
 	addArtifacts(runId: string, artifacts: readonly ArtifactRecord[]): void;
 	finish(

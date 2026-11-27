@@ -48,7 +48,7 @@ export function HomeHeading() {
   return (
     <div className="min-w-0">
       <h1
-        className="min-h-[2.7em] text-balance text-[clamp(1.75rem,3.5cqi,2.25rem)] font-semibold leading-[1.35] tracking-[-0.045em] text-foreground @min-[740px]:min-h-[1.35em]"
+        className="min-h-[2.7em] text-balance text-[clamp(1.75rem,3.5cqi,2rem)] font-semibold leading-[1.35] tracking-normal text-foreground @min-[740px]:min-h-[1.35em]"
         aria-label={list[0]}
       >
         <span aria-hidden="true">

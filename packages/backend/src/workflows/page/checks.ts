@@ -26,7 +26,7 @@ export function pageChecks(
 	return [
 		check<PageState>("token-source", "颜色来自 token", ({ html }) => {
 			const stripped = html.replace(
-				/--color-[a-z-]+:\s*#[0-9a-f]{3,8};/giu,
+				/--color-[a-z0-9-]+\s*:\s*#[0-9a-f]{3,8}\s*(?:;|(?=\}))/giu,
 				"",
 			);
 			const hardcoded = stripped.match(/#[0-9a-f]{6}\b/giu);
@@ -123,7 +123,11 @@ export function pageChecks(
 					message: "生成设计页面专家没有产出内容",
 					evidence: "既没有页面代码也没有交付物",
 				});
-			} else if (designer.trim().length > 0 && !/<[a-z]/iu.test(designer)) {
+			} else if (
+				designer.trim().length > 0 &&
+				experts.built === undefined &&
+				!/<[a-z]/iu.test(designer)
+			) {
 				// Warn only when there is a reply but no HTML at all; with a file written, do not nitpick the prose.
 				findings.push({
 					check: "专家产出符合职责",

@@ -159,6 +159,12 @@ describe("type tiers", () => {
 		);
 	});
 
+	it("compact captions never fall below 12px and scale with browser text size", () => {
+		expect(rampPixels(DEFAULT_TIERS.sm).caption).toBe(12);
+		expect(rampPixels(DEFAULT_TIERS.sm, 32).caption).toBe(24);
+		expect(rampPixels(DEFAULT_TIERS.sm).body).toBe(14);
+	});
+
 	it("tokens stay relative and keep the ramp ordered", () => {
 		const tokens = typeTokens(DEFAULT_TIERS.md);
 		expect(tokens["body-size"]).toBe("1rem");

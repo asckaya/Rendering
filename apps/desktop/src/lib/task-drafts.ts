@@ -34,6 +34,8 @@ export function acknowledgeDraft(
 }
 
 function consumeFeedback(options: TaskOptions, sent: TaskOptions['feedback']): TaskOptions {
+  const { conversation: _conversation, parentRunId: _parent, ...next } = options;
+  options = next;
   if (!sent?.length || !options.feedback?.length) return options;
   const remaining = options.feedback.filter(
     (item) => !sent.some((entry) => JSON.stringify(entry) === JSON.stringify(item)),

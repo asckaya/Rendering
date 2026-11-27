@@ -94,9 +94,14 @@ export interface TypeTierSet {
 	readonly sources: readonly string[];
 }
 
+/** Keep compact-tier captions readable; root-relative units still grow with browser text zoom. */
+function factorOf(multiplier: number, ratio: number, exponent: number): number {
+	return Math.max(exponent < 0 ? 0.75 : 0, multiplier * ratio ** exponent);
+}
+
 /** `calc()` keeps the size relative: no absolute px survives a browser text-size change. */
 function sizeOf(multiplier: number, ratio: number, exponent: number): string {
-	const factor = multiplier * ratio ** exponent;
+	const factor = factorOf(multiplier, ratio, exponent);
 	const rounded = Math.round(factor * 1000) / 1000;
 	return rounded === 1 ? "1rem" : `calc(1rem * ${rounded})`;
 }
@@ -122,7 +127,7 @@ export function rampPixels(
 ): Readonly<Record<TypeStepName, number>> {
 	const pixels = {} as Record<TypeStepName, number>;
 	for (const name of STEP_ORDER) {
-		const factor = tier.multiplier * tier.ratio ** EXPONENT[name];
+		const factor = factorOf(tier.multiplier, tier.ratio, EXPONENT[name]);
 		pixels[name] = Math.round(factor * rootPx * 100) / 100;
 	}
 	return pixels;

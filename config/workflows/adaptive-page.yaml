@@ -1,0 +1,210 @@
+id: adaptive-page
+title: 自适应协作（人工确认）
+engine: langgraph
+approvalBefore: implement
+description: 按依赖调度专家：业务与品牌并行准备、设计确认、实现、检查与定向返工；同一项目支持接续修改。
+steps:
+  - id: classify
+    title: 识别任务
+    kind: internal
+    dependsOn: []
+  - id: match-skills
+    title: 智能匹配技能
+    kind: internal
+    dependsOn:
+      - classify
+  - id: route-demand
+    title: 需求分流
+    kind: internal
+    dependsOn:
+      - match-skills
+  - id: discover
+    title: 澄清需求
+    kind: agent
+    role: router
+    instructions:
+      - 只在答案会实质改变结果时才提问，否则回 SKIP。
+    dependsOn:
+      - route-demand
+  - id: assemble
+    title: 装配规则
+    kind: internal
+    dependsOn:
+      - discover
+  - id: baseline
+    title: 恢复上一版
+    kind: internal
+    dependsOn:
+      - assemble
+  - id: plan
+    title: 建立协作账本
+    kind: internal
+    dependsOn:
+      - baseline
+  - id: brief
+    title: 写任务说明
+    kind: internal
+    dependsOn:
+      - plan
+  - id: business
+    title: 业务准备
+    kind: agent
+    role: ux
+    dependsOn:
+      - brief
+    tools:
+      - read
+    read:
+      - brief.md
+    write:
+      - design/business.md
+    retrySafe: true
+  - id: brand
+    title: 品牌准备
+    kind: agent
+    role: ui
+    dependsOn:
+      - brief
+    tools:
+      - read
+    read:
+      - brief.md
+    write:
+      - design/brand.md
+    retrySafe: true
+  - id: ux
+    title: 结构：信息架构与流程
+    kind: agent
+    role: ux
+    tools:
+      - read
+      - write
+      - edit
+      - bash
+    read:
+      - ledger/task.md
+      - ledger/plan.md
+    write:
+      - design/ux.md
+    instructions:
+      - 结构、流程与状态由你定；色值、字号、组件外观交给视觉专家。
+    dependsOn:
+      - business
+      - brand
+  - id: ui
+    title: 视觉：细化到规格
+    kind: agent
+    role: ui
+    tools:
+      - read
+      - write
+      - edit
+      - bash
+    read:
+      - design/ux.md
+    write:
+      - design/ui.md
+    instructions:
+      - 结构以 design/ux.md 为准；要改结构先写进「需要决策」。
+    dependsOn:
+      - ux
+  - id: spec
+    title: 固化设计源
+    kind: internal
+    dependsOn:
+      - ui
+  - id: implement
+    title: 生成页面代码
+    kind: agent
+    role: page-designer
+    tools:
+      - read
+      - write
+      - edit
+      - bash
+    read:
+      - ledger/task.md
+      - ledger/plan.md
+      - design/ux.md
+      - design/ui.md
+      - design/spec.json
+    write:
+      - dist/index.html
+    instructions:
+      - 先读设计文档，再动手。
+      - 文件较长时分段写，不要试图一次写完。
+    dependsOn:
+      - spec
+  - id: rework
+    title: 按意见返工局部
+    kind: agent
+    role: page-designer
+    dependsOn:
+      - implement
+  - id: scaffold
+    title: 准备工程
+    kind: internal
+    dependsOn:
+      - rework
+  - id: build
+    title: 构建
+    kind: internal
+    dependsOn:
+      - scaffold
+  - id: compose
+    title: 合成页面
+    kind: internal
+    dependsOn:
+      - build
+  - id: verify
+    title: 规范校验
+    kind: checks
+    dependsOn:
+      - compose
+  - id: verify-browser
+    title: 浏览器校验
+    kind: browser
+    dependsOn:
+      - verify
+  - id: review
+    title: 专家复核
+    kind: agent
+    role: page-checker
+    tools:
+      - read
+      - write
+      - bash
+    read:
+      - dist/index.html
+      - ledger/task.md
+      - design/ux.md
+      - design/ui.md
+    write:
+      - review/review.md
+    instructions:
+      - 按影响排序指出最该改的问题，每条一行：问题 → 证据 → 建议。
+    dependsOn:
+      - verify-browser
+  - id: critique
+    title: 评审团
+    kind: agent
+    role: page-checker
+    params:
+      scoreThreshold: 80
+    dependsOn:
+      - review
+    enabled: false
+  - id: refine
+    title: 按检查返工
+    kind: repair
+    params:
+      maxRounds: 2
+    dependsOn:
+      - review
+  - id: deliver
+    title: 交付
+    kind: deliver
+    dependsOn:
+      - refine
+concurrency: 3
+approveDelivery: true

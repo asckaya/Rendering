@@ -19,6 +19,7 @@ import { cn } from '../lib/utils';
 import { useSkillLibrary } from '../useSkillLibrary';
 import { MarkdownContent } from './MarkdownContent';
 import { Modal } from './Overlay';
+import { SkillEvolutionPanel } from './SkillEvolutionPanel';
 import { useSkillTitle } from './SkillPicker';
 import { Button, IconButton } from './ui';
 
@@ -71,6 +72,8 @@ export function SkillLibraryPanel({
   const { state, library } = useSkillLibrary(onChanged);
   const { tab, query, results, pending, inventory, review, mutation, removing } = state;
   const [filter, setFilter] = useState('');
+  const [evolutionOpen, setEvolutionOpen] = useState(false);
+  const [editingSkillName, setEditingSkillName] = useState<string | undefined>();
   const [origin, setOrigin] = useState<Origin>('all');
   const search = useRef<HTMLInputElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -124,6 +127,15 @@ export function SkillLibraryPanel({
     content.current?.scrollTo({ top: 0 });
   }
 
+  if (evolutionOpen)
+    return (
+      <SkillEvolutionPanel
+        embedded={embedded}
+        initialSkillName={editingSkillName}
+        onClose={() => setEvolutionOpen(false)}
+        onChanged={onChanged}
+      />
+    );
   return (
     <Modal
       title={t('library.title')}
@@ -134,6 +146,15 @@ export function SkillLibraryPanel({
       initialFocus={search}
     >
       <div className="flex shrink-0 flex-col gap-4 border-b border-hairline bg-background-secondary px-8 py-5 max-[680px]:px-5">
+        <Button
+          variant="accent"
+          onPress={() => {
+            setEditingSkillName(undefined);
+            setEvolutionOpen(true);
+          }}
+        >
+          {t('skillEvolution.openEditor')}
+        </Button>
         <div className="flex items-center gap-1" role="tablist" aria-label={t('library.tabsLabel')}>
           {tabs.map((value, index) => (
             <button
@@ -643,6 +664,19 @@ export function SkillLibraryPanel({
                     <p className="mt-0.5 line-clamp-2 text-caption leading-relaxed text-muted">
                       {skill.description || skill.name}
                     </p>
+                    {skill.name.startsWith('ceair-') ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-3"
+                        onPress={() => {
+                          setEditingSkillName(skill.name);
+                          setEvolutionOpen(true);
+                        }}
+                      >
+                        {t('skillEvolution.edit')}
+                      </Button>
+                    ) : null}
                     <small className="mt-1 block truncate text-micro text-muted">
                       {skill.source ?? (skill.origin === 'builtin' ? 'Rendering' : skill.path)}
                     </small>

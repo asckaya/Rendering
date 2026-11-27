@@ -12,6 +12,16 @@ import { z } from "zod";
  */
 const stepSchema = z.object({
 	id: z.string().min(1),
+	dependsOn: z.array(z.string().min(1)).optional(),
+	retrySafe: z.boolean().optional(),
+	budget: z
+		.object({
+			timeoutMs: z.number().int().positive().optional(),
+			maxTools: z.number().int().nonnegative().optional(),
+			maxOutputChars: z.number().int().positive().optional(),
+			retries: z.number().int().min(0).max(3).optional(),
+		})
+		.optional(),
 	title: z.string().min(1),
 	/** Step kind, which decides the executor. */
 	kind: z.enum(["agent", "checks", "browser", "repair", "deliver", "internal"]),
@@ -38,6 +48,10 @@ const specSchema = z.object({
 	id: z.string().min(1),
 	title: z.string().min(1),
 	description: z.string().default(""),
+	engine: z.literal("langgraph").optional(),
+	concurrency: z.number().int().min(1).max(8).optional(),
+	approvalBefore: z.string().min(1).optional(),
+	approveDelivery: z.boolean().optional(),
 	steps: z.array(stepSchema).min(1),
 });
 
@@ -81,6 +95,33 @@ export function parseWorkflowSpec(
 		seen.add(step.id);
 	}
 
+	const complete = new Set<string>();
+	const remaining = new Set(
+		parsed.data.steps.filter((item) => item.enabled).map((item) => item.id),
+	);
+	while (remaining.size) {
+		const ready = parsed.data.steps.filter(
+			(item) =>
+				remaining.has(item.id) &&
+				(item.dependsOn ?? []).every((id) => complete.has(id)),
+		);
+		if (!ready.length)
+			throw new Error("编排依赖存在循环、引用未启用或不存在的步骤");
+		for (const item of ready) {
+			complete.add(item.id);
+			remaining.delete(item.id);
+		}
+	}
+	if (parsed.data.approvalBefore !== undefined) {
+		if (parsed.data.engine !== "langgraph")
+			throw new Error("人工确认需要使用 langgraph 编排引擎");
+		if (
+			!parsed.data.steps.some(
+				(item) => item.id === parsed.data.approvalBefore && item.enabled,
+			)
+		)
+			throw new Error("人工确认必须引用已启用的步骤");
+	}
 	return parsed.data;
 }
 

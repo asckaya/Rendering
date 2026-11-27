@@ -1,4 +1,5 @@
-import '@fontsource-variable/geist';
+import '@fontsource-variable/noto-sans-sc';
+import '@fontsource-variable/roboto-mono';
 import './i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';

@@ -40,7 +40,7 @@ export function RunActivity({
   );
   const live =
     replay !== null ||
-    (controllable && (view.record.status === 'running' || view.record.status === 'queued'));
+    (controllable && ['running', 'queued', 'paused'].includes(view.record.status));
   const completed = activities.filter((item) => item.terminal?.type === 'step:done').length;
   const latestOutput = activities.findLast((item) => item.text.trim());
   const visible = expanded

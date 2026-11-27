@@ -78,7 +78,6 @@ export {
 } from "./core/run/capabilities";
 export type { Check, Finding, Level } from "./core/run/checks";
 export { check, runChecks } from "./core/run/checks";
-// —— persistence ——
 export { openDatabase } from "./core/run/database";
 // —— error classification / concurrency ——
 export {
@@ -98,6 +97,9 @@ export type {
 	StepEvent,
 } from "./core/run/event-bus";
 export { createEventBus } from "./core/run/event-bus";
+// —— persistence ——
+export { GraphCheckpointer } from "./core/run/graph-checkpointer";
+export { WorkflowPaused } from "./core/run/graph-workflow";
 // —— collaboration ledger ——
 export type { ArtifactRef, LedgerTask, TaskStatus } from "./core/run/ledger";
 export {

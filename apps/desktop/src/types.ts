@@ -16,6 +16,11 @@ export type StreamEvent =
 export interface RunView {
   record: RunRecord;
   events: RenderingEvent[];
+  conversation?: {
+    parentRunId?: string;
+    task?: TaskOptions;
+    turns: readonly { id: string; input: string; answers: readonly string[] }[];
+  };
 }
 export type Artifact = ArtifactInfo;
 export type ArtifactManifest = Manifest & { previewUrl?: string };

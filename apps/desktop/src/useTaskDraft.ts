@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { acknowledgeDraft, emptyTaskDraft, rejectDraft, type TaskDrafts } from './lib/task-drafts';
 import type { TaskOptions } from './types';
 
-export function useTaskDraft(context: string) {
+export function useTaskDraft(context: string, inheritedOptions: TaskOptions = {}) {
   const [drafts, setDrafts] = useState<TaskDrafts>({});
-  const current = drafts[context] ?? emptyTaskDraft;
+  const fallback = { ...emptyTaskDraft, options: inheritedOptions };
+  const current = drafts[context] ?? fallback;
   function update(patch: Partial<typeof emptyTaskDraft>) {
     setDrafts((previous) => ({
       ...previous,
-      [context]: { ...(previous[context] ?? emptyTaskDraft), ...patch },
+      [context]: { ...(previous[context] ?? fallback), ...patch },
     }));
   }
   return {
@@ -16,13 +17,16 @@ export function useTaskDraft(context: string) {
     setText: (text: string) => update({ text }),
     setOptions: (options: TaskOptions) => update({ options }),
     newTask: (project: string) =>
-      setDrafts((previous) => ({ ...previous, [`new:${project}`]: emptyTaskDraft })),
+      setDrafts((previous) => ({
+        ...previous,
+        [`new:${project}`]: { text: '', options: { conversation: 'new' } },
+      })),
     pending: (clientId: string, project: string) =>
       setDrafts((previous) => ({
         ...previous,
         [`${clientId}:${project}`]: {
           text: '',
-          options: (previous[context] ?? emptyTaskDraft).options,
+          options: (previous[context] ?? fallback).options,
         },
       })),
     accepted: (id: string, clientId: string, project: string, sent: string) =>

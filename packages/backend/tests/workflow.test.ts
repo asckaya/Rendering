@@ -101,7 +101,11 @@ describe("pageWorkflow", () => {
 			"refine",
 			"deliver",
 		]);
-		expect(result.trace.every((entry) => entry.status === "done")).toBe(true);
+		expect(
+			result.trace
+				.filter((entry) => entry.status === "skipped")
+				.map((entry) => entry.step),
+		).toEqual(["rework"]);
 	});
 
 	it("the design stage writes structure and visual documents", async () => {
@@ -120,10 +124,10 @@ describe("pageWorkflow", () => {
 		expect(result.rules.values["raw-hex"]).toBeUndefined();
 	});
 
-	it("check findings are explainable and pass", async () => {
+	it("check findings preserve unresolved review evidence after repair", async () => {
 		const { result } = await run();
 
-		expect(result.state.report?.ok).toBe(true);
+		expect(result.state.report?.ok).toBe(false);
 		expect(
 			result.state.findings.every((finding) => finding.check.length > 0),
 		).toBe(true);

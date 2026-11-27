@@ -34,14 +34,14 @@ The composer floats over the conversation: content scrolls behind it and only th
 
 ## 3. Type, colour and radius
 
-UI text uses system fonts plus the bundled local Geist assets; Chinese falls back to system CJK fonts. Code uses the SF Mono / Consolas stack. No third-party brand fonts, icons or marks are copied.
+UI text uses locally bundled Noto Sans SC Variable for Chinese, English and numbers; code uses locally bundled Roboto Mono Variable. No OS-specific PingFang, Songti or SF font is preferred. Fonts are self-hosted with their open-source licences, not loaded from an external CDN. Generated pages use the same declared family; offline exports must carry font assets to guarantee identical rendering. These are product typography choices, not official VIS wordmark rules.
 
 | Role | Size / line height | Weight |
 | --- | --- | --- |
-| Home typewriter title | 28–36 / 1.35 | 600 |
+| Home typewriter title | 28–32 / 1.35 | 600 |
 | Page title, main conclusion | 24 / 1.35 | 600 |
 | Dialog title, section heading | 18 / 1.5 | 600 |
-| Body, primary input | 15 / 26px | 400 |
+| Body, primary input | 16 / 26px | 400 |
 | Navigation, labels, buttons | 14 / 21px | 400–550 |
 | Supporting copy | 14 / 21px | 400 |
 | Time, source, file size | 12 / 18px | 400 |
@@ -189,3 +189,12 @@ This spec is a target, not proof of implementation; results are recorded in [ui-
 ## 11. Document map
 
 This file is the single visual and interaction baseline. Brand assets live in [design/brand](brand/README.md); workflow configuration in [config/workflows](../config/workflows/README.md); bundled skill provenance in [config/skills/NOTICE.md](../config/skills/NOTICE.md). Backend layering rules live in [packages/backend/AGENTS.md](../packages/backend/AGENTS.md), desktop rules in [apps/desktop/AGENTS.md](../apps/desktop/AGENTS.md), and the repository rules in [AGENTS.md](../AGENTS.md).
+
+
+## 持续会话与调度状态
+
+同一项目的连续输入承接此前需求、人工补充与已保存源码；“新建设计”显式新开会话，不删除历史。会话顶部可展开此前轮次的需求与回答。任务选项沿用所选会话，用户可以为新一轮覆盖。
+
+调度展示真实节点与执行尝试。paused 是等待人工处理，不是完成或失败；刷新、关闭窗口或重启服务后，可继续回答保存的确认卡片。修改方案可以多选影响范围，只有受影响节点及后继重新执行。
+
+最终验收前提供明确标注的草稿预览与检查报告；此时可以继续修复或确认交付，项目正式版本仅在确认后的唯一交付路径中更新。确认不能改变检查证据与严重程度。

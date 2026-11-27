@@ -13,6 +13,11 @@ interface Activity {
 export function activityFromEvents(events: readonly RenderingEvent[]) {
   const activities: Activity[] = [];
   const current = new Map<string, Activity>();
+  const titles = new Map(
+    events.flatMap((event) =>
+      event.type === 'run:plan' ? event.nodes.map((node) => [node.id, node.title] as const) : [],
+    ),
+  );
   for (const [index, event] of events.entries()) {
     if (event.type === 'step:start') {
       const activity: Activity = {
@@ -25,7 +30,18 @@ export function activityFromEvents(events: readonly RenderingEvent[]) {
       activities.push(activity);
       current.set(event.step, activity);
     } else if ('step' in event) {
-      const activity = current.get(event.step);
+      let activity = current.get(event.step);
+      if (!activity && event.type === 'step:skip') {
+        activity = {
+          id: `${event.step}-${index}`,
+          step: event.step,
+          title: titles.get(event.step) ?? event.step,
+          text: '',
+          tools: [],
+        };
+        activities.push(activity);
+        current.set(event.step, activity);
+      }
       if (!activity) continue;
       if (event.type === 'agent:delta') activity.text += event.text;
       else if (event.type === 'agent:tool') activity.tools.push(event.name);

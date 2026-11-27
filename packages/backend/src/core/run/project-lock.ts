@@ -25,19 +25,17 @@ export async function withProjectLock<T>(
 	const previous = queues.get(project) ?? Promise.resolve();
 	const current = previous.then(task, task);
 
-	queues.set(
-		project,
-		current.then(
-			() => undefined,
-			() => undefined,
-		),
+	const tail = current.then(
+		() => undefined,
+		() => undefined,
 	);
+	queues.set(project, tail);
 
 	try {
 		return await current;
 	} finally {
 		// Only the last waiter cleans up, so a later holder's lock is never deleted.
-		if (queues.get(project) === current) queues.delete(project);
+		if (queues.get(project) === tail) queues.delete(project);
 	}
 }
 

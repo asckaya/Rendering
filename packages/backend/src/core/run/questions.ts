@@ -19,8 +19,8 @@ export interface Question {
 	readonly type: "radio" | "text" | "multi";
 	readonly options: readonly string[];
 	readonly required: boolean;
-	readonly placeholder?: string;
-	readonly default?: string;
+	readonly placeholder?: string | undefined;
+	readonly default?: string | undefined;
 }
 
 export interface QuestionForm {

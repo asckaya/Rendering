@@ -1,0 +1,206 @@
+{
+  "version": "2.0.0",
+  "source": "开发团队维护的东航概念语义定义；业务口径待企业审核",
+  "concepts":
+    [
+      {
+        "id": "brand.ceair",
+        "label": "东航品牌",
+        "aliases": ["东航", "东方航空", "ceair", "品牌", "logo", "标志"],
+        "parents": [],
+        "kind": "brand",
+        "definition": "中国东方航空的品牌身份及原始视觉资产；约束标志、配色及使用环境。",
+        "properties":
+          [
+            { "name": "品牌主体", "meaning": "中国东方航空" },
+            { "name": "依据", "meaning": "企业提供的 VIS" },
+          ],
+      },
+      {
+        "id": "business.finance",
+        "label": "财务业务",
+        "aliases": ["财务", "预算", "贷款", "利息", "报销", "finance"],
+        "parents": ["business.domain"],
+        "kind": "domain",
+        "definition": "组织内部资金的计划、分配、收支、占用及执行比较，包括部门可用资金、已花金额和剩余额度。",
+        "properties":
+          [
+            { "name": "管理对象", "meaning": "资金、部门、期间" },
+            { "name": "核心指标", "meaning": "计划金额、已用金额、可用余额、执行率" },
+          ],
+      },
+      {
+        "id": "business.service",
+        "label": "用户服务",
+        "aliases": ["客服", "用户服务", "旅客服务", "投诉", "反馈工单"],
+        "parents": ["business.domain"],
+        "kind": "domain",
+        "definition": "旅客或内部用户提出服务事项后，受理、处理、转交及反馈的过程。",
+        "properties":
+          [
+            { "name": "服务对象", "meaning": "旅客或员工" },
+            { "name": "业务对象", "meaning": "服务诉求、工单、处理记录" },
+          ],
+      },
+      {
+        "id": "ui.page",
+        "label": "页面交付",
+        "aliases": ["页面", "网页", "工作台", "界面", "组件", "系统", "page"],
+        "parents": [],
+        "kind": "artifact",
+        "definition": "用户可打开并操作的前端界面，包含信息呈现、操作与交互状态。",
+        "properties": [{ "name": "交付物", "meaning": "网页或可交互原型" }],
+      },
+      {
+        "id": "ui.state",
+        "label": "交互状态",
+        "aliases": ["状态", "弹窗", "切换", "菜单", "筛选"],
+        "parents": ["ui.page"],
+        "kind": "quality",
+        "definition": "界面随用户操作或数据变化呈现的互斥状态。",
+        "properties": [{ "name": "状态", "meaning": "空、加载、成功、失败、弹窗打开与关闭" }],
+      },
+      {
+        "id": "ui.resources",
+        "label": "静态资源",
+        "aliases": ["字体", "图片", "素材", "资源"],
+        "parents": ["ui.page"],
+        "kind": "quality",
+        "definition": "页面依赖的图片、图标、字体及其他本地静态文件。",
+        "properties": [{ "name": "资源要求", "meaning": "可解析路径、导出完整性、授权依据" }],
+      },
+      {
+        "id": "ui.responsive",
+        "label": "响应式",
+        "aliases": ["手机", "响应式", "适配"],
+        "parents": ["ui.page"],
+        "kind": "quality",
+        "definition": "同一界面在不同视口下的信息布局与操作适配。",
+        "properties": [{ "name": "视口", "meaning": "桌面、平板、手机" }],
+      },
+      {
+        "id": "ui.keyboard",
+        "label": "键盘可达性",
+        "aliases": ["键盘", "滚动", "无障碍"],
+        "parents": ["ui.page"],
+        "kind": "quality",
+        "definition": "不用鼠标也能通过焦点移动、按键及滚动完成操作。",
+        "properties": [{ "name": "操作方式", "meaning": "键盘与辅助技术" }],
+      },
+      {
+        "id": "workflow.continuation",
+        "label": "会话接续",
+        "aliases": ["继续", "保留", "记忆", "修改"],
+        "parents": ["ui.page"],
+        "kind": "task",
+        "definition": "在上一轮需求和页面基础上追加或局部修改，保留未取消的要求。",
+        "properties": [{ "name": "上下文", "meaning": "累计需求、此前产物、本轮修改" }],
+      },
+      {
+        "id": "business.domain",
+        "label": "业务领域",
+        "kind": "domain",
+        "definition": "用户希望通过界面支持的业务活动领域；由具体业务子概念确定所需专业能力。",
+        "aliases": [],
+        "parents": [],
+        "properties": [],
+      },
+      {
+        "id": "finance.budget",
+        "label": "预算管理",
+        "kind": "task",
+        "definition": "在部门和期间内安排可用资金，并比较计划、实际花费及剩余额度。",
+        "aliases": ["预算", "可用资金", "资金计划", "部门额度"],
+        "parents": ["business.finance"],
+        "properties":
+          [
+            { "name": "预算对象", "meaning": "部门、项目、期间" },
+            {
+              "name": "金额关系",
+              "meaning": "可用余额等于计划金额减实际花费；具体业务口径由用户确认",
+            },
+          ],
+      },
+      {
+        "id": "finance.loan",
+        "label": "借款测算",
+        "kind": "task",
+        "definition": "根据本金、利率、期限和还款方式计算利息、每期还款及资金成本。",
+        "aliases": ["贷款", "借款", "利息", "还款", "本金"],
+        "parents": ["business.finance"],
+        "properties": [{ "name": "测算参数", "meaning": "本金、利率、期限、计息和还款方式" }],
+      },
+      {
+        "id": "service.case",
+        "label": "服务工单",
+        "kind": "entity",
+        "definition": "一项用户诉求的受理记录，具有处理人、流转状态及反馈结果。",
+        "aliases": ["工单", "投诉", "诉求", "服务受理"],
+        "parents": ["business.service"],
+        "properties":
+          [{ "name": "流转", "meaning": "待受理、处理中、待反馈、已完成；由具体项目定义" }],
+      },
+    ],
+  "bindings":
+    [
+      {
+        "concept": "brand.ceair",
+        "skill": "ceair-brand-compliance",
+        "stages": ["brand", "ui", "review"],
+        "checks": ["brand-logo"],
+        "knowledge": ["logo-usage.md", "token-provenance.json"],
+        "experts": ["ui", "page-checker"],
+      },
+      {
+        "concept": "business.finance",
+        "skill": "ceair-finance-demo",
+        "stages": ["business"],
+        "checks": ["requirements", "finance-calculation"],
+        "knowledge": [],
+        "experts": ["ux"],
+      },
+      {
+        "concept": "business.service",
+        "skill": "ceair-service-demo",
+        "stages": ["business"],
+        "checks": ["requirements", "service-states"],
+        "knowledge": [],
+        "experts": ["ux"],
+      },
+      {
+        "concept": "ui.page",
+        "skill": "ceair-page-delivery",
+        "stages": ["ux", "implement", "refine"],
+        "checks": ["hidden-state", "local-fonts", "keyboard-scroll", "touch-targets", "memory"],
+        "knowledge": [],
+        "experts": ["ux", "page-designer"],
+      },
+      {
+        "concept": "ui.page",
+        "skill": "ceair-ui-quality-check",
+        "stages": ["review", "critique"],
+        "checks":
+          [
+            "hidden-state",
+            "local-fonts",
+            "keyboard-scroll",
+            "touch-targets",
+            "brand-logo",
+            "requirements",
+            "memory",
+          ],
+        "knowledge": [],
+        "experts": ["page-checker"],
+      },
+    ],
+  "dependencies":
+    [
+      { "skill": "ceair-page-delivery", "dependsOn": "ceair-brand-compliance" },
+      { "skill": "ceair-ui-quality-check", "dependsOn": "ceair-page-delivery" },
+    ],
+  "relations":
+    [
+      { "from": "business.domain", "type": "requires", "to": "ui.page" },
+      { "from": "finance.budget", "type": "relatedTo", "to": "finance.loan" },
+    ],
+}

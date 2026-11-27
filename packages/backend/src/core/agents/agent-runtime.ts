@@ -8,6 +8,8 @@
 export interface AgentRequest {
 	/** Role label, used for orchestration, logs and prompt assembly only — never for routing. */
 	readonly role: string;
+	/** Host-enforced analysis task: local read tools only, no MCP or design mutation tools. */
+	readonly readOnly?: boolean;
 	readonly prompt: string;
 	/** Skills this call may load; an empty array means none. */
 	readonly skills?: readonly string[];

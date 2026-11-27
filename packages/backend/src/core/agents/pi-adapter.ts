@@ -16,6 +16,8 @@ import { type ModelConfig, resolveModel } from "./model-registry";
 export interface PiRuntimeOptions {
 	/** Working directory, which decides project-level resource discovery. Defaults to process.cwd(). */
 	readonly cwd?: string;
+	/** Per-run immutable model catalog; credentials still use agentDir/auth.json. */
+	readonly modelsPath?: string;
 	/** Global configuration directory, defaults to ~/.pi/agent (models, credentials, settings). */
 	readonly agentDir?: string;
 	readonly thinkingLevel?: NonNullable<
@@ -44,7 +46,8 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				? {}
 				: {
 						authPath: join(options.agentDir, "auth.json"),
-						modelsPath: join(options.agentDir, "models.json"),
+						modelsPath:
+							options.modelsPath ?? join(options.agentDir, "models.json"),
 					}),
 		});
 		return cached;

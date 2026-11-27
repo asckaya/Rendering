@@ -147,7 +147,33 @@
       }
     },
     "demoRequestAirline": "帮我设计一个东方航空的官网首页，遵循品牌视觉规范。希望页面清爽、有品质感，突出航班搜索和旅行目的地。",
-    "demoRequestPortfolio": "帮我做一个个人作品集首页，安静一点，能看出我在做产品设计。"
+    "demoRequestPortfolio": "帮我做一个个人作品集首页，安静一点，能看出我在做产品设计。",
+    "memory": "已接续 {{count}} 轮对话 · 查看此前需求与补充",
+    "controlHelp": "先选择下面的操作，再点击底部按钮。补充意见可以留空，无需输入“确认”或“无”。",
+    "planSummary": "查看方案摘要与已保留的要求",
+    "nextAction": "请选择下一步操作",
+    "chooseActionFirst": "请先选择上面的操作",
+    "acceptanceHelp": "接受交付会保留当前检查结果；未通过和待确认的问题不会因此变成通过。",
+    "optionalNotesPlaceholder": "有补充意见可以写在这里；没有就留空。此前需求会继续保留。",
+    "changeNotesPlaceholder": "请写下需要修改的内容。此前要求会保留，除非你明确要求替换或删除。",
+    "controlChoices": {
+      "confirm": "方案没问题",
+      "modify": "我要修改方案",
+      "stop": "停止本次任务",
+      "deliver": "接受当前交付",
+      "repair": "再修复一轮",
+      "retry": "重试未完成步骤",
+      "resume": "继续执行"
+    },
+    "controlSubmit": {
+      "confirm": "确认并开始生成",
+      "modify": "提交修改并重新规划",
+      "stop": "确认停止任务",
+      "deliver": "确认交付",
+      "repair": "提交并再修复一轮",
+      "retry": "确认重试",
+      "resume": "确认继续"
+    }
   },
   "preview": {
     "preview": "页面预览",
@@ -179,7 +205,8 @@
     "running": "正在设计",
     "done": "已完成",
     "failed": "失败",
-    "cancelled": "已取消"
+    "cancelled": "已取消",
+    "paused": "等待人工确认"
   },
   "artifact": {
     "panel": "产物预览",
@@ -204,7 +231,8 @@
     "package": "交付包",
     "download": "下载",
     "archiveName": "{{project}}-交付包.zip",
-    "panelFor": "{{file}} 内容"
+    "panelFor": "{{file}} 内容",
+    "draftNotice": "待验收草稿 · 请预览页面与检查报告，再在会话中确认交付或继续修复。"
   },
   "app": {
     "title": "Rendering · 设计工作台"
@@ -265,5 +293,68 @@
     "typography": "字体与排版",
     "spacing": "空间与节奏",
     "radius": "圆角语言"
+  },
+  "skillEvolution": {
+    "title": "东航专属技能",
+    "back": "返回技能库",
+    "intro": "编辑后直接保存到本项目。用概念定义及语义关系匹配技能；已有任务保留原快照，新任务采用保存后的技能。",
+    "matchTitle": "概念索引匹配",
+    "query": "输入需求",
+    "match": "查看索引候选",
+    "matchNote": "此处展示概念名称及别名的快速预匹配。执行任务时，Router 在同一次模型推理中依据概念定义识别语义，再确定最终技能。",
+    "noMatch": "索引未命中；实际任务仍会进行语义概念识别。",
+    "skill": "选择要编辑或作为来源的技能",
+    "name": "东航专属名称（ceair- 开头；新名称将另存副本）",
+    "description": "能力描述与适用场景",
+    "concepts": "关联概念（可多选）",
+    "stageLabel": "适用阶段（可多选）",
+    "body": "技能正文",
+    "save": "保存为东航专属 Skill",
+    "done": "已保存至 {{path}}。新任务将自动使用。",
+    "pending": "正在处理…",
+    "stages": {
+      "discover": "需求澄清",
+      "business": "业务分析",
+      "brand": "品牌规范",
+      "ux": "交互结构",
+      "ui": "视觉设计",
+      "implement": "页面实现",
+      "review": "质量检查",
+      "critique": "专家评审",
+      "refine": "定向修改"
+    },
+    "openEditor": "编辑东航专属 Skill",
+    "edit": "编辑技能",
+    "editorTitle": "修改技能内容",
+    "editorHint": "直接描述要改进的能力，系统会自动定位并修改相关 Skill。",
+    "bodyHint": "补充或修改专业规则、执行方法和输出要求，完成后点击下方保存。",
+    "basics": "名称与适用场景",
+    "semanticSettings": "本体关联与执行阶段（{{concepts}} 个概念，{{stages}} 个阶段）",
+    "missingBindings": "请展开本体关联，至少选择一个概念和执行阶段。",
+    "saveHint": "修改后需要点击保存，才会用于新任务。"
+  },
+  "skillAssistant": {
+    "title": "自动更新东航 Skill",
+    "autoTitle": "告诉我需要改进什么",
+    "requestLabel": "技能更新要求",
+    "example": "例如：更新财务 Skill，以后预算金额必须统一标注元或万元，并保持计算与导出一致。",
+    "generate": "自动定位并生成修改",
+    "autoHint": "不需要自己选择技能或改写正文。系统自动定位并修改，你查看结果后确认保存。",
+    "manual": "手动编辑（可选）",
+    "choose": "这条指令可能同时涉及当前页面和长期技能，请选择本次要处理的范围。",
+    "longTerm": "更新长期技能",
+    "pageOnly": "仅处理当前页面",
+    "generating": "正在根据本体定位技能并生成修改内容…",
+    "applying": "正在保存东航专属 Skill…",
+    "reviewHint": "系统已自动完成技能定位和正文修改。以下内容尚未保存，确认后只更新列出的技能。",
+    "details": "查看修改前后全文",
+    "before": "修改前",
+    "after": "修改后",
+    "save": "确认保存这些修改",
+    "saved": "已保存：{{names}}。后续新任务将采用更新后的技能，当前任务保持原快照。",
+    "regenerate": "按原要求重新生成",
+    "close": "完成",
+    "cancel": "停止生成",
+    "cancelSave": "取消，不保存"
   }
 }

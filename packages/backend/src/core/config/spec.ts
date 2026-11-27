@@ -11,6 +11,8 @@ import type { RuleLayer } from "./rule-resolver";
  * each resolve their own configuration into this shape.
  */
 export interface RenderingConfig {
+	/** Runtime browser installation; discovered from the repository root, not task content. */
+	readonly browserExecutable?: string;
 	readonly thinkingLevel?: import("./expert-config").ThinkLevel;
 	readonly tools?: readonly string[];
 	readonly skillRoots: readonly string[];
@@ -49,6 +51,7 @@ export interface RenderingConfig {
 	readonly models: readonly ModelConfig[];
 	readonly rules: readonly RuleLayer[];
 	readonly runtime: AgentRuntime;
+	/** 0 means no total execution deadline. */
 	readonly timeoutMs: number;
 	readonly target: string;
 	readonly designSource?:

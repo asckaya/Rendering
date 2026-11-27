@@ -4,6 +4,8 @@ import type { ResolvedRules } from "../config/rule-resolver";
 
 /** Everything a step receives: input, mutable state, rules, runtime and event sink. */
 export interface StepContext<S> {
+	/** Exclude explicit human response time from this node's active execution budget. */
+	readonly waitForHuman?: <T>(wait: () => Promise<T>) => Promise<T>;
 	readonly input: string;
 	readonly state: S;
 	readonly rules: ResolvedRules;
@@ -25,6 +27,17 @@ export interface Step<S> {
 	readonly title: string;
 	/** Skip on failure instead of aborting the whole pipeline. */
 	readonly optional: boolean;
+	readonly dependsOn?: readonly string[];
+	/** Exclusive write paths; unordered writers must be disjoint. */
+	readonly resources?: readonly string[];
+	readonly inputs?: readonly string[];
+	readonly retrySafe?: boolean;
+	readonly budget?: {
+		readonly timeoutMs?: number | undefined;
+		readonly maxTools?: number | undefined;
+		readonly maxOutputChars?: number | undefined;
+		readonly retries?: number | undefined;
+	};
 	/** A non-empty value means the step was skipped: the workflow emits step:skip and writes the trace. */
 	readonly skipReason?: string;
 	/** Dynamic skip: evaluated against the current state, so a later step can depend on an earlier decision. */
