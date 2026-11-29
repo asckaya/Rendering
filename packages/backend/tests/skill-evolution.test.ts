@@ -219,8 +219,14 @@ describe("save CEAir skills", () => {
 		);
 		await expect(service.save(input)).rejects.toMatchObject({ status: 409 });
 		await symlink(
-			join(root, "config/ontology/ceair.yaml"),
+			join(
+				root,
+				process.platform === "win32"
+					? "config/ontology"
+					: "config/ontology/ceair.yaml",
+			),
 			join(dir, "references/bad-link"),
+			process.platform === "win32" ? "junction" : "file",
 		);
 		await expect(packageFiles(dir)).rejects.toThrow("符号链接");
 	});
@@ -240,16 +246,19 @@ describe("save CEAir skills", () => {
 		}
 	});
 });
-it("resolves semantic concepts in the actual workflow using exactly one router call", async () => {
+it("routes ordinary pages from the full skill catalog without loading or interpreting the update ontology", async () => {
 	const { root, rendering } = await fixture();
 	const { pageWorkflow } = await import("../src/workflows/page");
 	const { resolveRules } = await import("../src/core/config/rule-resolver");
 	const input = "帮我做个东航界面，对比各单位今年能花的钱和已花出去的钱";
+	await writeFile(
+		join(root, "config/ontology/ceair.yaml"),
+		"invalid update ontology",
+	);
 	const workflow = pageWorkflow({
 		experts: DEFAULT_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
 		skills: rendering.skills,
 		designSystem: "eastern",
-		ontologyRoot: join(root, "config/ontology"),
 	});
 	const state = workflow.init(input);
 	const prompts: string[] = [];
@@ -285,8 +294,9 @@ it("resolves semantic concepts in the actual workflow using exactly one router c
 		await step.run(context);
 	}
 	expect(prompts).toHaveLength(1);
-	expect(prompts[0]).toContain("本体语义概念表");
-	expect(prompts[0]).not.toContain("- ceair-service-demo");
-	expect(state.skillPlan?.byStage.business).toEqual(["ceair-finance-demo"]);
-	expect(state.skillPlan?.reason).toContain("语义识别：finance.budget");
+	expect(prompts[0]).not.toContain("本体语义概念表");
+	expect(prompts[0]).toContain("- ceair-service-demo");
+	expect(prompts[0]).toContain("- ceair-finance-demo");
+	expect(state.skillPlan?.byStage.business).toEqual(["ceair-service-demo"]);
+	expect(state.skillPlan?.reason).not.toContain("本体");
 });

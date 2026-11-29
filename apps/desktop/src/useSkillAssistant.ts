@@ -8,12 +8,15 @@ import { request } from './api';
 
 type Phase = 'choose' | 'generating' | 'review' | 'applying' | 'saved' | 'clarification' | 'error';
 type Receipt = Awaited<ReturnType<SkillAssistantService['apply']>>;
+type ContractProposal = Extract<SkillAssistantResult, { kind: 'contract-proposal' }>;
 interface State {
   text: string;
   phase: Phase;
   proposal?: SkillUpdateProposal;
   message?: string | undefined;
   receipt?: Receipt;
+  contract?: ContractProposal;
+  contractReceipt?: { id: string; revision: string; alreadyActive: boolean };
 }
 export function useSkillAssistant(onChanged: () => void) {
   const [state, setState] = useState<State | null>(null);
@@ -55,6 +58,8 @@ export function useSkillAssistant(onChanged: () => void) {
       if (operation.current !== version) return;
       if (result.kind === 'proposal')
         setState({ text, phase: 'review', proposal: result.proposal });
+      else if (result.kind === 'contract-proposal')
+        setState({ text, phase: 'review', contract: result });
       else setState({ text, phase: 'clarification', message: result.message });
     } catch (error) {
       if (operation.current === version && !current.signal.aborted)
@@ -104,16 +109,54 @@ export function useSkillAssistant(onChanged: () => void) {
     continuePage.current = undefined;
     void generate(text);
   }
+  async function revert() {
+    if (!state?.receipt || applying.current) return;
+    const snapshot = state;
+    const version = ++operation.current;
+    controller.current?.abort();
+    const current = new AbortController();
+    controller.current = current;
+    setState({ ...snapshot, phase: 'generating', message: undefined });
+    try {
+      const proposal = await request<SkillUpdateProposal>(
+        '/library/evolution/revert',
+        { id: snapshot.receipt?.id },
+        undefined,
+        undefined,
+        current.signal,
+      );
+      if (operation.current === version)
+        setState({ text: proposal.text, phase: 'review', proposal });
+    } catch (error) {
+      if (operation.current === version && !current.signal.aborted)
+        setState({ ...snapshot, message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      if (controller.current === current) controller.current = null;
+    }
+  }
   async function apply() {
-    if (!state?.proposal || applying.current) return;
+    if (!state || (!state.proposal && !state.contract) || applying.current) return;
+    if (
+      state.contract &&
+      (!state.contract.report.canActivate || !state.contract.report.affected.length)
+    )
+      return;
     const snapshot = state;
     applying.current = true;
     setState({ ...snapshot, phase: 'applying', message: undefined });
     try {
-      const receipt = await request<Receipt>('/library/evolution/apply', {
-        id: snapshot.proposal?.id,
-      });
-      setState({ ...snapshot, phase: 'saved', receipt, message: undefined });
+      if (snapshot.contract) {
+        const contractReceipt = await request<NonNullable<State['contractReceipt']>>(
+          '/library/evolution/contract-activate',
+          { id: snapshot.contract.report.id, revision: snapshot.contract.report.revision },
+        );
+        setState({ ...snapshot, phase: 'saved', contractReceipt, message: undefined });
+      } else {
+        const receipt = await request<Receipt>('/library/evolution/apply', {
+          id: snapshot.proposal?.id,
+        });
+        setState({ ...snapshot, phase: 'saved', receipt, message: undefined });
+      }
       onChanged();
     } catch (error) {
       setState({
@@ -139,6 +182,7 @@ export function useSkillAssistant(onChanged: () => void) {
     open,
     generate,
     apply,
+    revert,
     close,
     page,
   };

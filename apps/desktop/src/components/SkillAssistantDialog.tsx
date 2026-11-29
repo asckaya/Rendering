@@ -50,7 +50,39 @@ export function SkillAssistantDialog({
         {state.proposal ? (
           <>
             <h3 className="text-section font-semibold">{state.proposal.summary}</h3>
-            <p className="text-label text-muted">{t('skillAssistant.reviewHint')}</p>
+            <p className="text-label text-muted">
+              {t(
+                state.phase === 'saved'
+                  ? 'skillAssistant.savedHint'
+                  : state.proposal.reverts
+                    ? 'skillAssistant.revertHint'
+                    : 'skillAssistant.reviewHint',
+              )}
+            </p>
+            <section className="space-y-2 rounded-xl border border-border p-4">
+              <h4 className="text-body font-medium">{t('skillAssistant.impact')}</h4>
+              <p className="text-label text-muted">{t('skillAssistant.impactHint')}</p>
+              <ul className="space-y-3 text-label">
+                {state.proposal.impact.map((item) => (
+                  <li key={item.skill}>
+                    <strong>{item.skill}</strong> ·{' '}
+                    {t(item.direct ? 'skillAssistant.direct' : 'skillAssistant.retest')}
+                    {!item.direct ? (
+                      <p className="text-muted">
+                        {t('skillContracts.dependency')}
+                        {item.path.join(' → ')}
+                      </p>
+                    ) : null}
+                    {item.checks.length ? (
+                      <p className="text-muted">
+                        {t('skillAssistant.checks')}
+                        {item.checks.join(' / ')}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
             {state.proposal.changes.map((change) => (
               <section key={change.name} className="space-y-3 rounded-xl border border-border p-4">
                 <h4 className="text-body font-medium">{change.name}</h4>
@@ -79,7 +111,57 @@ export function SkillAssistantDialog({
             ))}
           </>
         ) : null}
-        {state.phase === 'saved' ? (
+        {state.contract ? (
+          <section className="space-y-3 rounded-xl border border-border p-4">
+            <h3 className="text-section font-semibold">{state.contract.summary}</h3>
+            <p className="text-label">{t('skillAssistant.contractHint')}</p>
+            <p role="status" className="text-body font-medium">
+              {t(
+                state.contract.report.canActivate
+                  ? state.contract.report.affected.length
+                    ? 'skillContracts.ready'
+                    : 'skillContracts.noChanges'
+                  : 'skillContracts.blocked',
+              )}
+            </p>
+            {state.contract.report.blockers.length ? (
+              <ul className="list-disc space-y-2 pl-5 text-label">
+                {state.contract.report.blockers.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            ) : null}
+            <details>
+              <summary className="cursor-pointer text-label font-medium">
+                {t('skillAssistant.contractDetails')}
+              </summary>
+              <ul className="mt-3 space-y-3 text-label">
+                {state.contract.report.affected.map((item) => (
+                  <li key={item.skill}>
+                    <strong>
+                      {item.skill} · {t(`skillContracts.action.${item.action}`)}
+                    </strong>
+                    <p>
+                      {t('skillContracts.dependency')}
+                      {item.path.join(' → ')}
+                    </p>
+                    <p className="text-muted">
+                      {t('skillContracts.experts')}
+                      {item.experts.join(' / ') || '—'}；{t('skillContracts.workflows')}
+                      {item.workflows.join(' / ') || '—'}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+        ) : null}
+        {state.phase === 'saved' && state.contractReceipt ? (
+          <p role="status" className="text-label">
+            {t('skillAssistant.contractSaved')}
+          </p>
+        ) : null}
+        {state.phase === 'saved' && state.receipt ? (
           <p role="status" className="text-label">
             {t('skillAssistant.saved', {
               names: state.receipt?.skills.map((s) => s.name).join('、'),
@@ -88,7 +170,13 @@ export function SkillAssistantDialog({
         ) : null}
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-hairline px-6 py-4">
-        {!pending && state.phase !== 'saved' && state.phase !== 'choose' ? (
+        {state.phase === 'saved' && state.receipt ? (
+          <Button onPress={() => void assistant.revert()}>{t('skillAssistant.revert')}</Button>
+        ) : null}
+        {!pending &&
+        state.phase !== 'saved' &&
+        state.phase !== 'choose' &&
+        !state.proposal?.reverts ? (
           <Button onPress={() => void assistant.generate(state.text)}>
             {t('skillAssistant.regenerate')}
           </Button>
@@ -102,6 +190,17 @@ export function SkillAssistantDialog({
         {state.proposal && state.phase === 'review' ? (
           <Button variant="accent" onPress={() => void assistant.apply()}>
             {t('skillAssistant.save')}
+          </Button>
+        ) : null}
+        {state.contract && state.phase === 'review' ? (
+          <Button
+            variant="accent"
+            isDisabled={
+              !state.contract.report.canActivate || !state.contract.report.affected.length
+            }
+            onPress={() => void assistant.apply()}
+          >
+            {t('skillAssistant.applyContract')}
           </Button>
         ) : null}
         <Button isDisabled={state.phase === 'applying'} onPress={assistant.close}>

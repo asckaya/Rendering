@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { ExpertProfileError } from "../../core/config/expert-profile";
 import { CAPABILITIES, capabilitySummary } from "../../core/run/capabilities";
 import { slugify } from "../../core/run/project";
@@ -237,7 +237,7 @@ export async function route(
 		const target = join(root, ".rendering", "imports", `${name}.json`);
 		await mkdir(dirname(target), { recursive: true });
 		await writeFile(target, bytes, "utf8");
-		return relative(root, target);
+		return relative(root, target).split(sep).join("/");
 	}
 
 	const expertProfile = /^\/experts\/([a-z0-9-]+)\/instructions$/u.exec(

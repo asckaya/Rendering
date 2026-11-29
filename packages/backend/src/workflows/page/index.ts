@@ -132,6 +132,7 @@ export function pageWorkflow(
 			.update(
 				stableJson({
 					spec: options.spec,
+					contracts: options.contracts,
 					experts: options.experts,
 					skills: options.skills.map((skill) => ({
 						meta: skill.meta,

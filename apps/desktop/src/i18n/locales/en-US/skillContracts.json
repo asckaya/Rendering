@@ -1,0 +1,31 @@
+{
+  "title": "Standards changes and skill compatibility",
+  "description": "Use the business ontology to connect skills, contracts and components. Assess a change before activation; retain compatible skills and identify only the affected dependencies.",
+  "scope": "Validation covers schemas, declared capabilities and adapter fixtures. Real CEAir components and business flows have not been accepted. Example contracts require enterprise review.",
+  "changeSet": "Inspect and edit the standards change set",
+  "jsonLabel": "Contracts, components and adapter mappings (JSON)",
+  "evaluate": "Assess changes and validate adapters",
+  "activate": "Activate for new tasks only",
+  "activated": "New standards activated. Running tasks and history keep their original snapshots.",
+  "pending": "Validating…",
+  "ready": "Validation passed; ready for confirmation",
+  "blocked": "Activation blocked",
+  "noChanges": "No changes affecting skills were found.",
+  "scenarios": "fixtures passed",
+  "dependency": "Dependency path: ",
+  "experts": "Experts: ",
+  "workflows": "Workflows: ",
+  "status": {
+    "compatible": "Compatible",
+    "adaptable": "Adaptable",
+    "incompatible": "Incompatible",
+    "unknown": "Insufficient information"
+  },
+  "action": {
+    "retain": "Retain skill and revalidate",
+    "adapt": "Update mapping; retain skill",
+    "review": "Review skill and contract",
+    "retest": "Revalidate affected dependency"
+  },
+  "advanced": "Administrator tools: registry and manual assessment"
+}

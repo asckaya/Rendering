@@ -5,6 +5,7 @@ import { request } from '../api';
 import { useSkillAssistant } from '../useSkillAssistant';
 import { Modal } from './Overlay';
 import { SkillAssistantDialog } from './SkillAssistantDialog';
+import { SkillContractsPanel } from './SkillContractsPanel';
 import { Button } from './ui';
 import { Select } from './ui/Select';
 
@@ -137,6 +138,14 @@ export function SkillEvolutionPanel({
               </Button>
               <p className="text-caption text-muted">{t('skillAssistant.autoHint')}</p>
             </section>
+            <details className="rounded-xl border border-border p-4">
+              <summary className="cursor-pointer text-label font-medium">
+                {t('skillContracts.advanced')}
+              </summary>
+              <div className="mt-4">
+                <SkillContractsPanel />
+              </div>
+            </details>
             <details
               className="rounded-xl border border-border p-4"
               open={manualOpen}
