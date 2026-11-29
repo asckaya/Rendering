@@ -68,12 +68,6 @@ import {
 	loadMatchingPolicy,
 } from "../../core/skills/matching-policy";
 import {
-	bindSkillOntology,
-	loadOntology,
-	matchOntology,
-	ontologyPrompt,
-} from "../../core/skills/skill-ontology";
-import {
 	type AgentReply,
 	type Ask,
 	consult,
@@ -136,11 +130,6 @@ export function createPageSteps(deps: PageStepDeps) {
 		theme,
 	} = deps;
 	let tokens = deps.initialTokens;
-	let ontologyPromise: ReturnType<typeof loadOntology> | undefined;
-	const getOntology = () =>
-		(ontologyPromise ??= loadOntology(
-			options.ontologyRoot ?? "config/ontology",
-		).then((graph) => bindSkillOntology(graph, options.skills)));
 
 	/** Whether this request asks for a stage at all; internal plumbing is not gated. */
 	const wants = (state: PageState, stage: Stage): boolean =>
@@ -336,27 +325,12 @@ export function createPageSteps(deps: PageStepDeps) {
 			"classify",
 			"识别任务",
 			async ({ runtime, input, state, emit, signal }) => {
-				const ontology = await getOntology();
-				const match = matchOntology(
-					ontology,
-					input,
-					options.designSystem === "eastern",
-				);
-				const catalog = options.skills.filter(
-					(skill) =>
-						!ontology?.bindings.some((b) => b.skill === skill.meta.name),
-				);
 				const plan = parseRoute(
 					await consume(
 						runtime,
 						{
 							role: "router",
-							prompt:
-								routePrompt(input, catalog) +
-								"\n本体候选（仅选本轮需要的阶段）：" +
-								JSON.stringify(match) +
-								"\n" +
-								ontologyPrompt(ontology),
+							prompt: routePrompt(input, options.skills),
 							skills: [],
 						},
 						emit,
@@ -369,66 +343,45 @@ export function createPageSteps(deps: PageStepDeps) {
 		),
 
 		// Skill selection: the router names skills from the real catalog, this step proves they exist.
-		step(
-			"match-skills",
-			"智能匹配技能",
-			async ({ state, workspace, input }) => {
-				const plan = state.route;
-				if (plan === undefined) return;
-				const policy =
-					options.policiesRoot === undefined
-						? undefined
-						: await loadMatchingPolicy(options.policiesRoot);
-				const ontology = await getOntology();
-				const match = matchOntology(
-					ontology,
-					input,
-					options.designSystem === "eastern",
-					plan.concepts,
-				);
-				const requested = Object.fromEntries(
-					plan.stages.map((stage) => [
-						stage,
-						[
-							...(match.byStage[stage] ?? []),
-							...(plan.skills[stage] ?? []).filter(
-								(name) =>
-									!ontology?.bindings.some((b) => b.skill === name) ||
-									match.byStage[stage]?.includes(name),
-							),
-						],
-					]),
-				);
-				const resolved = planSkills(
-					requested,
-					options.skills,
-					`${plan.reason}；本体 ${match.version}：${match.concepts.join("、")}；语义识别：${match.semanticConcepts.join("、") || "无"}${match.unknownConcepts.length ? `；未知概念已忽略：${match.unknownConcepts.join("、")}` : ""}`,
-					policy?.maxPerStage ?? DEFAULT_MAX_PER_STAGE,
-				);
-				state.skillPlan = resolved;
-				matchedSkills.clear();
-				for (const [stage, names] of Object.entries(resolved.byStage))
-					matchedSkills.set(stage, names);
-				if (
-					Object.keys(resolved.byStage).length === 0 &&
+		step("match-skills", "智能匹配技能", async ({ state, workspace }) => {
+			const plan = state.route;
+			if (plan === undefined) return;
+			const policy =
+				options.policiesRoot === undefined
+					? undefined
+					: await loadMatchingPolicy(options.policiesRoot);
+			const requested = Object.fromEntries(
+				plan.stages.map((stage) => [stage, plan.skills[stage] ?? []]),
+			);
+			const resolved = planSkills(
+				requested,
+				options.skills,
+				plan.reason,
+				policy?.maxPerStage ?? DEFAULT_MAX_PER_STAGE,
+			);
+			state.skillPlan = resolved;
+			matchedSkills.clear();
+			for (const [stage, names] of Object.entries(resolved.byStage))
+				matchedSkills.set(stage, names);
+			if (
+				Object.keys(resolved.byStage).length === 0 &&
+				resolved.dropped.length === 0
+			)
+				return;
+			await appendNote(
+				workspace,
+				"orchestrator",
+				`技能匹配：${
+					Object.entries(resolved.byStage)
+						.map(([stage, names]) => `${stage}←${names.join("/")}`)
+						.join("；") || "无"
+				}${
 					resolved.dropped.length === 0
-				)
-					return;
-				await appendNote(
-					workspace,
-					"orchestrator",
-					`技能匹配：${
-						Object.entries(resolved.byStage)
-							.map(([stage, names]) => `${stage}←${names.join("/")}`)
-							.join("；") || "无"
-					}${
-						resolved.dropped.length === 0
-							? ""
-							: `；忽略 ${resolved.dropped.join("、")}`
-					}`,
-				);
-			},
-		),
+						? ""
+						: `；忽略 ${resolved.dropped.join("、")}`
+				}`,
+			);
+		}),
 
 		// Demand routing: a policy decision made before any design work is spent.
 		step("route-demand", "需求分流", async (ctx) => {

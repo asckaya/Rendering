@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { SkillInfo, SkillSource } from "skills";
 import * as skillsSdk from "skills";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { redact } from "../utils/redact";
 import { createSerialQueue } from "../utils/serial";
 import type { Rendering } from "./rendering-service";
 import { createSkillAssistantService } from "./skill-assistant-service";
+import { createSkillContractService } from "./skill-contract-service";
 import {
 	createSkillEvolutionService,
 	SkillEvolutionError,
@@ -200,7 +201,12 @@ export function createSkillLibraryService(
 	const root = resolve(rendering.configuration().rootDir);
 	const managedRoot = join(root, MANAGED_SKILL_DIR);
 	const evolution = createSkillEvolutionService(rendering);
-	const assistant = createSkillAssistantService(rendering, evolution);
+	const contracts = createSkillContractService(rendering);
+	const assistant = createSkillAssistantService(
+		rendering,
+		evolution,
+		contracts,
+	);
 	const lockPath = join(root, "skills-lock.json");
 	const sessions = new Map<string, SourceSession>();
 	const controller = new AbortController();
@@ -449,18 +455,40 @@ export function createSkillLibraryService(
 		async evolve(action, input, signal) {
 			if (action === "dispatch") return track(() => assistant.dispatch(input));
 			if (action === "assist")
-				return track(() =>
-					assistant.assist(
-						input,
-						signal
-							? AbortSignal.any([controller.signal, signal])
-							: controller.signal,
-					),
-				);
+				return track(async () => {
+					try {
+						return await assistant.assist(
+							input,
+							signal
+								? AbortSignal.any([controller.signal, signal])
+								: controller.signal,
+						);
+					} catch (error) {
+						if (error instanceof SkillEvolutionError)
+							throw new LibraryError(
+								error.status,
+								"SKILL_UPDATE",
+								error.message,
+							);
+						if (error instanceof z.ZodError)
+							throw new LibraryError(
+								502,
+								"INVALID_ASSISTANT_RESULT",
+								"系统生成的修改格式未通过检查，未应用任何变更",
+							);
+						throw error;
+					}
+				});
 			return track(() =>
 				exclusive(async () => {
 					try {
 						if (action === "apply") return await assistant.apply(input);
+						if (action === "revert") return await assistant.revert(input);
+						if (action === "contracts") return await contracts.catalog();
+						if (action === "contract-evaluate")
+							return await contracts.evaluate(input);
+						if (action === "contract-activate")
+							return await contracts.activate(input);
 						if (action === "catalog") return await evolution.catalog();
 						if (action === "impact") return await evolution.impact(input);
 						if (action === "save") return await evolution.save(input);
@@ -862,7 +890,7 @@ function within(root: string, path: string) {
 	const value = relative(root, path);
 	return (
 		value === "" ||
-		(!isAbsolute(value) && value !== ".." && !value.startsWith("../"))
+		(!isAbsolute(value) && value !== ".." && !value.startsWith(`..${sep}`))
 	);
 }
 

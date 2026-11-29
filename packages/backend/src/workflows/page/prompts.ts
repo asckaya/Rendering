@@ -25,7 +25,6 @@ export interface RoutePlan {
 	readonly stages: readonly Stage[];
 	/** Why this route, in one line, for the ledger. */
 	readonly reason: string;
-	readonly concepts?: readonly string[];
 	/** Stage → skill names the router asked for; validated against the real registry later. */
 	readonly skills: Readonly<Record<string, readonly string[]>>;
 }
@@ -152,12 +151,6 @@ export function parseRoute(text: string): RoutePlan {
 			: {}),
 		stages: stages ?? [...STAGES],
 		reason,
-		concepts: Array.isArray(record.concepts)
-			? record.concepts
-					.filter((id): id is string => typeof id === "string")
-					.map((id) => id.trim())
-					.filter(Boolean)
-			: [],
 		skills: readSkills(record.skills),
 	};
 }

@@ -137,18 +137,19 @@ describe("dependency scheduler", () => {
 			steps: [a, b],
 		});
 		await expect(runWorkflow(workflow, options)).rejects.toThrow("循环");
-		await expect(
-			runWorkflow(
-				{
-					...workflow,
-					steps: [
-						{ ...a, dependsOn: [], resources: ["dist"] },
-						{ ...b, dependsOn: [], resources: ["dist/index.html"] },
-					],
-				},
-				options,
-			),
-		).rejects.toThrow("写入资源冲突");
+		for (const resource of ["dist/index.html", "dist\\index.html"])
+			await expect(
+				runWorkflow(
+					{
+						...workflow,
+						steps: [
+							{ ...a, dependsOn: [], resources: ["dist"] },
+							{ ...b, dependsOn: [], resources: [resource] },
+						],
+					},
+					options,
+				),
+			).rejects.toThrow("写入资源冲突");
 		expect(called).toBe(false);
 	});
 	it("bounds tools and retries only eligible provider failures with explicit attempt events", async () => {

@@ -33,7 +33,7 @@
 		"clean:runs": "node src/modes/cli/cleanup.ts --runs 5",
 		"clean:list": "node src/modes/cli/cleanup.ts --list",
 		"typecheck": "tsc --noEmit",
-		"lint": "biome check --config-path biome.json src tests *.json *.ts",
+		"lint": "biome check --config-path biome.json .",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"knip": "knip",

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { join } from "node:path";
 
 export interface RunOptions {
 	readonly cwd: string;
@@ -14,10 +15,9 @@ const OUTPUT_LIMIT = 256 * 1024;
 /**
  * Run one command in a directory.
  *
- * Three details, all learned the hard way:
- * - `detached` gives its own process group, so a timeout kills the group and leaves no orphans
- * - listen for `error`, so failures like a missing bash settle the promise instead of hanging
- * - keep a bounded tail of the output, so one noisy command cannot exhaust memory
+ * Use the platform shell without replacing the caller's PATH. POSIX commands get
+ * a process group; Windows commands are stopped with taskkill /T. Cancellation
+ * settles after the process closes, so descendants cannot keep output pipes open.
  */
 export function run(
 	command: string,
@@ -27,12 +27,17 @@ export function run(
 	const resolved: RunOptions =
 		typeof options === "string" ? { cwd: options, timeoutMs } : options;
 	const limit = resolved.timeoutMs ?? 300_000;
+	if (resolved.signal?.aborted)
+		return Promise.reject(new Error(`命令被取消：${command}`));
+	const windows = process.platform === "win32";
 
 	return new Promise((resolve, reject) => {
-		const child = spawn("bash", ["-lc", command], {
+		const child = spawn(command, [], {
 			cwd: resolved.cwd,
 			stdio: ["ignore", "pipe", "pipe"],
-			detached: true,
+			shell: windows ? (process.env.ComSpec ?? "cmd.exe") : "bash",
+			detached: !windows,
+			windowsHide: true,
 		});
 
 		// Decode on the stream, so a chunk boundary never splits a multi-byte character.
@@ -42,6 +47,7 @@ export function run(
 		let output = "";
 		let dropped = 0;
 		let settled = false;
+		let stopping: Error | undefined;
 		let onAbort: (() => void) | undefined;
 
 		const finish = (error: Error | undefined, value?: string) => {
@@ -54,19 +60,44 @@ export function run(
 			else resolve(value ?? "");
 		};
 
-		const kill = (signal: NodeJS.Signals) => {
-			if (child.pid === undefined) return;
-			try {
-				// A leading minus targets the whole process group, so npm/node grandchildren do not survive.
-				process.kill(-child.pid, signal);
-			} catch {
-				child.kill(signal);
+		const stop = (error: Error) => {
+			if (settled || stopping) return;
+			stopping = error;
+			clearTimeout(timer);
+			if (child.pid === undefined || child.exitCode !== null) return;
+			if (windows) {
+				const killer = spawn(
+					join(
+						process.env.SystemRoot ?? "C:\\Windows",
+						"System32",
+						"taskkill.exe",
+					),
+					["/PID", String(child.pid), "/T", "/F"],
+					{ stdio: "ignore", windowsHide: true },
+				);
+				killer.on("error", (cause: Error) =>
+					finish(new Error(`无法终止命令进程树：${cause.message}`, { cause })),
+				);
+				killer.on("close", (code) => {
+					if (
+						code !== 0 &&
+						child.exitCode === null &&
+						child.signalCode === null
+					)
+						finish(new Error(`无法终止命令进程树（${code}）：${command}`));
+				});
+			} else {
+				try {
+					process.kill(-child.pid, "SIGKILL");
+				} catch (cause) {
+					if ((cause as NodeJS.ErrnoException).code !== "ESRCH")
+						finish(new Error(`无法终止命令进程组：${command}`, { cause }));
+				}
 			}
 		};
 
 		const timer = setTimeout(() => {
-			kill("SIGKILL");
-			finish(new Error(`命令超时（${Math.round(limit / 1000)}s）：${command}`));
+			stop(new Error(`命令超时（${Math.round(limit / 1000)}s）：${command}`));
 		}, limit);
 
 		const collect = (chunk: string) => {
@@ -81,8 +112,7 @@ export function run(
 		child.stderr.on("data", collect);
 
 		onAbort = () => {
-			kill("SIGKILL");
-			finish(new Error(`命令被取消：${command}`));
+			stop(new Error(`命令被取消：${command}`));
 		};
 		if (resolved.signal?.aborted === true) {
 			onAbort();
@@ -95,6 +125,10 @@ export function run(
 		});
 
 		child.on("close", (code) => {
+			if (stopping) {
+				finish(stopping);
+				return;
+			}
 			const text =
 				dropped === 0 ? output : `…（已省略前 ${dropped} 字符）\n${output}`;
 			if (code === 0) finish(undefined, text);

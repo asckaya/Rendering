@@ -13,6 +13,7 @@ import {
 	requireDesignTools,
 } from "../../core/design/tools/design-tools";
 import type { StepEvent } from "../../core/run/event-bus";
+import { skillContractContext } from "../../core/skills/skill-contracts";
 import type { PageWorkflowOptions } from "./options";
 import type { Stage } from "./prompts";
 
@@ -129,9 +130,27 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			...(configured?.skills ?? []),
 			...(options.matchedSkills?.(stepId) ?? []),
 		]);
+		// A saved derivative inherits its source's contract even when it is the only selected skill.
+		const contractNames = new Set(names);
+		for (const name of names) {
+			const lineage = new Set<string>();
+			let current: string | undefined = name;
+			while (current) {
+				if (lineage.has(current))
+					throw new ExpertConfigurationError(
+						`技能派生关系存在循环：${current}`,
+					);
+				lineage.add(current);
+				contractNames.add(current);
+				current = skills.get(current)?.meta.metadata?.["derived-from"];
+			}
+		}
 		const brandContext =
 			member && designSystem ? designSystemContext(designSystem) : undefined;
 		const sections = [
+			...(options.contracts
+				? [skillContractContext(options.contracts, [...contractNames])]
+				: []),
 			...(member
 				? [`# 专家：${member.title}`, member.instructions ?? member.brief]
 				: []),

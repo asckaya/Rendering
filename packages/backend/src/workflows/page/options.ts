@@ -3,12 +3,13 @@ import type { DesignSource } from "../../core/design/design-source";
 import type { FontScale } from "../../core/design/design-tokens";
 import type { DeviceProfile } from "../../core/design/devices";
 import type { WorkflowSpec } from "../../core/run/workflow-spec";
+import type { ContractRegistry } from "../../core/skills/skill-contracts";
 import type { Skill } from "../../core/skills/skill-registry";
 
 /** Workflow options: experts, theme, target and design source all come from configuration, not code. */
 export interface PageWorkflowOptions {
+	readonly contracts?: ContractRegistry;
 	readonly browserExecutable?: string;
-	readonly ontologyRoot?: string;
 	readonly experts: readonly ExpertConfig[];
 	readonly skills: readonly Skill[];
 	readonly theme?: string;
