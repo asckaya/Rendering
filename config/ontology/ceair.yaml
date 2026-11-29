@@ -140,6 +140,15 @@
         "properties":
           [{ "name": "流转", "meaning": "待受理、处理中、待反馈、已完成；由具体项目定义" }],
       },
+      {
+        "id": "flight.search",
+        "label": "航班查询",
+        "kind": "task",
+        "definition": "按出发地、目的地与出行日期检索可选航班，呈现输入校验、加载、结果及失败状态；具体企业业务规则待确认。",
+        "aliases": ["航班查询", "查询航班", "出行日期"],
+        "parents": ["business.domain"],
+        "properties": [{ "name": "输入", "meaning": "出发地、目的地、出行日期" }],
+      },
     ],
   "bindings":
     [

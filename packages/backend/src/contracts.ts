@@ -32,6 +32,10 @@ export type {
 } from "./core/run/run-store";
 export type { TraceEntry } from "./core/run/workflow";
 export type { StepSpec, WorkflowSpec } from "./core/run/workflow-spec";
+export type {
+	ContractAssessment,
+	ContractRegistry,
+} from "./core/skills/skill-contracts";
 export type { SkillMeta } from "./core/skills/skill-schema";
 export type { ExpertInfo, SkillInfo, ThemeInfo } from "./modes/http/catalog";
 export type {
@@ -49,6 +53,7 @@ export type {
 	SkillAssistantService,
 	SkillUpdateProposal,
 } from "./services/skill-assistant-service";
+export type { ContractChangeReport } from "./services/skill-contract-service";
 export type { SkillEvolutionService } from "./services/skill-evolution-service";
 export type {
 	LibraryInstalledSkill,

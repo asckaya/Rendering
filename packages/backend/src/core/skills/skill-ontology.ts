@@ -176,7 +176,18 @@ export function bindSkillOntology(
 				knowledge: [...new Set(inherited.flatMap((b) => b.knowledge))],
 			});
 	}
-	const result = { ...graph, bindings };
+	const dependencies = [...graph.dependencies];
+	for (const skill of skills) {
+		const parent = skill.meta.metadata?.["derived-from"];
+		if (
+			parent &&
+			!dependencies.some(
+				(d) => d.skill === skill.meta.name && d.dependsOn === parent,
+			)
+		)
+			dependencies.push({ skill: skill.meta.name, dependsOn: parent });
+	}
+	const result = { ...graph, bindings, dependencies };
 	indexOntology(result);
 	return result;
 }
@@ -184,7 +195,7 @@ export function ontologyPrompt(graph: SkillOntology | undefined): string {
 	if (!graph) return "";
 	return [
 		"本体语义概念表：根据概念定义理解本轮用户意图，不要求出现名称或别名；例如‘各部门今年可用的资金和已经花掉的钱对比’属于 finance.budget。",
-		"在原 JSON 中补充 concepts 数组，只填本轮相关的标准概念 ID；从下列定义选择，未涉及则留空。技能由概念索引确定，不需要猜测东航技能名。父概念及 requires 关系由程序展开，relatedTo 不表示用户要求同时执行。",
+		"在更新计划中填写 concepts 数组，只填与本次更新相关的标准概念 ID；从下列定义选择，无法确定时澄清。沿概念绑定选择需要修改的最少技能。父概念及 requires 关系由程序展开，relatedTo 不扩大更新范围。此本体仅用于技能更新分析，不参与普通页面任务路由。",
 		...graph.concepts.map(
 			(c) =>
 				`${c.id}｜${c.label}：${c.definition}；${c.properties.map((p) => `${p.name}=${p.meaning}`).join("；")}`,
@@ -287,4 +298,58 @@ export function ontologyImpact(
 		reasons,
 		bindings: graph.bindings.filter((b) => b.skill === skill),
 	}));
+}
+
+/** Only explicit semantic selections and their declared parents/requirements authorize an edit. */
+export function skillUpdateConcepts(
+	graph: SkillOntology | undefined,
+	concepts: readonly string[],
+) {
+	if (!graph) return [];
+	const index = indexOntology(graph);
+	return [
+		...new Set(concepts.flatMap((id) => [...(index.closure.get(id) ?? [])])),
+	];
+}
+export function skillUpdateCandidates(
+	graph: SkillOntology | undefined,
+	concepts: readonly string[],
+) {
+	if (!graph) return [];
+	const expanded = new Set(skillUpdateConcepts(graph, concepts));
+	return [
+		...new Set(
+			graph.bindings.filter((b) => expanded.has(b.concept)).map((b) => b.skill),
+		),
+	];
+}
+
+/** Dependents are retest targets, never implicitly promoted to editable targets. */
+export function skillUpdateImpact(
+	graph: SkillOntology | undefined,
+	selected: readonly string[],
+) {
+	const paths = new Map(selected.map((skill) => [skill, [skill]]));
+	let changed = true;
+	while (changed) {
+		changed = false;
+		for (const edge of graph?.dependencies ?? []) {
+			const path = paths.get(edge.dependsOn);
+			if (path && !paths.has(edge.skill)) {
+				paths.set(edge.skill, [edge.skill, ...path]);
+				changed = true;
+			}
+		}
+	}
+	return [...paths].map(([skill, path]) => {
+		const bindings = graph?.bindings.filter((b) => b.skill === skill) ?? [];
+		return {
+			skill,
+			direct: selected.includes(skill),
+			path,
+			concepts: [...new Set(bindings.map((b) => b.concept))],
+			checks: [...new Set(bindings.flatMap((b) => b.checks))],
+			experts: [...new Set(bindings.flatMap((b) => b.experts))],
+		};
+	});
 }

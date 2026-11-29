@@ -31,6 +31,7 @@ import { buildReport } from "../core/run/report";
 import type { RunRecord, RunStore } from "../core/run/run-store";
 import { type RunResult, runWorkflow } from "../core/run/workflow";
 import { loadWorkflowSpec } from "../core/run/workflow-spec";
+import { loadContractRelease } from "../core/skills/contract-release";
 import { snapshotEnterpriseSkills } from "../core/skills/skill-package";
 import { loadSkillRoots, type Skill } from "../core/skills/skill-registry";
 import { channel } from "../utils/channel";
@@ -763,6 +764,9 @@ export async function createRendering(input: {
 				const devices = await loadDeviceProfiles(
 					join(resourceRoot, PRODUCT_DIRS.devices),
 				);
+				const contracts = journal
+					? journal.contracts
+					: await loadContractRelease(config.rootDir);
 
 				const workflow = revision
 					? codeRevisionWorkflow({
@@ -776,6 +780,7 @@ export async function createRendering(input: {
 							),
 						})
 					: pageWorkflow({
+							...(contracts ? { contracts } : {}),
 							...(config.browserExecutable
 								? { browserExecutable: config.browserExecutable }
 								: {}),
@@ -817,7 +822,6 @@ export async function createRendering(input: {
 							templateRoot: join(resourceRoot, PRODUCT_DIRS.templates),
 							standardsRoot: join(resourceRoot, PRODUCT_DIRS.standards),
 							policiesRoot: join(resourceRoot, PRODUCT_DIRS.policies),
-							ontologyRoot: join(resourceRoot, "config/ontology"),
 							devices,
 							fontScale: config.fontScale,
 							maxRepairRounds: config.maxRepairRounds,

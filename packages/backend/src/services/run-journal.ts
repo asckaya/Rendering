@@ -10,6 +10,8 @@ import {
 	parseWorkflowSpec,
 	type WorkflowSpec,
 } from "../core/run/workflow-spec";
+import { loadContractRelease } from "../core/skills/contract-release";
+import { contractRegistrySchema } from "../core/skills/skill-contracts";
 import type { Skill } from "../core/skills/skill-registry";
 import { skillMetaSchema } from "../core/skills/skill-schema";
 import {
@@ -70,6 +72,7 @@ const journalSchema = z.object({
 		z.object({ meta: skillMetaSchema, body: z.string(), dir: z.string() }),
 	),
 	assetRoot: z.string(),
+	contracts: contractRegistrySchema.nullable().optional(),
 	workspace: z.string(),
 	activeMs: z.number(),
 	nodeLimitsDisabled: z.boolean().optional(),
@@ -123,6 +126,7 @@ export async function freezeExecution(input: {
 	memory: ConversationMemory;
 }): Promise<RunJournal> {
 	const { config, id, spec } = input;
+	const contracts = await loadContractRelease(config.rootDir);
 	const assetRoot = join(config.rootDir, ".rendering", "runs", id, "context");
 	await mkdir(assetRoot, { recursive: true, mode: 0o700 });
 	for (const name of [
@@ -182,6 +186,7 @@ export async function freezeExecution(input: {
 		runtimeId: config.runtime.id,
 		spec: JSON.stringify(spec),
 		skills,
+		contracts: contracts ?? null,
 		assetRoot,
 		workspace: input.workspace,
 		activeMs: 0,

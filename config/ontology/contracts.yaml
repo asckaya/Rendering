@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "source": "开发团队示例契约；业务口径、组件能力和约束须经东航确认",
+  "contracts":
+    [
+      {
+        "id": "travel-date-selection",
+        "version": "1.0.0",
+        "concept": "flight.search",
+        "title": "出行日期选择",
+        "inputs": { "date": { "type": "date", "required": true } },
+        "outputs": { "date": { "type": "date", "required": true } },
+        "capabilities": ["date-selection"],
+        "constraints": [],
+      },
+      {
+        "id": "money-display",
+        "version": "1.0.0",
+        "concept": "finance.budget",
+        "title": "金额与单位展示",
+        "inputs":
+          {
+            "amount": { "type": "number", "required": true },
+            "currency": { "type": "string", "required": true, "values": ["CNY"] },
+          },
+        "outputs": { "text": { "type": "string", "required": true } },
+        "capabilities": ["currency-label"],
+        "constraints": [],
+      },
+      {
+        "id": "service-state",
+        "version": "1.0.0",
+        "concept": "service.case",
+        "title": "服务工单状态",
+        "inputs":
+          {
+            "status":
+              { "type": "string", "required": true, "values": ["pending", "processing", "done"] },
+          },
+        "outputs":
+          {
+            "status":
+              { "type": "string", "required": true, "values": ["pending", "processing", "done"] },
+          },
+        "capabilities": ["state-display"],
+        "constraints": [],
+      },
+    ],
+  "implementations":
+    [
+      {
+        "id": "travel-date-selection-example",
+        "version": "1.0.0",
+        "contract": "travel-date-selection",
+        "complete": true,
+        "source": "开发团队示例实现声明，结构和样例已验证，真实企业组件尚未验收",
+        "inputs": { "date": { "type": "date", "required": true } },
+        "outputs": { "date": { "type": "date", "required": true } },
+        "capabilities": ["date-selection"],
+        "constraints": [],
+      },
+      {
+        "id": "money-display-example",
+        "version": "1.0.0",
+        "contract": "money-display",
+        "complete": true,
+        "source": "开发团队示例实现声明，结构和样例已验证，真实企业组件尚未验收",
+        "inputs":
+          {
+            "amount": { "type": "number", "required": true },
+            "currency": { "type": "string", "required": true, "values": ["CNY"] },
+          },
+        "outputs": { "text": { "type": "string", "required": true } },
+        "capabilities": ["currency-label"],
+        "constraints": [],
+      },
+      {
+        "id": "service-state-example",
+        "version": "1.0.0",
+        "contract": "service-state",
+        "complete": true,
+        "source": "开发团队示例实现声明，结构和样例已验证，真实企业组件尚未验收",
+        "inputs":
+          {
+            "status":
+              { "type": "string", "required": true, "values": ["pending", "processing", "done"] },
+          },
+        "outputs":
+          {
+            "status":
+              { "type": "string", "required": true, "values": ["pending", "processing", "done"] },
+          },
+        "capabilities": ["state-display"],
+        "constraints": [],
+      },
+    ],
+  "adapters": [],
+  "bindings":
+    [
+      {
+        "skill": "ceair-flight-search",
+        "contract": "travel-date-selection",
+        "version": "1.0.0",
+        "implementation": "travel-date-selection-example",
+        "scenarios":
+          [
+            {
+              "id": "valid-input",
+              "input": { "date": "2026-12-01" },
+              "providerOutput": { "date": "2026-12-01" },
+              "expectedInput": { "date": "2026-12-01" },
+              "expectedOutput": { "date": "2026-12-01" },
+            },
+          ],
+      },
+      {
+        "skill": "ceair-finance-demo",
+        "contract": "money-display",
+        "version": "1.0.0",
+        "implementation": "money-display-example",
+        "scenarios":
+          [
+            {
+              "id": "valid-input",
+              "input": { "amount": 100, "currency": "CNY" },
+              "providerOutput": { "text": "100.00 CNY" },
+              "expectedInput": { "amount": 100, "currency": "CNY" },
+              "expectedOutput": { "text": "100.00 CNY" },
+            },
+          ],
+      },
+      {
+        "skill": "ceair-service-demo",
+        "contract": "service-state",
+        "version": "1.0.0",
+        "implementation": "service-state-example",
+        "scenarios":
+          [
+            {
+              "id": "valid-input",
+              "input": { "status": "pending" },
+              "providerOutput": { "status": "pending" },
+              "expectedInput": { "status": "pending" },
+              "expectedOutput": { "status": "pending" },
+            },
+          ],
+      },
+    ],
+}

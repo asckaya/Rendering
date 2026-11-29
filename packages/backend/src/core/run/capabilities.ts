@@ -300,8 +300,9 @@ export const CAPABILITIES: readonly Capability[] = [
 		id: "semantic-tags",
 		name: "业务语义标签",
 		category: "平台",
-		status: "planned",
-		gap: "语义库与升级机制未建",
+		status: "implemented",
+		entry: "config/ontology/ceair.yaml · services/skill-assistant-service.ts",
+		gap: "本体仅用于 Skill 更新定位、影响分析和审阅后撤回；企业词典、概念管理及审批发布仍需补齐",
 	},
 ];
 

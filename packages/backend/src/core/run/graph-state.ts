@@ -88,8 +88,13 @@ export function graphPlan<S>(workflow: Workflow<S>, workspace: string) {
 		);
 	const precedes = (a: string, b: string) => ancestors(b).has(a);
 	const overlaps = (a: string, b: string) => {
-		const normalize = (path: string) =>
-			resolve(workspace, path.replaceAll("\\", "/").split("*")[0] ?? path);
+		const normalize = (path: string) => {
+			const value = resolve(
+				workspace,
+				path.replaceAll("\\", "/").split("*")[0] ?? path,
+			).replaceAll("\\", "/");
+			return process.platform === "win32" ? value.toLowerCase() : value;
+		};
 		const x = normalize(a),
 			y = normalize(b);
 		return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);

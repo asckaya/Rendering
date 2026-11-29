@@ -1,9 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
 import type { RenderingConfig } from "../src/core/config/spec";
+import * as browserChecks from "../src/core/infra/browser-checks";
 import { openDatabase } from "../src/core/run/database";
 import { RunCancelled } from "../src/core/run/errors";
 import type { RenderingEvent } from "../src/core/run/event-bus";
@@ -13,7 +14,11 @@ import { readJournal, saveJournal } from "../src/services/run-journal";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
-	for (const close of cleanup.splice(0).reverse()) await close();
+	try {
+		for (const close of cleanup.splice(0).reverse()) await close();
+	} finally {
+		vi.restoreAllMocks();
+	}
 });
 async function application(toolEvents = 0, delayMs = 0, timeoutMs = 10_000) {
 	const root = await mkdtemp(join(tmpdir(), "rendering-graph-service-"));
@@ -74,6 +79,22 @@ async function application(toolEvents = 0, delayMs = 0, timeoutMs = 10_000) {
 
 describe("graph through the application service", () => {
 	it("publishes an honest code revision with assets and memory while keeping its parent immutable", async () => {
+		// This service test verifies revision persistence, not Chrome performance.
+		// Real rendering stays covered by the browser adaptation integration tests.
+		const browser = vi
+			.spyOn(browserChecks, "runBrowserChecks")
+			.mockImplementation(async (input) => {
+				expect(await readFile(join(input.root, input.entry), "utf8")).toContain(
+					"预算修订",
+				);
+				return [
+					{
+						check: "受控浏览器检查",
+						level: "warn",
+						message: "受控测试结果，未执行真实浏览器验收",
+					},
+				];
+			});
 		const { app, root, store, calls } = await application();
 		const original = app.run("财务工作台，保留审批记录", {
 			project: "manual-revision",
@@ -105,6 +126,12 @@ describe("graph through the application service", () => {
 		})();
 		await revision.result;
 		await drain;
+		expect(browser).toHaveBeenCalledTimes(1);
+		expect(
+			Buffer.from(
+				await app.artifacts.readRun(revision.id, "report.md"),
+			).toString(),
+		).toContain("受控测试结果，未执行真实浏览器验收");
 		expect(calls()).toBe(1);
 		expect(store.get(revision.id)?.workflow).toBe("code-revision");
 		expect(store.get(revision.id)?.status).toBe("done");
