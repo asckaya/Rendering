@@ -57,6 +57,13 @@ export class ArtifactAccessError extends Error {
 export function projectPreviewKey(project: string) {
 	return createHash("sha256").update(project).digest("hex").slice(0, 32);
 }
+/**
+ * The entry document carries the feedback bridge, so a new server changes its bytes even though
+ * the delivered file never changes. Only the resources it references may be cached forever.
+ */
+export function previewIsImmutable(name: string, immutable: boolean) {
+	return name.endsWith(".html") ? false : immutable;
+}
 export function previewHeaders(
 	name: string,
 	origin: string,
@@ -388,7 +395,7 @@ export function createArtifactService(
 				? Buffer.from(withFeedbackBridge(data.toString("utf8")))
 				: data,
 			name,
-			immutable,
+			immutable: previewIsImmutable(name, immutable),
 		});
 		if (host.startsWith("project-")) {
 			const project = await projectForKey(host.slice(8));

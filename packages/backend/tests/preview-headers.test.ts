@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { previewHeaders } from "../src/services/artifact-service.ts";
+import {
+	previewHeaders,
+	previewIsImmutable,
+} from "../src/services/artifact-service.ts";
 
 /**
  * Preview responses are served from a per-project host, so they are same-origin with the app.
@@ -29,5 +32,11 @@ describe("previewHeaders", () => {
 
 		expect(mutable["cache-control"]).toBe("no-store");
 		expect(asset["cache-control"]).toContain("immutable");
+	});
+
+	it("never lets a snapshot make the entry document immutable", () => {
+		expect(previewIsImmutable("page.html", true)).toBe(false);
+		expect(previewIsImmutable("logo.svg", true)).toBe(true);
+		expect(previewIsImmutable("editor.js", false)).toBe(false);
 	});
 });
