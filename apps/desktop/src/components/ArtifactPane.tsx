@@ -52,7 +52,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const [downloading, setDownloading] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const [target, setTarget] = useState<FeedbackTarget | null>(null);
-  const [anchorCount, setAnchorCount] = useState<number | null>(null);
   const [feedbackNotice, setFeedbackNotice] = useState('');
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef(crypto.randomUUID());
@@ -85,7 +84,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   }
   useEffect(() => {
     setTarget(null);
-    setAnchorCount(null);
     setFeedbackNotice('');
     setCommenting(false);
   }, [key, source]);
@@ -97,10 +95,16 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
       )
         return;
       const message = event.data;
-      if (message.type === 'ready') setAnchorCount(message.count);
-      else if (commenting && canComment) {
+      if (commenting && canComment) {
         if (message.type === 'select') {
-          setTarget({ uiId: message.uiId, tag: message.tag, rect: message.rect });
+          setTarget({
+            tag: message.tag,
+            path: message.path,
+            text: message.text,
+            uiId: message.uiId,
+            region: message.region,
+            rect: message.rect,
+          });
           setFeedbackNotice('');
         } else if (message.type === 'position')
           setTarget((previous) => (previous ? { ...previous, rect: message.rect } : null));
@@ -332,8 +336,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
           className="flex min-h-8 shrink-0 items-center bg-accent-soft px-3 py-1.5 text-micro text-accent-soft-foreground"
           role="status"
         >
-          {feedbackNotice ||
-            (anchorCount === 0 ? t('preview.noAnchors') : t('preview.commentHint'))}
+          {feedbackNotice || t('preview.commentHint')}
         </p>
       ) : feedbackNotice ? (
         <p
@@ -453,7 +456,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             />
             {target && commenting && feedbackSource ? (
               <FeedbackComment
-                key={`${key}/${target.uiId}`}
+                key={`${key}/${target.path}`}
                 target={target}
                 scale={scale}
                 sourceRunId={feedbackSource}

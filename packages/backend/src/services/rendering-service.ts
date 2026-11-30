@@ -1,15 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { createPiRuntime } from "../core/agents/pi-adapter";
-import type { ExpertConfig } from "../core/config/expert-config";
-import { PRODUCT_DIRS } from "../core/config/product-dirs";
-import type { RenderingConfig } from "../core/config/spec";
-import { THEMES, type ThemeDefinition } from "../core/design/design-tokens";
-import { loadDeviceProfiles } from "../core/design/devices";
-import { resolveDesignProvider } from "../core/design/integrations/index";
-import { readAuth } from "../core/infra/auth-storage";
-import { type Artifact, assertArtifactName } from "../core/run/artifacts";
+import { createPiRuntime } from "../core/agents/pi-adapter.ts";
+import type { ExpertConfig } from "../core/config/expert-config.ts";
+import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
+import type { RenderingConfig } from "../core/config/spec.ts";
+import { THEMES, type ThemeDefinition } from "../core/design/design-tokens.ts";
+import { loadDeviceProfiles } from "../core/design/devices.ts";
+import { resolveDesignProvider } from "../core/design/integrations/index.ts";
+import { readAuth } from "../core/infra/auth-storage.ts";
+import { type Artifact, assertArtifactName } from "../core/run/artifacts.ts";
 import {
 	describeError,
 	ExternalServiceError,
@@ -17,52 +17,55 @@ import {
 	isTimeout,
 	RunCancelled,
 	RunTimedOut,
-} from "../core/run/errors";
+} from "../core/run/errors.ts";
 import {
 	createEventBus,
 	type EventBus,
 	type RenderingEvent,
-} from "../core/run/event-bus";
-import { GraphCheckpointer } from "../core/run/graph-checkpointer";
-import { NodeBudgetExceeded, WorkflowPaused } from "../core/run/graph-workflow";
-import { openProject, slugify } from "../core/run/project";
-import { withProjectLock } from "../core/run/project-lock";
-import { buildReport } from "../core/run/report";
-import type { RunRecord, RunStore } from "../core/run/run-store";
-import { type RunResult, runWorkflow } from "../core/run/workflow";
-import { loadWorkflowSpec } from "../core/run/workflow-spec";
-import { loadContractRelease } from "../core/skills/contract-release";
-import { snapshotEnterpriseSkills } from "../core/skills/skill-package";
-import { loadSkillRoots, type Skill } from "../core/skills/skill-registry";
-import { channel } from "../utils/channel";
-import { type EventLog, eventLogFromEnv } from "../utils/event-log";
-import { createLogger } from "../utils/log";
-import { redact } from "../utils/redact";
-import { codeRevisionWorkflow } from "../workflows/code-revision";
-import { type PageState, pageWorkflow } from "../workflows/page/index";
-import { createArtifactService } from "./artifact-service";
+} from "../core/run/event-bus.ts";
+import { GraphCheckpointer } from "../core/run/graph-checkpointer.ts";
+import {
+	NodeBudgetExceeded,
+	WorkflowPaused,
+} from "../core/run/graph-workflow.ts";
+import { openProject, slugify } from "../core/run/project.ts";
+import { withProjectLock } from "../core/run/project-lock.ts";
+import { buildReport } from "../core/run/report.ts";
+import type { RunRecord, RunStore } from "../core/run/run-store.ts";
+import { type RunResult, runWorkflow } from "../core/run/workflow.ts";
+import { loadWorkflowSpec } from "../core/run/workflow-spec.ts";
+import { loadContractRelease } from "../core/skills/contract-release.ts";
+import { snapshotEnterpriseSkills } from "../core/skills/skill-package.ts";
+import { loadSkillRoots, type Skill } from "../core/skills/skill-registry.ts";
+import { channel } from "../utils/channel.ts";
+import { type EventLog, eventLogFromEnv } from "../utils/event-log.ts";
+import { createLogger } from "../utils/log.ts";
+import { redact } from "../utils/redact.ts";
+import { codeRevisionWorkflow } from "../workflows/code-revision.ts";
+import { type PageState, pageWorkflow } from "../workflows/page/index.ts";
+import { createArtifactService } from "./artifact-service.ts";
 import {
 	completeConversation,
 	conversationView,
 	prepareConversation,
 	saveMemory,
-} from "./conversation-memory";
-import { prepareElementFeedback } from "./element-feedback";
-import { deliverRun, resetWorkspace } from "./run-delivery";
+} from "./conversation-memory.ts";
+import { prepareElementFeedback } from "./element-feedback.ts";
+import { deliverRun, resetWorkspace } from "./run-delivery.ts";
 import {
 	freezeExecution,
 	type RunJournal,
 	readJournal,
 	restoredSpec,
 	saveJournal,
-} from "./run-journal";
-import { stageRunPreview } from "./run-preview";
+} from "./run-journal.ts";
+import { stageRunPreview } from "./run-preview.ts";
 import {
 	type TaskOptions,
 	taskConfiguration,
 	taskInput,
 	taskOptionsSchema,
-} from "./task-options";
+} from "./task-options.ts";
 
 export interface RunOutcome {
 	readonly id: string;
@@ -88,7 +91,7 @@ export interface ActiveRun {
 
 function formIdFor(
 	runId: string,
-	form: import("../core/run/questions").QuestionForm,
+	form: import("../core/run/questions.ts").QuestionForm,
 ): string {
 	const fingerprint = createHash("sha256")
 		.update(
@@ -142,7 +145,7 @@ const QUESTION_TIMEOUT_MS = 15 * 60_000;
 
 /** One pending question; the HTTP side resolves it through answer(). */
 interface PendingQuestion {
-	readonly form?: import("../core/run/questions").QuestionForm;
+	readonly form?: import("../core/run/questions.ts").QuestionForm;
 	readonly formId: string;
 	readonly resolve: (answers: Record<string, string> | undefined) => void;
 }
@@ -335,12 +338,12 @@ export async function createRendering(input: {
 		signal: AbortSignal,
 		fallback:
 			| ((
-					form: import("../core/run/questions").QuestionForm,
-			  ) => Promise<import("../core/run/questions").Answers | undefined>)
+					form: import("../core/run/questions.ts").QuestionForm,
+			  ) => Promise<import("../core/run/questions.ts").Answers | undefined>)
 			| undefined,
 		durable = false,
 	) => {
-		return async (form: import("../core/run/questions").QuestionForm) => {
+		return async (form: import("../core/run/questions.ts").QuestionForm) => {
 			const formId = formIdFor(runId, form);
 			const accepted = store
 				.events(runId, 100000)
@@ -811,7 +814,13 @@ export async function createRendering(input: {
 								: {
 										feedback: task.feedback.map((item) => ({
 											file: item.file,
-											uiId: item.uiId,
+											...(item.uiId === undefined ? {} : { uiId: item.uiId }),
+											...(item.region === undefined
+												? {}
+												: { region: item.region }),
+											...(item.tag === undefined ? {} : { tag: item.tag }),
+											...(item.path === undefined ? {} : { path: item.path }),
+											...(item.text === undefined ? {} : { text: item.text }),
 											comment: item.comment,
 										})),
 									}),

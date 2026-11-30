@@ -104,11 +104,11 @@ Device modes control real viewport width and height: desktop 1440×900 (landscap
 This applies to the previewed artifact, not to Rendering's own controls.
 
 1. Browsing is the default: links, scrolling and controls behave normally. The user explicitly enters comment mode, and the toolbar then shows how to leave it.
-2. In comment mode hovering highlights the nearest `data-ui-id` region; clicking locks it and blocks that one link navigation or submit. The bubble shows the region name, the id and a comment field. Clicking empty space cancels; Esc closes the bubble first, then leaves the mode.
-3. A comment binds run, delivery scope, file path and element id, plus a small readable text summary. Positions stay correct after scaling, scrolling or device changes; switching files never carries an old target over.
+2. In comment mode hovering highlights the element under the pointer, and its enclosing `data-ui-id` block is outlined too. Clicking locks the element the click landed on; Shift-click locks the whole block; Tab walks the blocks and Enter locks the current one. Clicking blocks navigation and submission for that one click. The bubble shows the tag, its visible text and the block id, plus a comment field. Clicking empty space cancels; Esc closes the bubble first, then leaves the mode.
+3. A comment binds run, delivery scope, file path and a target: either a block id, or a block id plus the element tag, its structural path and its visible text. Positions stay correct after scaling, scrolling or device changes; switching files never carries an old target over.
 4. “Add to comments” only creates a removable task context and returns to the composer. It never calls a model. A new run exists only after the user sends, and the comment plus its source are saved with that run.
 5. Experts receive explicit targets and comments and should change as little as possible. This does not promise pixel patches or unchanged DOM. The new delivery is a new snapshot; history A is not overwritten by run B.
-6. Missing ids, duplicate ids, unfinished previews, read-only reports and read failures each produce an accurate reason. Never fake “comment saved” or “change applied”. The demo may show selection and drafts but keeps sending disabled.
+6. Missing ids, duplicate ids, unfinished previews, read-only reports and read failures each produce an accurate reason. A target that names an element no longer present in the delivered file is rejected instead of being passed to an expert. Never fake “comment saved” or “change applied”. The demo may show selection and drafts but keeps sending disabled.
 
 Preview keeps using an isolated iframe. The comment bridge transports only validated, bounded fields; messages are checked for source window, channel and shape. It exposes no IPC, filesystem, arbitrary script or host DOM. An injected detection script is the workbench's own fixed code and never trusts instructions returned by the artifact.
 

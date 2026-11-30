@@ -6,8 +6,15 @@ import { useTranslation } from 'react-i18next';
 import { IconButton } from './ui';
 
 export interface FeedbackTarget {
-  uiId: string;
+  /** The element is itself a block, so it carries its own `data-ui-id`. */
+  uiId?: string;
+  /** The block the element sits in, kept apart so the rework pass knows the surrounding design. */
+  region?: string;
   tag: string;
+  /** Structural address inside the document, e.g. `main > section:nth-of-type(2) > h1`. */
+  path: string;
+  /** Visible text of the element, so the rework pass can confirm it found the same node. */
+  text?: string;
   rect: FeedbackRect;
 }
 
@@ -83,11 +90,23 @@ export function FeedbackComment({
         </header>
 
         <div className="flex items-center gap-2 px-3 pt-2.5">
-          <code className="max-w-[160px] truncate rounded-xs bg-default px-1.5 py-0.5 font-mono text-micro text-muted">
-            {target.uiId}
+          <code className="shrink-0 rounded-xs bg-default px-1.5 py-0.5 font-mono text-micro text-muted">
+            {`<${target.tag}>`}
           </code>
-          <span className="truncate text-micro text-muted">{file}</span>
+          {target.text ? (
+            <span className="truncate text-micro text-foreground" title={target.text}>
+              {target.text}
+            </span>
+          ) : (
+            <span className="truncate text-micro text-muted">{target.path}</span>
+          )}
         </div>
+        <p className="flex items-center gap-1.5 px-3 pt-1 text-micro text-muted">
+          {(target.region ?? target.uiId) ? (
+            <code className="font-mono">{target.region ?? target.uiId}</code>
+          ) : null}
+          <span className="truncate">{file}</span>
+        </p>
 
         <form
           className="px-3 pb-3 pt-2.5"
@@ -99,7 +118,11 @@ export function FeedbackComment({
                 sourceRunId,
                 scope: 'run',
                 file,
-                uiId: target.uiId,
+                tag: target.tag,
+                path: target.path,
+                ...(target.text === undefined ? {} : { text: target.text }),
+                ...(target.uiId === undefined ? {} : { uiId: target.uiId }),
+                ...(target.region === undefined ? {} : { region: target.region }),
                 comment: comment.trim(),
               })
             )

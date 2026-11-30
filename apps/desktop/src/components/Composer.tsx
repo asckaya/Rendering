@@ -81,15 +81,16 @@ export function Composer({
               {feedback.map((item, index) => (
                 <li
                   className="flex items-start gap-2.5 rounded-lg border border-hairline bg-surface-secondary px-3 py-2"
-                  key={`${item.sourceRunId}/${item.file}/${item.uiId}/${index}`}
+                  key={`${item.sourceRunId}/${item.file}/${item.path ?? item.uiId}/${index}`}
                 >
                   <MessageSquare size={13} className="mt-0.5 shrink-0 text-accent" />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
                       <strong className="truncate text-caption font-medium text-foreground">
-                        {item.uiId}
+                        {item.tag ? `<${item.tag}>` : (item.uiId ?? item.path)}
                       </strong>
                       <span className="truncate text-micro text-muted">
+                        {item.region ? `${item.region} · ` : ''}
                         {item.file} · {item.sourceRunId.slice(0, 8)}
                       </span>
                     </div>
@@ -99,7 +100,9 @@ export function Composer({
                   </div>
                   <IconButton
                     size="xs"
-                    aria-label={t('composer.removeFeedback', { target: item.uiId })}
+                    aria-label={t('composer.removeFeedback', {
+                      target: item.uiId ?? item.tag ?? item.path ?? '',
+                    })}
                     onPress={() => onRemoveFeedback?.(index)}
                   >
                     <X size={13} />

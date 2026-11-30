@@ -1,10 +1,10 @@
-import type { ExpertConfig } from "../../core/config/expert-config";
-import type { DesignSource } from "../../core/design/design-source";
-import type { FontScale } from "../../core/design/design-tokens";
-import type { DeviceProfile } from "../../core/design/devices";
-import type { WorkflowSpec } from "../../core/run/workflow-spec";
-import type { ContractRegistry } from "../../core/skills/skill-contracts";
-import type { Skill } from "../../core/skills/skill-registry";
+import type { ExpertConfig } from "../../core/config/expert-config.ts";
+import type { DesignSource } from "../../core/design/design-source.ts";
+import type { FontScale } from "../../core/design/design-tokens.ts";
+import type { DeviceProfile } from "../../core/design/devices.ts";
+import type { WorkflowSpec } from "../../core/run/workflow-spec.ts";
+import type { ContractRegistry } from "../../core/skills/skill-contracts.ts";
+import type { Skill } from "../../core/skills/skill-registry.ts";
 
 /** Workflow options: experts, theme, target and design source all come from configuration, not code. */
 export interface PageWorkflowOptions {
@@ -49,16 +49,20 @@ export interface PageWorkflowOptions {
 	readonly devices?: readonly DeviceProfile[];
 	/** Skills the router selected for a stage; empty when routing picked none. */
 	readonly matchedSkills?: (stepId: string) => readonly string[];
-	/** Block-level comments from a delivered page: each one is reworked on its own, keeping the rest. */
+	/** Block or element comments from a delivered page: each one is reworked on its own, keeping the rest. */
 	readonly feedback?: readonly {
 		readonly file: string;
-		readonly uiId: string;
+		readonly uiId?: string;
+		readonly region?: string;
+		readonly tag?: string;
+		readonly path?: string;
+		readonly text?: string;
 		readonly comment: string;
 	}[];
 	/** Review panel configuration; defaults apply when absent. */
-	readonly critique?: import("../../core/run/critique").CritiqueConfig;
+	readonly critique?: import("../../core/run/critique.ts").CritiqueConfig;
 	/** Clarification loop: present forms and take answers; when absent, questions are skipped. */
 	readonly answerer?: (
-		form: import("../../core/run/questions").QuestionForm,
-	) => Promise<import("../../core/run/questions").Answers | undefined>;
+		form: import("../../core/run/questions.ts").QuestionForm,
+	) => Promise<import("../../core/run/questions.ts").Answers | undefined>;
 }

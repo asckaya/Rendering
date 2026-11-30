@@ -1,8 +1,8 @@
 import {
 	type DesignSystem,
 	designSystemContext,
-} from "../../design/design-system";
-import type { DesignTemplate } from "../../design/templates";
+} from "../../design/design-system.ts";
+import type { DesignTemplate } from "../../design/templates.ts";
 
 /**
  * Designer prompts.
@@ -49,7 +49,8 @@ const BASE = `你是一名资深设计师，用 HTML 交付设计成果。HTML �
 - 手机页头与筛选器应紧凑；空间不足时月份等密集选项使用带标签的原生 select，避免挤占首屏。
 
 # 可被指认的结构
-- 给用户可能指着的元素加 data-ui-id="kebab-case"：区块用语义名（hero、feature-cards），重复卡片各自不同（flight-card-mu5101）。
+- 给每个区块加 data-ui-id="kebab-case"：区块用语义名（hero、feature-cards），重复卡片各自不同（flight-card-mu5101）。
+- 区块内的普通元素（标题、按钮、图片、表格单元格）不用加 id：预览里可以直接点到它们，反馈按结构与文字定位。
 - 这些 id 会被走查与评论引用；改版时尽量保留已有 id，确需改动就说明原因。
 
 # 不确定就问

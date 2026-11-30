@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { fileConfigSchema } from "./config-schema";
+import {
+	ELEMENT_TAG,
+	ELEMENT_TEXT_MAX,
+	isElementPath,
+} from "../design/element-path.ts";
+import { fileConfigSchema } from "./config-schema.ts";
 
 /** Missing task fields inherit preferences; they must never inject schema defaults. */
 export const taskOptionsSchema = z
@@ -16,10 +21,23 @@ export const taskOptionsSchema = z
 						sourceRunId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
 						scope: z.literal("run"),
 						file: z.string().min(1).max(240),
-						uiId: z.string().min(1).max(120),
+						/** The pointed element is itself a block, so it carries its own anchor. */
+						uiId: z.string().min(1).max(120).optional(),
+						/** Block the element sits in, kept apart from the element address. */
+						region: z.string().min(1).max(120).optional(),
+						/** Element-level target, so anything on the page can be reworked. */
+						tag: z.string().regex(ELEMENT_TAG).optional(),
+						path: z.string().refine(isElementPath).optional(),
+						text: z.string().trim().min(1).max(ELEMENT_TEXT_MAX).optional(),
 						comment: z.string().trim().min(1).max(2000),
 					})
-					.strict(),
+					.strict()
+					.refine(
+						(value) =>
+							value.uiId !== undefined ||
+							(value.tag !== undefined && value.path !== undefined),
+						{ message: "修改意见需要指向一个区块或页面上的具体元素" },
+					),
 			)
 			.max(10)
 			.optional(),

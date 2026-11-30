@@ -5,19 +5,19 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	type ElementFeedback,
 	taskOptionsSchema,
-} from "../src/core/config/task-options";
-import { collectAnchors } from "../src/core/design/ui-map";
+} from "../src/core/config/task-options.ts";
+import { collectAnchors } from "../src/core/design/ui-map.ts";
 import {
 	isPreviewFeedbackMessage,
 	withFeedbackBridge,
-} from "../src/core/infra/preview-feedback";
-import { openDatabase } from "../src/core/run/database";
-import { createEventBus } from "../src/core/run/event-bus";
-import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
-import { createArtifactService } from "../src/services/artifact-service";
-import { prepareElementFeedback } from "../src/services/element-feedback";
-import { deliverRun } from "../src/services/run-delivery";
-import { initialPageState } from "../src/workflows/page/state";
+} from "../src/core/infra/preview-feedback.ts";
+import { openDatabase } from "../src/core/run/database.ts";
+import { createEventBus } from "../src/core/run/event-bus.ts";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
+import { createArtifactService } from "../src/services/artifact-service.ts";
+import { prepareElementFeedback } from "../src/services/element-feedback.ts";
+import { deliverRun } from "../src/services/run-delivery.ts";
+import { initialPageState } from "../src/workflows/page/state.ts";
 
 const roots: string[] = [];
 const stores: SqliteRunStore[] = [];
@@ -117,6 +117,67 @@ describe("element feedback boundaries", () => {
 			prepare("demo", { ...input.feedback, file: "../page.html" }),
 		).rejects.toThrow("HTML 文件");
 	});
+	it("targets any element by structural path, not only tagged blocks", async () => {
+		const input = await fixture(
+			'<section data-ui-id="hero"><h1>原始标题</h1></section>',
+		);
+		const context = await prepareElementFeedback({
+			...input,
+			config: input,
+			project: "demo",
+			runId: "next",
+			feedback: [
+				{
+					sourceRunId: "source",
+					scope: "run",
+					file: "page.html",
+					region: "hero",
+					tag: "h1",
+					path: "body > section:nth-of-type(1) > h1",
+					text: "原始标题",
+					comment: "标题再大一点",
+				},
+			],
+		});
+		expect(context).toContain('"path": "body > section:nth-of-type(1) > h1"');
+		expect(context).toContain('"tag": "h1"');
+		expect(context).toContain('"region": "hero"');
+		expect(context).toContain("按地址找到该元素");
+	});
+	it("rejects an element address the delivered markup cannot satisfy", async () => {
+		const input = await fixture(
+			'<section data-ui-id="hero"><h1>原始标题</h1></section>',
+		);
+		const prepare = (target: Partial<ElementFeedback>) =>
+			prepareElementFeedback({
+				...input,
+				config: input,
+				project: "demo",
+				runId: "next",
+				feedback: [
+					{
+						sourceRunId: "source",
+						scope: "run",
+						file: "page.html",
+						uiId: "hero",
+						tag: "h1",
+						path: "body > section:nth-of-type(1) > h1",
+						comment: "标题再大一点",
+						...target,
+					},
+				],
+			});
+		await expect(prepare({ tag: "h2", path: "body > h2" })).rejects.toThrow(
+			"页面里没有 <h2>",
+		);
+		await expect(
+			prepare({ tag: "h1", path: "body > section:nth-of-type(1) > h2" }),
+		).rejects.toThrow("元素路径与标签不一致");
+		// The enclosing block is verified as well, so a stale region cannot steer the rework pass.
+		await expect(
+			prepare({ uiId: undefined, region: "footer" }),
+		).rejects.toThrow("无法唯一定位区块：footer");
+	});
 	it("bounded counts and comments; DOM coordinate messages cannot cross channels or inject illegal shapes", () => {
 		const feedback = {
 			sourceRunId: "source",
@@ -137,12 +198,29 @@ describe("element feedback boundaries", () => {
 			protocol: "rendering-feedback-v1",
 			channel: "ours",
 			type: "select",
-			uiId: "hero",
-			tag: "section",
+			tag: "h1",
+			path: "body > section:nth-of-type(1) > h1",
+			text: "每一次出发",
+			region: "hero",
 			rect: { x: -4, y: 10, width: 1440, height: 300 },
 		};
 		expect(isPreviewFeedbackMessage(message, "ours")).toBe(true);
 		expect(isPreviewFeedbackMessage(message, "different")).toBe(false);
+		expect(isPreviewFeedbackMessage({ ...message, tag: "H1" }, "ours")).toBe(
+			false,
+		);
+		expect(
+			isPreviewFeedbackMessage(
+				{ ...message, path: "body > h1:first-child" },
+				"ours",
+			),
+		).toBe(false);
+		expect(
+			isPreviewFeedbackMessage({ ...message, text: "x".repeat(121) }, "ours"),
+		).toBe(false);
+		expect(isPreviewFeedbackMessage({ ...message, uiId: "" }, "ours")).toBe(
+			false,
+		);
 		expect(
 			isPreviewFeedbackMessage(
 				{ ...message, rect: { ...message.rect, x: Number.NaN } },
@@ -154,6 +232,32 @@ describe("element feedback boundaries", () => {
 				{ ...message, rect: { ...message.rect, width: -1 } },
 				"ours",
 			),
+		).toBe(false);
+		expect(
+			taskOptionsSchema.safeParse({
+				feedback: [
+					{
+						sourceRunId: "source",
+						scope: "run",
+						file: "page.html",
+						tag: "h1",
+						path: "main > h1",
+						comment: "标题再大一点",
+					},
+				],
+			}).success,
+		).toBe(true);
+		expect(
+			taskOptionsSchema.safeParse({
+				feedback: [
+					{
+						sourceRunId: "source",
+						scope: "run",
+						file: "page.html",
+						comment: "没有位置",
+					},
+				],
+			}).success,
 		).toBe(false);
 		expect(withFeedbackBridge("<body>原内容</body>")).toContain(
 			"原内容<script>",

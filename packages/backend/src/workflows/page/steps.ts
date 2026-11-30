@@ -5,39 +5,42 @@ import {
 	drift,
 	fingerprint,
 	splitPrompt,
-} from "../../core/agents/prompt-cache";
-import { composeDesignerPrompt } from "../../core/agents/prompts/designer";
-import { importDesignTokens } from "../../core/design/design-source";
-import type { DesignSystem } from "../../core/design/design-system";
-import { mergeDesignTokens } from "../../core/design/design-system";
-import type { ThemeDefinition, Tokens } from "../../core/design/design-tokens";
-import type { DeviceProfile } from "../../core/design/devices";
+} from "../../core/agents/prompt-cache.ts";
+import { composeDesignerPrompt } from "../../core/agents/prompts/designer.ts";
+import { importDesignTokens } from "../../core/design/design-source.ts";
+import type { DesignSystem } from "../../core/design/design-system.ts";
+import { mergeDesignTokens } from "../../core/design/design-system.ts";
+import type {
+	ThemeDefinition,
+	Tokens,
+} from "../../core/design/design-tokens.ts";
+import type { DeviceProfile } from "../../core/design/devices.ts";
 import {
 	resolveDesignProvider,
 	resolveUiKit,
-} from "../../core/design/integrations/index";
-import { loadItSpec } from "../../core/design/it-spec";
-import { scaffold } from "../../core/design/scaffold";
-import type { Target } from "../../core/design/target";
-import { entryOf } from "../../core/design/target";
-import type { DesignTemplate } from "../../core/design/templates";
-import { materializeExample } from "../../core/design/templates";
+} from "../../core/design/integrations/index.ts";
+import { loadItSpec } from "../../core/design/it-spec.ts";
+import { scaffold } from "../../core/design/scaffold.ts";
+import type { Target } from "../../core/design/target.ts";
+import { entryOf } from "../../core/design/target.ts";
+import type { DesignTemplate } from "../../core/design/templates.ts";
+import { materializeExample } from "../../core/design/templates.ts";
 import {
 	DEFAULT_TIERS,
 	loadTypeTiers,
 	rampPixels,
 	scaleFonts,
-} from "../../core/design/type-scale";
-import { anchorChecks } from "../../core/design/ui-map";
-import { runBrowserChecks } from "../../core/infra/browser-checks";
-import { run } from "../../core/infra/exec";
+} from "../../core/design/type-scale.ts";
+import { anchorChecks } from "../../core/design/ui-map.ts";
+import { runBrowserChecks } from "../../core/infra/browser-checks.ts";
+import { run } from "../../core/infra/exec.ts";
 import {
 	loadRoutingPolicy,
 	routeDemand,
-} from "../../core/routing/demand-routing";
-import { deliverHandoff } from "../../core/routing/handoff";
-import type { Check, Finding } from "../../core/run/checks";
-import { runChecks } from "../../core/run/checks";
+} from "../../core/routing/demand-routing.ts";
+import { deliverHandoff } from "../../core/routing/handoff.ts";
+import type { Check, Finding } from "../../core/run/checks.ts";
+import { runChecks } from "../../core/run/checks.ts";
 import {
 	converge,
 	critiqueFindings,
@@ -45,51 +48,54 @@ import {
 	PANEL_ROLES,
 	panelPrompt,
 	parseVerdict,
-} from "../../core/run/critique";
-import { ExternalServiceError, OutputBudgetError } from "../../core/run/errors";
+} from "../../core/run/critique.ts";
+import {
+	ExternalServiceError,
+	OutputBudgetError,
+} from "../../core/run/errors.ts";
 import {
 	appendNote,
 	appendProgress,
 	openLedger,
 	updateTask,
-} from "../../core/run/ledger";
-import { renderAnswers } from "../../core/run/questions";
-import { buildReport } from "../../core/run/report";
-import type { Step, StepContext } from "../../core/run/workflow-step";
-import { step } from "../../core/run/workflow-step";
+} from "../../core/run/ledger.ts";
+import { renderAnswers } from "../../core/run/questions.ts";
+import { buildReport } from "../../core/run/report.ts";
+import type { Step, StepContext } from "../../core/run/workflow-step.ts";
+import { step } from "../../core/run/workflow-step.ts";
 import {
 	FILES,
 	readIfExists,
 	renderRequirements,
 	writeBrief,
-} from "../../core/run/workspace-files";
+} from "../../core/run/workspace-files.ts";
 import {
 	DEFAULT_MAX_PER_STAGE,
 	loadMatchingPolicy,
-} from "../../core/skills/matching-policy";
+} from "../../core/skills/matching-policy.ts";
 import {
 	type AgentReply,
 	type Ask,
 	consult,
 	consume,
 	WRITE_TOOLS,
-} from "./agent";
-import { buildArtifacts, renderConflicts } from "./artifacts";
-import { composePage } from "./compose";
-import { isUsableDocument } from "./design-document";
+} from "./agent.ts";
+import { buildArtifacts, renderConflicts } from "./artifacts.ts";
+import { composePage } from "./compose.ts";
+import { isUsableDocument } from "./design-document.ts";
 import {
 	type DesignSource,
 	deliveryRules,
 	emptyDesignSource,
 	pointerPrompt,
-} from "./design-source";
-import type { PageWorkflowOptions } from "./options";
-import { parseRoute, planSkills, routePrompt, type Stage } from "./prompts";
-import { refine } from "./refine";
-import { repairFingerprint } from "./repair-fingerprint";
-import { reviewFindings as scopedReviewFindings } from "./review-findings";
-import type { createRoleRequests } from "./role-requests";
-import type { PageState } from "./state";
+} from "./design-source.ts";
+import type { PageWorkflowOptions } from "./options.ts";
+import { parseRoute, planSkills, routePrompt, type Stage } from "./prompts.ts";
+import { refine } from "./refine.ts";
+import { repairFingerprint } from "./repair-fingerprint.ts";
+import { reviewFindings as scopedReviewFindings } from "./review-findings.ts";
+import type { createRoleRequests } from "./role-requests.ts";
+import type { PageState } from "./state.ts";
 
 export interface PageStepDeps {
 	readonly options: PageWorkflowOptions;
@@ -816,13 +822,28 @@ export function createPageSteps(deps: PageStepDeps) {
 				if (produced === undefined) return;
 
 				for (const item of options.feedback) {
+					const region = item.region ?? item.uiId;
+					const owns =
+						region !== undefined &&
+						(item.path?.split(" > ").at(-1) ?? "").includes(`#${region}`);
+					const where =
+						item.tag === undefined || item.path === undefined
+							? `只改一个区块：data-ui-id="${item.uiId ?? ""}"`
+							: [
+									`只改这一处：<${item.tag}>`,
+									`路径 ${item.path}`,
+									...(region === undefined || owns
+										? []
+										: [`位于 data-ui-id="${region}" 区块`]),
+									...(item.text === undefined ? [] : [`文字「${item.text}」`]),
+								].join(" · ");
 					await consult(
 						ctx.runtime,
 						{
 							role: designerRole,
 							cwd: ctx.workspace,
 							prompt: [
-								`只改一个区块：data-ui-id="${item.uiId}"（文件 ${item.file}）。`,
+								`${where}（文件 ${item.file}）。`,
 								`修改意见：${item.comment}`,
 								"保留其余内容、布局、交互与所有 data-ui-id；不要把整页重做。",
 								`完整的新交付写到 ${produced}，不要只回说明。`,
@@ -836,7 +857,7 @@ export function createPageSteps(deps: PageStepDeps) {
 					await appendNote(
 						ctx.workspace,
 						designerRole,
-						`局部返工 ${item.uiId}：${item.comment.slice(0, 60)}`,
+						`局部返工 ${item.tag === undefined ? (item.uiId ?? item.path) : `<${item.tag}>`}：${item.comment.slice(0, 60)}`,
 					);
 				}
 			},
