@@ -1,5 +1,5 @@
 import type { ElementFeedback } from '@rendering/backend/contracts';
-import { isPreviewFeedbackMessage, withFeedbackBridge } from '@rendering/backend/preview-feedback';
+import { isPreviewFeedbackMessage } from '@rendering/backend/preview-feedback';
 import {
   ArrowDownToLine,
   Check,
@@ -164,9 +164,11 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const frameHeight =
     width === 1440 ? 900 : width === 768 ? 1024 : width === 375 ? 812 : bounds.height;
   const scale = Math.min(1, bounds.width / frameWidth, bounds.height / frameHeight);
-  const src = manifest?.previewUrl
+  const delivered = manifest?.previewUrl
     ? `${manifest.previewUrl}?v=${file?.mtime ?? 0}-${revision}`
     : undefined;
+  // The demo run has no delivered file; its page ships as a document of its own.
+  const src = demo ? new URL('demo/page.html', window.location.href).href : delivered;
 
   return (
     <aside
@@ -445,7 +447,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
               title={t('artifact.iframeTitle')}
               sandbox="allow-scripts"
               referrerPolicy="no-referrer"
-              srcDoc={demo ? withFeedbackBridge(content) : undefined}
               src={src}
               style={{
                 width: frameWidth,
