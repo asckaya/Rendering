@@ -1,5 +1,5 @@
-import { createPiRuntime } from "./pi-adapter";
-import { type RuntimeSpec, registerRuntime } from "./runtime-registry";
+import { createPiRuntime } from "./pi-adapter.ts";
+import { type RuntimeSpec, registerRuntime } from "./runtime-registry.ts";
 
 // Built-in kernel: pi. Other kernels register themselves through registerRuntime in a plugin.
 registerRuntime("pi", (spec: RuntimeSpec, cwd) =>
@@ -14,4 +14,4 @@ registerRuntime("pi", (spec: RuntimeSpec, cwd) =>
 	}),
 );
 
-export { createRuntime } from "./runtime-registry";
+export { createRuntime } from "./runtime-registry.ts";

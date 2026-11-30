@@ -1,11 +1,11 @@
-import { loadConfig } from "../../config";
-import { assertCredential } from "../../core/infra/auth-storage";
-import { openDatabase } from "../../core/run/database";
-import { SqliteRunStore } from "../../core/run/sqlite-run-store";
-import { createRendering } from "../../services/rendering-service";
-import { workspaceConfig } from "../../workspace-root";
-import { parseCli, usage } from "./args";
-import { printOutcome, renderEvent } from "./render";
+import { loadConfig } from "../../config.ts";
+import { assertCredential } from "../../core/infra/auth-storage.ts";
+import { openDatabase } from "../../core/run/database.ts";
+import { SqliteRunStore } from "../../core/run/sqlite-run-store.ts";
+import { createRendering } from "../../services/rendering-service.ts";
+import { workspaceConfig } from "../../workspace-root.ts";
+import { parseCli, usage } from "./args.ts";
+import { printOutcome, renderEvent } from "./render.ts";
 
 async function main(): Promise<void> {
 	const options = parseCli(process.argv.slice(2));
@@ -23,12 +23,12 @@ async function main(): Promise<void> {
 		assertCredential(config.agentDir, model.provider);
 
 	if (options.target !== undefined) {
-		const { resolveTarget } = await import("../../core/design/target");
+		const { resolveTarget } = await import("../../core/design/target.ts");
 		config = { ...config, target: resolveTarget(options.target).id };
 	}
 
 	// Clarification loop: it only really asks in an interactive terminal.
-	const { readlineAnswerer } = await import("./ask");
+	const { readlineAnswerer } = await import("./ask.ts");
 	config = { ...config, answerer: readlineAnswerer() };
 
 	const store = new SqliteRunStore(openDatabase(config.databasePath));

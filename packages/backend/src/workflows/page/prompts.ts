@@ -1,5 +1,5 @@
-import { DEFAULT_MAX_PER_STAGE } from "../../core/skills/matching-policy";
-import type { Skill } from "../../core/skills/skill-registry";
+import { DEFAULT_MAX_PER_STAGE } from "../../core/skills/matching-policy.ts";
+import type { Skill } from "../../core/skills/skill-registry.ts";
 
 /** Optional agent stages: any subset of them can be asked for, from "only the structure" to a small fix. */
 const STAGES = [

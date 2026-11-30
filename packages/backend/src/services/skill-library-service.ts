@@ -5,17 +5,20 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { SkillInfo, SkillSource } from "skills";
 import * as skillsSdk from "skills";
 import { z } from "zod";
-import { MANAGED_SKILL_DIR, PRODUCT_DIRS } from "../core/config/product-dirs";
-import { loadSkills, parseSkill } from "../core/skills/skill-registry";
-import { redact } from "../utils/redact";
-import { createSerialQueue } from "../utils/serial";
-import type { Rendering } from "./rendering-service";
-import { createSkillAssistantService } from "./skill-assistant-service";
-import { createSkillContractService } from "./skill-contract-service";
+import {
+	MANAGED_SKILL_DIR,
+	PRODUCT_DIRS,
+} from "../core/config/product-dirs.ts";
+import { loadSkills, parseSkill } from "../core/skills/skill-registry.ts";
+import { redact } from "../utils/redact.ts";
+import { createSerialQueue } from "../utils/serial.ts";
+import type { Rendering } from "./rendering-service.ts";
+import { createSkillAssistantService } from "./skill-assistant-service.ts";
+import { createSkillContractService } from "./skill-contract-service.ts";
 import {
 	createSkillEvolutionService,
 	SkillEvolutionError,
-} from "./skill-evolution-service";
+} from "./skill-evolution-service.ts";
 
 export class LibraryError extends Error {
 	readonly status: number;

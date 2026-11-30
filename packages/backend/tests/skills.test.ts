@@ -1,13 +1,13 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import {
 	describeSkills,
 	indexSkills,
 	loadSkills,
 	parseSkill,
-} from "../src/core/skills/skill-registry";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/skills/skill-registry.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 const SKILLS_DIR = join(workspaceRoot(), PRODUCT_DIRS.builtinSkills);
 

@@ -8,7 +8,7 @@ import {
 	SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
-import { createDesignTools } from "../src/core/design/tools/pi-design-tools";
+import { createDesignTools } from "../src/core/design/tools/pi-design-tools.ts";
 
 describe("the real customTools registration protocol of the installed SDK", () => {
 	it("native design tools are active for both default and explicit tool selection without calling a model", async () => {

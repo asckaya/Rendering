@@ -1,5 +1,5 @@
-import { fillColors } from "./penpot";
-import type { DesignPayload, DesignProvider } from "./types";
+import { fillColors } from "./penpot.ts";
+import type { DesignPayload, DesignProvider } from "./types.ts";
 
 /**
  * OpenDesign integration.

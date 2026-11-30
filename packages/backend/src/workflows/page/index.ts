@@ -1,39 +1,39 @@
-import { createPageSteps } from "./steps";
+import { createPageSteps } from "./steps.ts";
 
-export { isUsableDocument } from "./design-document";
+export { isUsableDocument } from "./design-document.ts";
 
 import { createHash } from "node:crypto";
-import { PRODUCT_DIRS } from "../../core/config/product-dirs";
+import { PRODUCT_DIRS } from "../../core/config/product-dirs.ts";
 import {
 	type DesignSystem,
 	loadDesignSystem,
-} from "../../core/design/design-system";
-import { resolveTheme, type Tokens } from "../../core/design/design-tokens";
-import { DEFAULT_DEVICES } from "../../core/design/devices";
-import { resolveTarget } from "../../core/design/target";
+} from "../../core/design/design-system.ts";
+import { resolveTheme, type Tokens } from "../../core/design/design-tokens.ts";
+import { DEFAULT_DEVICES } from "../../core/design/devices.ts";
+import { resolveTarget } from "../../core/design/target.ts";
 import {
 	type DesignTemplate,
 	loadTemplate,
 	loadTemplates,
 	pickTemplate,
-} from "../../core/design/templates";
-import { DEFAULT_TIERS, scaleFonts } from "../../core/design/type-scale";
-import { stableJson } from "../../core/infra/stable-json";
-import { RunCancelled } from "../../core/run/errors";
-import { defineWorkflow, type Workflow } from "../../core/run/workflow";
-import type { StepContext } from "../../core/run/workflow-step";
-import { renderRequirements } from "../../core/run/workspace-files";
-import { buildArtifacts } from "./artifacts";
-import { pageChecks } from "./checks";
+} from "../../core/design/templates.ts";
+import { DEFAULT_TIERS, scaleFonts } from "../../core/design/type-scale.ts";
+import { stableJson } from "../../core/infra/stable-json.ts";
+import { RunCancelled } from "../../core/run/errors.ts";
+import { defineWorkflow, type Workflow } from "../../core/run/workflow.ts";
+import type { StepContext } from "../../core/run/workflow-step.ts";
+import { renderRequirements } from "../../core/run/workspace-files.ts";
+import { buildArtifacts } from "./artifacts.ts";
+import { pageChecks } from "./checks.ts";
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
-import type { Stage } from "./prompts";
-import { createRoleRequests } from "./role-requests";
-import { initialPageState, type PageState } from "./state";
+import type { Stage } from "./prompts.ts";
+import { createRoleRequests } from "./role-requests.ts";
+import { initialPageState, type PageState } from "./state.ts";
 
-export type { PageWorkflowOptions } from "./options";
-export type { PageState } from "./state";
+export type { PageWorkflowOptions } from "./options.ts";
+export type { PageState } from "./state.ts";
 
-import type { PageWorkflowOptions } from "./options";
+import type { PageWorkflowOptions } from "./options.ts";
 
 /**
  * Page generation workflow: classify → assemble → experts in parallel → compose → checks → deliver.

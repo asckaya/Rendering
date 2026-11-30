@@ -1,8 +1,8 @@
-import type { Tokens } from "../../core/design/design-tokens";
-import type { Artifact } from "../../core/run/artifacts";
-import { buildReport, renderReportMarkdown } from "../../core/run/report";
-import { renderRequirements } from "../../core/run/workspace-files";
-import type { ConflictRecord, PageState } from "./state";
+import type { Tokens } from "../../core/design/design-tokens.ts";
+import type { Artifact } from "../../core/run/artifacts.ts";
+import { buildReport, renderReportMarkdown } from "../../core/run/report.ts";
+import { renderRequirements } from "../../core/run/workspace-files.ts";
+import type { ConflictRecord, PageState } from "./state.ts";
 
 /** Delivery assembly: page / tokens / report / conflicts. */
 export function buildArtifacts(

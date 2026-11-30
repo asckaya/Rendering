@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import * as contracts from "../src/contracts";
-import { workspaceConfig, workspaceRoot } from "../src/workspace-root";
+import * as contracts from "../src/contracts.ts";
+import { workspaceConfig, workspaceRoot } from "../src/workspace-root.ts";
 
 const initialCwd = process.env.INIT_CWD;
 afterEach(() => {

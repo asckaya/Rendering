@@ -2,7 +2,7 @@ import type {
 	AgentEvent,
 	AgentRequest,
 	AgentRuntime,
-} from "../../src/core/agents/agent-runtime";
+} from "../../src/core/agents/agent-runtime.ts";
 
 /**
  * Test double: returns scripted output per role.

@@ -2,30 +2,33 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join, relative, sep } from "node:path";
-import { ExpertProfileError } from "../../core/config/expert-profile";
-import { CAPABILITIES, capabilitySummary } from "../../core/run/capabilities";
-import { slugify } from "../../core/run/project";
-import { loadWorkflowSpecs } from "../../core/run/workflow-spec";
+import { ExpertProfileError } from "../../core/config/expert-profile.ts";
+import {
+	CAPABILITIES,
+	capabilitySummary,
+} from "../../core/run/capabilities.ts";
+import { slugify } from "../../core/run/project.ts";
+import { loadWorkflowSpecs } from "../../core/run/workflow-spec.ts";
 import {
 	ArtifactAccessError,
 	projectPreviewKey,
-} from "../../services/artifact-service";
-import type { Rendering } from "../../services/rendering-service";
+} from "../../services/artifact-service.ts";
+import type { Rendering } from "../../services/rendering-service.ts";
 import {
 	type createSettingsService,
 	SettingsError,
-} from "../../services/settings-service";
+} from "../../services/settings-service.ts";
 import {
 	LibraryError,
 	type SkillLibraryService,
-} from "../../services/skill-library-service";
+} from "../../services/skill-library-service.ts";
 import {
 	TaskOptionsError,
 	taskOptionsSchema,
-} from "../../services/task-options";
-import { authorized } from "./auth";
-import { expertInfo, skillInfo, themeInfo } from "./catalog";
-import { cors, readJson, send, sendFile } from "./respond";
+} from "../../services/task-options.ts";
+import { authorized } from "./auth.ts";
+import { expertInfo, skillInfo, themeInfo } from "./catalog.ts";
+import { cors, readJson, send, sendFile } from "./respond.ts";
 
 /**
  * Route table. Protocol mapping only; all behaviour lives in Rendering.

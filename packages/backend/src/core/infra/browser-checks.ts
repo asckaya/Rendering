@@ -2,19 +2,23 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { join, normalize } from "node:path";
-import { mimeOf } from "../../utils/mime";
-import type { Tokens } from "../design/design-tokens";
-import { type DeviceProfile, orientationOf, rotated } from "../design/devices";
+import { mimeOf } from "../../utils/mime.ts";
+import type { Tokens } from "../design/design-tokens.ts";
+import {
+	type DeviceProfile,
+	orientationOf,
+	rotated,
+} from "../design/devices.ts";
 import {
 	basisOf,
 	effectiveLevel,
 	type ItRule,
 	type ItSpec,
 	rulesOfKind,
-} from "../design/it-spec";
-import type { TypeStepName } from "../design/type-scale";
-import type { Finding } from "../run/checks";
-import { type ChromeSession, withChrome } from "./cdp";
+} from "../design/it-spec.ts";
+import type { TypeStepName } from "../design/type-scale.ts";
+import type { Finding } from "../run/checks.ts";
+import { type ChromeSession, withChrome } from "./cdp.ts";
 
 /**
  * What a page must survive, in behaviour rather than in breakpoint numbers.

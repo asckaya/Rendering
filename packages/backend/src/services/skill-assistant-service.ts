@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { collect } from "../core/agents/agent-runtime";
-import { createPiRuntime } from "../core/agents/pi-adapter";
-import { loadContractRelease } from "../core/skills/contract-release";
-import { contractFingerprint } from "../core/skills/skill-contracts";
+import { collect } from "../core/agents/agent-runtime.ts";
+import { createPiRuntime } from "../core/agents/pi-adapter.ts";
+import { loadContractRelease } from "../core/skills/contract-release.ts";
+import { contractFingerprint } from "../core/skills/skill-contracts.ts";
 import {
 	matchOntology,
 	ontologyPrompt,
@@ -13,15 +13,15 @@ import {
 	skillUpdateCandidates,
 	skillUpdateConcepts,
 	skillUpdateImpact,
-} from "../core/skills/skill-ontology";
-import { packageFiles, packageHash } from "../core/skills/skill-package";
-import { proposeContractUpdate } from "./contract-assistant";
-import type { Rendering } from "./rendering-service";
-import { createSkillContractService } from "./skill-contract-service";
+} from "../core/skills/skill-ontology.ts";
+import { packageFiles, packageHash } from "../core/skills/skill-package.ts";
+import { proposeContractUpdate } from "./contract-assistant.ts";
+import type { Rendering } from "./rendering-service.ts";
+import { createSkillContractService } from "./skill-contract-service.ts";
 import {
 	SkillEvolutionError,
 	type SkillEvolutionService,
-} from "./skill-evolution-service";
+} from "./skill-evolution-service.ts";
 
 const inputSchema = z.object({ text: z.string().trim().min(1).max(20000) });
 const targetName = z.string().regex(/^ceair-[a-z0-9]+(?:-[a-z0-9]+)*$/u);

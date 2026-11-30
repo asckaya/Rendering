@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SCHEMA } from "./migrations";
+import { SCHEMA } from "./migrations.ts";
 
 /** Open a SQLite database (creating the schema when needed). WAL + NORMAL is fast and safe enough locally. */
 export function openDatabase(path: string): DatabaseSync {

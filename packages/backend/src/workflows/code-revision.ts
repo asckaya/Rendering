@@ -1,14 +1,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { DEFAULT_DEVICES } from "../core/design/devices";
-import { DEFAULT_TIERS, rampPixels } from "../core/design/type-scale";
-import { runBrowserChecks } from "../core/infra/browser-checks";
-import type { Artifact } from "../core/run/artifacts";
-import { buildReport, renderReportMarkdown } from "../core/run/report";
-import { defineWorkflow } from "../core/run/workflow";
-import { step } from "../core/run/workflow-step";
-import { initialPageState, type PageState } from "./page/state";
+import { DEFAULT_DEVICES } from "../core/design/devices.ts";
+import { DEFAULT_TIERS, rampPixels } from "../core/design/type-scale.ts";
+import { runBrowserChecks } from "../core/infra/browser-checks.ts";
+import type { Artifact } from "../core/run/artifacts.ts";
+import { buildReport, renderReportMarkdown } from "../core/run/report.ts";
+import { defineWorkflow } from "../core/run/workflow.ts";
+import { step } from "../core/run/workflow-step.ts";
+import { initialPageState, type PageState } from "./page/state.ts";
 
 /** A human-authored source revision: real checks and delivery, no model or expert claims. */
 export function codeRevisionWorkflow(input: {

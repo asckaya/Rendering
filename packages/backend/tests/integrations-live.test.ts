@@ -1,8 +1,8 @@
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { figmaProvider } from "../src/core/design/integrations/figma";
-import { openDesignProvider } from "../src/core/design/integrations/opendesign";
-import { penpotProvider } from "../src/core/design/integrations/penpot";
+import { figmaProvider } from "../src/core/design/integrations/figma.ts";
+import { openDesignProvider } from "../src/core/design/integrations/opendesign.ts";
+import { penpotProvider } from "../src/core/design/integrations/penpot.ts";
 
 /**
  * Really run all three design sources: start a local HTTP server and walk the full fetch → parse path.

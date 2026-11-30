@@ -1,6 +1,6 @@
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { join } from "node:path";
-import type { RenderingEvent } from "../core/run/event-bus";
+import type { RenderingEvent } from "../core/run/event-bus.ts";
 
 /**
  * Opt-in NDJSON record of everything a run emits, deltas included.

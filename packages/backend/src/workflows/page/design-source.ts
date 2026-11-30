@@ -1,4 +1,4 @@
-import type { Tokens } from "../../core/design/design-tokens";
+import type { Tokens } from "../../core/design/design-tokens.ts";
 
 /**
  * Design source: the sole output of the design stage and the sole input of the code stage.

@@ -1,4 +1,4 @@
-import { redact } from "./redact";
+import { redact } from "./redact.ts";
 
 type LogLevel = "debug" | "info" | "warn" | "error";
 

@@ -1,5 +1,9 @@
-import { ExternalServiceError } from "../../run/errors";
-import type { DesignFetchInput, DesignPayload, DesignProvider } from "./types";
+import { ExternalServiceError } from "../../run/errors.ts";
+import type {
+	DesignFetchInput,
+	DesignPayload,
+	DesignProvider,
+} from "./types.ts";
 
 /**
  * Penpot integration (open source, self-hosted).

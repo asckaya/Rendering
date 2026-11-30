@@ -6,8 +6,8 @@ import {
 	artifactBytes,
 	collectBundleArtifacts,
 	writeArtifacts,
-} from "../core/run/artifacts";
-import type { Snapshot } from "./artifact-service";
+} from "../core/run/artifacts.ts";
+import type { Snapshot } from "./artifact-service.ts";
 /** A content-addressed, immutable draft. It never changes history status or the project-latest pointer. */
 export async function stageRunPreview(input: {
 	root: string;

@@ -4,24 +4,24 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
-import { loadConfig } from "../src/config";
-import type { AgentRequest } from "../src/core/agents/agent-runtime";
-import { openDatabase } from "../src/core/run/database";
-import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
-import { loadContractRelease } from "../src/core/skills/contract-release";
+import { loadConfig } from "../src/config.ts";
+import type { AgentRequest } from "../src/core/agents/agent-runtime.ts";
+import { openDatabase } from "../src/core/run/database.ts";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
+import { loadContractRelease } from "../src/core/skills/contract-release.ts";
 import {
 	type ContractRegistry,
 	validateContractRegistry,
-} from "../src/core/skills/skill-contracts";
-import { serve } from "../src/modes/http/index";
-import { createRendering } from "../src/services/rendering-service";
+} from "../src/core/skills/skill-contracts.ts";
+import { serve } from "../src/modes/http/index.ts";
+import { createRendering } from "../src/services/rendering-service.ts";
 import {
 	createSkillAssistantService,
 	type SkillAssistantResult,
-} from "../src/services/skill-assistant-service";
-import { createSkillContractService } from "../src/services/skill-contract-service";
-import { createSkillEvolutionService } from "../src/services/skill-evolution-service";
-import { fakeRuntime } from "./support/fake-runtime";
+} from "../src/services/skill-assistant-service.ts";
+import { createSkillContractService } from "../src/services/skill-contract-service.ts";
+import { createSkillEvolutionService } from "../src/services/skill-evolution-service.ts";
+import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -310,7 +310,7 @@ describe("one natural-language request to a checked contract change", () => {
 	it("supports authenticated body updates and reviewed reverts through the real HTTP service", async () => {
 		const f = await fixture();
 		const path = join(f.root, "config/skills/ceair-finance-demo/SKILL.md");
-		const { parseSkill } = await import("../src/core/skills/skill-registry");
+		const { parseSkill } = await import("../src/core/skills/skill-registry.ts");
 		const original = parseSkill(
 			await readFile(path, "utf8"),
 			join(f.root, "config/skills/ceair-finance-demo"),
@@ -326,7 +326,7 @@ describe("one natural-language request to a checked contract change", () => {
 				{
 					name: original.meta.name,
 					description: original.meta.description,
-					body: original.body + "\n预算金额注明单位。",
+					body: `${original.body}\n预算金额注明单位。`,
 					concepts: ["finance.budget"],
 					stages: ["business"],
 					summary: "补充预算单位",

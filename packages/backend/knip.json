@@ -1,6 +1,6 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"entry": ["src/modes/cli/tools.ts"],
+	"entry": ["src/modes/cli/index.ts", "src/modes/cli/tools.ts"],
 	"project": ["src/**/*.ts", "tests/**/*.ts"],
 	"rules": {
 		"dependencies": "error",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewHeaders } from "../src/services/artifact-service";
+import { previewHeaders } from "../src/services/artifact-service.ts";
 
 /**
  * Preview responses are served from a per-project host, so they are same-origin with the app.

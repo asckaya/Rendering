@@ -5,13 +5,13 @@ import type {
 	AgentEvent,
 	AgentRequest,
 	AgentRuntime,
-} from "../src/core/agents/agent-runtime";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
-import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
-import { runWorkflow } from "../src/core/run/workflow";
-import { loadSkills } from "../src/core/skills/skill-registry";
-import { pageWorkflow } from "../src/workflows/page/index";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/agents/agent-runtime.ts";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
+import { runWorkflow } from "../src/core/run/workflow.ts";
+import { loadSkills } from "../src/core/skills/skill-registry.ts";
+import { pageWorkflow } from "../src/workflows/page/index.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 /**
  * Design sources are really wired.

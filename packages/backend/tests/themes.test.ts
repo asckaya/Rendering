@@ -3,13 +3,13 @@ import {
 	resolveTheme,
 	THEMES,
 	toCssVariables,
-} from "../src/core/design/design-tokens";
+} from "../src/core/design/design-tokens.ts";
 import {
 	buildRamp,
 	DEFAULT_TIERS,
 	rampPixels,
 	scaleFonts,
-} from "../src/core/design/type-scale";
+} from "../src/core/design/type-scale.ts";
 
 describe("theme catalog", () => {
 	it("six themes exist with unique ids", () => {
@@ -70,7 +70,7 @@ describe("type tiers", () => {
 describe("delivery targets", () => {
 	it("four targets exist and checks are tailored per target", async () => {
 		const { TARGETS, resolveTarget } = await import(
-			"../src/core/design/target"
+			"../src/core/design/target.ts"
 		);
 		expect(TARGETS.map((t) => t.id)).toEqual([
 			"static-html",

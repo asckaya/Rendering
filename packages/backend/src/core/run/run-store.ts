@@ -1,4 +1,4 @@
-import type { RenderingEvent } from "./event-bus";
+import type { RenderingEvent } from "./event-bus.ts";
 
 export type RunStatus =
 	/** Queued: the project already has a run, waiting for the lock. */

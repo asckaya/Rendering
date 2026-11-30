@@ -3,21 +3,24 @@ import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { AgentRuntime } from "../src/core/agents/agent-runtime";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
-import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
-import type { RuleLayer } from "../src/core/config/rule-resolver";
-import * as browserChecks from "../src/core/infra/browser-checks";
-import { writeArtifacts } from "../src/core/run/artifacts";
-import { OutputBudgetError } from "../src/core/run/errors";
-import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
-import { runWorkflow } from "../src/core/run/workflow";
-import { loadSkills } from "../src/core/skills/skill-registry";
-import { pageChecks } from "../src/workflows/page/checks";
-import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index";
-import { initialPageState } from "../src/workflows/page/state";
-import { workspaceRoot } from "../src/workspace-root";
-import { fakeRuntime } from "./support/fake-runtime";
+import type { AgentRuntime } from "../src/core/agents/agent-runtime.ts";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
+import type { RuleLayer } from "../src/core/config/rule-resolver.ts";
+import * as browserChecks from "../src/core/infra/browser-checks.ts";
+import { writeArtifacts } from "../src/core/run/artifacts.ts";
+import { OutputBudgetError } from "../src/core/run/errors.ts";
+import {
+	createEventBus,
+	type RenderingEvent,
+} from "../src/core/run/event-bus.ts";
+import { runWorkflow } from "../src/core/run/workflow.ts";
+import { loadSkills } from "../src/core/skills/skill-registry.ts";
+import { pageChecks } from "../src/workflows/page/checks.ts";
+import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index.ts";
+import { initialPageState } from "../src/workflows/page/state.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
+import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const ROOT = workspaceRoot();
 

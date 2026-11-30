@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Finding } from "../../core/run/checks";
+import type { Finding } from "../../core/run/checks.ts";
 
 const schema = z.object({
 	findings: z

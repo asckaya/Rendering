@@ -5,17 +5,20 @@ import { pathToFileURL } from "node:url";
 import {
 	DEFAULT_MODELS,
 	materializeModels,
-} from "./core/agents/model-registry";
-import { createRuntime } from "./core/agents/runtime-factory";
-import { type FileConfig, fileConfigSchema } from "./core/config/config-schema";
+} from "./core/agents/model-registry.ts";
+import { createRuntime } from "./core/agents/runtime-factory.ts";
+import {
+	type FileConfig,
+	fileConfigSchema,
+} from "./core/config/config-schema.ts";
 import {
 	DEFAULT_EXPERTS,
 	type ExpertConfig,
-} from "./core/config/expert-config";
-import { loadExpertProfiles } from "./core/config/expert-profile";
-import { PRODUCT_DIRS } from "./core/config/product-dirs";
-import { DEFAULT_RULES } from "./core/config/rule-defaults";
-import type { RenderingConfig } from "./core/config/spec";
+} from "./core/config/expert-config.ts";
+import { loadExpertProfiles } from "./core/config/expert-profile.ts";
+import { PRODUCT_DIRS } from "./core/config/product-dirs.ts";
+import { DEFAULT_RULES } from "./core/config/rule-defaults.ts";
+import type { RenderingConfig } from "./core/config/spec.ts";
 
 const CONFIG_FILES = [
 	"rendering.config.ts",

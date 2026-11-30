@@ -2,22 +2,25 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { loadWorkflowSpecs } from "../core/run/workflow-spec";
+import { loadWorkflowSpecs } from "../core/run/workflow-spec.ts";
 import {
 	loadContractRelease,
 	releasePointerSchema,
-} from "../core/skills/contract-release";
+} from "../core/skills/contract-release.ts";
 import {
 	assessBinding,
 	type ContractRegistry,
 	contractFingerprint,
 	contractRegistrySchema,
 	validateContractRegistry,
-} from "../core/skills/skill-contracts";
-import { bindSkillOntology, loadOntology } from "../core/skills/skill-ontology";
-import { packageFiles, packageHash } from "../core/skills/skill-package";
-import type { Rendering } from "./rendering-service";
-import { SkillEvolutionError } from "./skill-evolution-service";
+} from "../core/skills/skill-contracts.ts";
+import {
+	bindSkillOntology,
+	loadOntology,
+} from "../core/skills/skill-ontology.ts";
+import { packageFiles, packageHash } from "../core/skills/skill-package.ts";
+import type { Rendering } from "./rendering-service.ts";
+import { SkillEvolutionError } from "./skill-evolution-service.ts";
 
 const planSchema = z.object({
 	id: z.string().uuid(),

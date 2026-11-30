@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Artifact } from "../core/run/artifacts";
+import type { Artifact } from "../core/run/artifacts.ts";
 
 const EXCLUDED_DIRECTORIES = new Set([
 	"node_modules",

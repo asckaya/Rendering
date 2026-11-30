@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	openDesignProvider,
 	parseOpenDesign,
-} from "../src/core/design/integrations/opendesign";
+} from "../src/core/design/integrations/opendesign.ts";
 import {
 	parsePenpotFile,
 	penpotProvider,
-} from "../src/core/design/integrations/penpot";
+} from "../src/core/design/integrations/penpot.ts";
 
 /** Real get-file shape: pages live under `data.pages` and objects is a uuid dictionary. */
 const PENPOT_FILE = {

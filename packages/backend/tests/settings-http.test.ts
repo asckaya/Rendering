@@ -2,10 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config";
-import type { FileConfig } from "../src/core/config/config-schema";
-import { serve } from "../src/modes/http/index";
-import type { SettingsSnapshot } from "../src/services/settings-service";
+import { loadConfig } from "../src/config.ts";
+import type { FileConfig } from "../src/core/config/config-schema.ts";
+import { serve } from "../src/modes/http/index.ts";
+import type { SettingsSnapshot } from "../src/services/settings-service.ts";
 
 let root: string;
 let server: Awaited<ReturnType<typeof serve>>;

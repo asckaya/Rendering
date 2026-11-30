@@ -6,20 +6,20 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
-import { openDatabase } from "../../core/run/database";
-import { SqliteRunStore } from "../../core/run/sqlite-run-store";
-import { previewHeaders } from "../../services/artifact-service";
-import { createRendering } from "../../services/rendering-service";
-import { createSettingsService } from "../../services/settings-service";
-import { createSkillLibraryService } from "../../services/skill-library-service";
-import { mimeOf } from "../../utils/mime";
-import { issueToken } from "./auth";
-import { allowedOrigin, HttpError } from "./respond";
-import { route } from "./routes";
+import { openDatabase } from "../../core/run/database.ts";
+import { SqliteRunStore } from "../../core/run/sqlite-run-store.ts";
+import { previewHeaders } from "../../services/artifact-service.ts";
+import { createRendering } from "../../services/rendering-service.ts";
+import { createSettingsService } from "../../services/settings-service.ts";
+import { createSkillLibraryService } from "../../services/skill-library-service.ts";
+import { mimeOf } from "../../utils/mime.ts";
+import { issueToken } from "./auth.ts";
+import { allowedOrigin, HttpError } from "./respond.ts";
+import { route } from "./routes.ts";
 
 export interface ServeOptions {
 	/** Configuration already resolved by loadConfig. */
-	readonly config: import("../../core/config/spec").RenderingConfig;
+	readonly config: import("../../core/config/spec.ts").RenderingConfig;
 	readonly port?: number;
 	readonly host?: string;
 	/** Built renderer to host at `/`; absent while the client is loaded another way. */

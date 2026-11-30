@@ -1,4 +1,4 @@
-import { createSerialQueue } from "../../utils/serial";
+import { createSerialQueue } from "../../utils/serial.ts";
 
 /**
  * Project-level mutual exclusion.

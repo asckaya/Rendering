@@ -5,18 +5,21 @@ import { afterEach, describe, expect, it } from "vitest";
 import type {
 	AgentRequest,
 	AgentRuntime,
-} from "../src/core/agents/agent-runtime";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
-import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
-import { GraphCheckpointer } from "../src/core/run/graph-checkpointer";
-import { WorkflowPaused } from "../src/core/run/graph-workflow";
-import { defineWorkflow, runWorkflow } from "../src/core/run/workflow";
-import { parseWorkflowSpec } from "../src/core/run/workflow-spec";
-import { step } from "../src/core/run/workflow-step";
-import { loadSkills } from "../src/core/skills/skill-registry";
-import { pageWorkflow } from "../src/workflows/page/index";
-import { workspaceRoot } from "../src/workspace-root";
-import { fakeRuntime } from "./support/fake-runtime";
+} from "../src/core/agents/agent-runtime.ts";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import {
+	createEventBus,
+	type RenderingEvent,
+} from "../src/core/run/event-bus.ts";
+import { GraphCheckpointer } from "../src/core/run/graph-checkpointer.ts";
+import { WorkflowPaused } from "../src/core/run/graph-workflow.ts";
+import { defineWorkflow, runWorkflow } from "../src/core/run/workflow.ts";
+import { parseWorkflowSpec } from "../src/core/run/workflow-spec.ts";
+import { step } from "../src/core/run/workflow-step.ts";
+import { loadSkills } from "../src/core/skills/skill-registry.ts";
+import { pageWorkflow } from "../src/workflows/page/index.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
+import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const directories: string[] = [];
 const savers: GraphCheckpointer[] = [];
@@ -213,7 +216,7 @@ describe("persistent graph execution", () => {
 
 describe("page graph integration", () => {
 	it("routes element feedback straight to local rework and keeps the check stages", async () => {
-		const spec = await import("../src/core/run/workflow-spec").then(
+		const spec = await import("../src/core/run/workflow-spec.ts").then(
 			({ loadWorkflowSpec }) =>
 				loadWorkflowSpec(
 					join(workspaceRoot(), "config/workflows"),

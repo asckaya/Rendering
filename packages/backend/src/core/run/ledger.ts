@@ -6,7 +6,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { createSerialQueue } from "../../utils/serial";
+import { createSerialQueue } from "../../utils/serial.ts";
 
 /**
  * Ledger: the single shared state for multi-agent collaboration.

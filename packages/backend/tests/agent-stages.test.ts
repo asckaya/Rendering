@@ -2,16 +2,16 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config";
+import { loadConfig } from "../src/config.ts";
 import type {
 	AgentRequest,
 	AgentRuntime,
-} from "../src/core/agents/agent-runtime";
-import { runWorkflow } from "../src/core/run/workflow";
-import { parseWorkflowSpec } from "../src/core/run/workflow-spec";
-import { loadSkillRoots } from "../src/core/skills/skill-registry";
-import { pageWorkflow } from "../src/workflows/page/index";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/agents/agent-runtime.ts";
+import { runWorkflow } from "../src/core/run/workflow.ts";
+import { parseWorkflowSpec } from "../src/core/run/workflow-spec.ts";
+import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
+import { pageWorkflow } from "../src/workflows/page/index.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 /**
  * One expert at a time.

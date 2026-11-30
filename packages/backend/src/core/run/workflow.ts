@@ -2,22 +2,22 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
-import { redact } from "../../utils/redact";
-import type { AgentRuntime } from "../agents/agent-runtime";
+import { redact } from "../../utils/redact.ts";
+import type { AgentRuntime } from "../agents/agent-runtime.ts";
 import {
 	type ResolvedRules,
 	type RuleLayer,
 	resolveRules,
-} from "../config/rule-resolver";
-import { isTimeout, RunCancelled, RunTimedOut } from "./errors";
+} from "../config/rule-resolver.ts";
+import { isTimeout, RunCancelled, RunTimedOut } from "./errors.ts";
 import {
 	createEventBus,
 	type EventBus,
 	type RenderingEvent,
-} from "./event-bus";
-import { runGraphWorkflow } from "./graph-workflow";
-import type { Answers, QuestionForm } from "./questions";
-import type { Step, StepContext } from "./workflow-step";
+} from "./event-bus.ts";
+import { runGraphWorkflow } from "./graph-workflow.ts";
+import type { Answers, QuestionForm } from "./questions.ts";
+import type { Step, StepContext } from "./workflow-step.ts";
 
 export interface Workflow<S> {
 	readonly id: string;
@@ -27,7 +27,7 @@ export interface Workflow<S> {
 	/** Immutable definition/configuration fingerprint used to reject stale checkpoints. */
 	readonly revision?: string;
 	preview?(state: S): {
-		artifacts: readonly import("./artifacts").Artifact[];
+		artifacts: readonly import("./artifacts.ts").Artifact[];
 		directory?: string;
 	};
 	readonly approvals?: readonly NonNullable<Workflow<S>["approval"]>[];

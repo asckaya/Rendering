@@ -1,11 +1,11 @@
-import { createJiraIssue } from "../integrations/jira";
-import { postWebhook } from "../integrations/muc";
-import type { Artifact } from "../run/artifacts";
+import { createJiraIssue } from "../integrations/jira.ts";
+import { postWebhook } from "../integrations/muc.ts";
+import type { Artifact } from "../run/artifacts.ts";
 import type {
 	DemandFacts,
 	DemandRoute,
 	RoutingIntegrations,
-} from "./demand-routing";
+} from "./demand-routing.ts";
 
 /**
  * Hand-off to a human team.

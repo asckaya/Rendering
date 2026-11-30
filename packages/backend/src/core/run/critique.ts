@@ -1,4 +1,4 @@
-import type { Finding } from "./checks";
+import type { Finding } from "./checks.ts";
 
 /**
  * Review panel.

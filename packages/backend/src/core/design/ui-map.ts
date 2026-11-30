@@ -1,4 +1,4 @@
-import type { Finding } from "../run/checks";
+import type { Finding } from "../run/checks.ts";
 
 /**
  * Page anchors (`data-ui-id`).

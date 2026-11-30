@@ -7,9 +7,6 @@
 	"engines": {
 		"node": ">=26.13.1"
 	},
-	"bin": {
-		"rendering": "./src/modes/cli/index.ts"
-	},
 	"exports": {
 		".": {
 			"types": "./src/index.ts",

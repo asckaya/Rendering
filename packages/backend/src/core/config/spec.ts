@@ -1,8 +1,8 @@
-import type { AgentRuntime } from "../agents/agent-runtime";
-import type { ModelConfig } from "../agents/model-registry";
-import type { FontScale } from "../design/design-tokens";
-import type { ExpertConfig } from "./expert-config";
-import type { RuleLayer } from "./rule-resolver";
+import type { AgentRuntime } from "../agents/agent-runtime.ts";
+import type { ModelConfig } from "../agents/model-registry.ts";
+import type { FontScale } from "../design/design-tokens.ts";
+import type { ExpertConfig } from "./expert-config.ts";
+import type { RuleLayer } from "./rule-resolver.ts";
 
 /**
  * Resolved run configuration: absolute paths and live instances only.
@@ -13,7 +13,7 @@ import type { RuleLayer } from "./rule-resolver";
 export interface RenderingConfig {
 	/** Runtime browser installation; discovered from the repository root, not task content. */
 	readonly browserExecutable?: string;
-	readonly thinkingLevel?: import("./expert-config").ThinkLevel;
+	readonly thinkingLevel?: import("./expert-config.ts").ThinkLevel;
 	readonly tools?: readonly string[];
 	readonly skillRoots: readonly string[];
 	readonly outDir: string;
@@ -23,8 +23,8 @@ export interface RenderingConfig {
 	readonly rootDir: string;
 	/** Clarification loop provided by the transport (readline for the CLI, pending requests over HTTP). */
 	readonly answerer?: (
-		form: import("../run/questions").QuestionForm,
-	) => Promise<import("../run/questions").Answers | undefined>;
+		form: import("../run/questions.ts").QuestionForm,
+	) => Promise<import("../run/questions.ts").Answers | undefined>;
 	readonly workspaceRoot: string;
 	readonly keepWorkspace: boolean;
 	readonly maxRepairRounds: number;

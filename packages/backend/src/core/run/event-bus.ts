@@ -1,4 +1,4 @@
-import type { ElementFeedback } from "../config/task-options";
+import type { ElementFeedback } from "../config/task-options.ts";
 
 /**
  * Orchestration events: one flat stream consumed by the UI, the CLI and logs.
@@ -14,7 +14,7 @@ export type RenderingEvent =
 	| {
 			readonly type: "run:memory";
 			readonly parentRunId?: string;
-			readonly task: import("../config/task-options").TaskOptions;
+			readonly task: import("../config/task-options.ts").TaskOptions;
 			readonly turns: readonly {
 				readonly id: string;
 				readonly input: string;

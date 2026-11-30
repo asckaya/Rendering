@@ -3,9 +3,9 @@ import {
 	type ContractRegistry,
 	contractFingerprint,
 	contractRegistrySchema,
-} from "../core/skills/skill-contracts";
-import type { createSkillContractService } from "./skill-contract-service";
-import { SkillEvolutionError } from "./skill-evolution-service";
+} from "../core/skills/skill-contracts.ts";
+import type { createSkillContractService } from "./skill-contract-service.ts";
+import { SkillEvolutionError } from "./skill-evolution-service.ts";
 
 type Contracts = ReturnType<typeof createSkillContractService>;
 type Model = (

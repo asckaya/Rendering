@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MANAGED_SKILL_DIR, PRODUCT_DIRS } from "./product-dirs";
+import { MANAGED_SKILL_DIR, PRODUCT_DIRS } from "./product-dirs.ts";
 
 const modelSchema = z.object({
 	alias: z.string().min(1),

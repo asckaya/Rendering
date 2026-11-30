@@ -8,7 +8,7 @@ import {
 	WRITES_IDX_MAP,
 } from "@langchain/langgraph-checkpoint";
 import { z } from "zod";
-import { redact } from "../../utils/redact";
+import { redact } from "../../utils/redact.ts";
 
 const rowSchema = z.object({
 	thread: z.string(),

@@ -4,7 +4,7 @@ import {
 	DESIGN_TOOLS,
 	describeTools,
 	runTool,
-} from "../src/core/design/tools/design-tools";
+} from "../src/core/design/tools/design-tools.ts";
 
 describe("design tools for experts", () => {
 	it("the tool catalog matches the three design sources", () => {

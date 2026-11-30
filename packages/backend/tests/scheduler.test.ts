@@ -2,16 +2,19 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ExternalServiceError } from "../src/core/run/errors";
-import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
-import { GraphCheckpointer } from "../src/core/run/graph-checkpointer";
+import { ExternalServiceError } from "../src/core/run/errors.ts";
+import {
+	createEventBus,
+	type RenderingEvent,
+} from "../src/core/run/event-bus.ts";
+import { GraphCheckpointer } from "../src/core/run/graph-checkpointer.ts";
 import {
 	NodeBudgetExceeded,
 	WorkflowPaused,
-} from "../src/core/run/graph-workflow";
-import { defineWorkflow, runWorkflow } from "../src/core/run/workflow";
-import { type Step, step } from "../src/core/run/workflow-step";
-import { fakeRuntime } from "./support/fake-runtime";
+} from "../src/core/run/graph-workflow.ts";
+import { defineWorkflow, runWorkflow } from "../src/core/run/workflow.ts";
+import { type Step, step } from "../src/core/run/workflow-step.ts";
+import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {

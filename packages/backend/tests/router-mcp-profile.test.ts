@@ -5,15 +5,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	McpConfigError,
 	selectMcpServers,
-} from "../src/core/agents/mcp-servers";
+} from "../src/core/agents/mcp-servers.ts";
 import {
 	assertExpertId,
 	loadExpertProfiles,
 	readExpertProfile,
 	removeExpertProfile,
 	writeExpertProfile,
-} from "../src/core/config/expert-profile";
-import { parseRoute } from "../src/workflows/page/prompts";
+} from "../src/core/config/expert-profile.ts";
+import { parseRoute } from "../src/workflows/page/prompts.ts";
 
 const folders: string[] = [];
 afterEach(async () => {

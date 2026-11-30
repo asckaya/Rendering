@@ -6,10 +6,10 @@ import type {
 	ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { figmaProvider } from "../src/core/design/integrations/figma";
-import { penpotProvider } from "../src/core/design/integrations/penpot";
-import { createDesignTools } from "../src/core/design/tools/pi-design-tools";
-import { setCredential } from "../src/core/infra/auth-storage";
+import { figmaProvider } from "../src/core/design/integrations/figma.ts";
+import { penpotProvider } from "../src/core/design/integrations/penpot.ts";
+import { createDesignTools } from "../src/core/design/tools/pi-design-tools.ts";
+import { setCredential } from "../src/core/infra/auth-storage.ts";
 
 const folders: string[] = [];
 afterEach(async () => {

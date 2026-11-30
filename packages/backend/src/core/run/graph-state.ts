@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import type { TraceEntry, Workflow } from "./workflow";
+import type { TraceEntry, Workflow } from "./workflow.ts";
 export interface StateChange {
 	path: string[];
 	value?: unknown;

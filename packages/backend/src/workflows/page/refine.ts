@@ -1,28 +1,31 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AgentRequest } from "../../core/agents/agent-runtime";
-import type { Tokens } from "../../core/design/design-tokens";
-import { entryOf, type Target } from "../../core/design/target";
-import { run } from "../../core/infra/exec";
+import type { AgentRequest } from "../../core/agents/agent-runtime.ts";
+import type { Tokens } from "../../core/design/design-tokens.ts";
+import { entryOf, type Target } from "../../core/design/target.ts";
+import { run } from "../../core/infra/exec.ts";
 import {
 	type Check,
 	type Finding,
 	mergeFindings,
 	runChecks,
-} from "../../core/run/checks";
-import { appendNote, isStuck, updateTask } from "../../core/run/ledger";
-import { buildReport } from "../../core/run/report";
-import type { StepContext } from "../../core/run/workflow-step";
-import { FILES, writeFindings } from "../../core/run/workspace-files";
-import { consume, WRITE_TOOLS } from "./agent";
-import { composePage } from "./compose";
-import { isUsableDocument } from "./design-document";
-import { pointerPrompt } from "./design-source";
-import type { PageWorkflowOptions } from "./options";
-import { repairFingerprint } from "./repair-fingerprint";
-import { ExpertConfigurationError, type RoleRequests } from "./role-requests";
-import type { PageState } from "./state";
+} from "../../core/run/checks.ts";
+import { appendNote, isStuck, updateTask } from "../../core/run/ledger.ts";
+import { buildReport } from "../../core/run/report.ts";
+import type { StepContext } from "../../core/run/workflow-step.ts";
+import { FILES, writeFindings } from "../../core/run/workspace-files.ts";
+import { consume, WRITE_TOOLS } from "./agent.ts";
+import { composePage } from "./compose.ts";
+import { isUsableDocument } from "./design-document.ts";
+import { pointerPrompt } from "./design-source.ts";
+import type { PageWorkflowOptions } from "./options.ts";
+import { repairFingerprint } from "./repair-fingerprint.ts";
+import {
+	ExpertConfigurationError,
+	type RoleRequests,
+} from "./role-requests.ts";
+import type { PageState } from "./state.ts";
 
 /**
  * Repair from check findings.

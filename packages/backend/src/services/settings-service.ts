@@ -1,28 +1,31 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { loadConfig } from "../config";
-import { fileConfigSchema } from "../core/config/config-schema";
+import { loadConfig } from "../config.ts";
+import { fileConfigSchema } from "../core/config/config-schema.ts";
 import {
 	assertExpertId,
 	readExpertProfile,
 	removeExpertProfile,
 	writeExpertProfile,
-} from "../core/config/expert-profile";
-import { PRODUCT_DIRS } from "../core/config/product-dirs";
-import type { RenderingConfig } from "../core/config/spec";
-import { THEMES } from "../core/design/design-tokens";
-import { DESIGN_PROVIDERS, UI_KITS } from "../core/design/integrations/index";
-import { TARGETS } from "../core/design/target";
-import { hasCredential, setCredential } from "../core/infra/auth-storage";
+} from "../core/config/expert-profile.ts";
+import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
+import type { RenderingConfig } from "../core/config/spec.ts";
+import { THEMES } from "../core/design/design-tokens.ts";
+import {
+	DESIGN_PROVIDERS,
+	UI_KITS,
+} from "../core/design/integrations/index.ts";
+import { TARGETS } from "../core/design/target.ts";
+import { hasCredential, setCredential } from "../core/infra/auth-storage.ts";
 import {
 	loadWorkflowSpec,
 	loadWorkflowSpecs,
 	type WorkflowSpec,
-} from "../core/run/workflow-spec";
-import { loadSkillRoots } from "../core/skills/skill-registry";
-import { pageWorkflow } from "../workflows/page/index";
-import type { Rendering } from "./rendering-service";
+} from "../core/run/workflow-spec.ts";
+import { loadSkillRoots } from "../core/skills/skill-registry.ts";
+import { pageWorkflow } from "../workflows/page/index.ts";
+import type { Rendering } from "./rendering-service.ts";
 
 const settingsSchema = fileConfigSchema
 	.omit({

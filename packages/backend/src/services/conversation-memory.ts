@@ -4,11 +4,11 @@ import { z } from "zod";
 import {
 	type TaskOptions,
 	taskOptionsSchema,
-} from "../core/config/task-options";
-import { assertArtifactName } from "../core/run/artifacts";
-import type { RunStore } from "../core/run/run-store";
-import type { PageState } from "../workflows/page/state";
-import type { createArtifactService } from "./artifact-service";
+} from "../core/config/task-options.ts";
+import { assertArtifactName } from "../core/run/artifacts.ts";
+import type { RunStore } from "../core/run/run-store.ts";
+import type { PageState } from "../workflows/page/state.ts";
+import type { createArtifactService } from "./artifact-service.ts";
 
 const turnSchema = z.object({
 	runId: z.string(),

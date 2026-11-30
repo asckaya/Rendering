@@ -1,5 +1,5 @@
-import { type Check, check, type Finding } from "../../core/run/checks";
-import type { PageState } from "./state";
+import { type Check, check, type Finding } from "../../core/run/checks.ts";
+import type { PageState } from "./state.ts";
 
 /**
  * Page checks.

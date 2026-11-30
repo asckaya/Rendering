@@ -1,12 +1,12 @@
-import type { Tokens } from "../../core/design/design-tokens";
-import type { TypeTier } from "../../core/design/type-scale";
-import type { DemandRoute } from "../../core/routing/demand-routing";
-import type { HandoffRecord } from "../../core/routing/handoff";
-import type { Artifact } from "../../core/run/artifacts";
-import type { Finding } from "../../core/run/checks";
-import type { Report } from "../../core/run/report";
-import type { DesignSource } from "./design-source";
-import type { RoutePlan, SkillPlan } from "./prompts";
+import type { Tokens } from "../../core/design/design-tokens.ts";
+import type { TypeTier } from "../../core/design/type-scale.ts";
+import type { DemandRoute } from "../../core/routing/demand-routing.ts";
+import type { HandoffRecord } from "../../core/routing/handoff.ts";
+import type { Artifact } from "../../core/run/artifacts.ts";
+import type { Finding } from "../../core/run/checks.ts";
+import type { Report } from "../../core/run/report.ts";
+import type { DesignSource } from "./design-source.ts";
+import type { RoutePlan, SkillPlan } from "./prompts.ts";
 
 /** Mutable page-workflow state: each step writes only its own keys. */
 export interface PageState {
@@ -40,7 +40,7 @@ export interface PageState {
 	/** Conflicts and how they were handled during repair. */
 	conflicts: ConflictRecord[];
 	/** Prompt prefix fingerprint, used to decide whether the cache can be reused. */
-	promptFingerprint?: import("../../core/agents/prompt-cache").PromptFingerprint;
+	promptFingerprint?: import("../../core/agents/prompt-cache.ts").PromptFingerprint;
 	/** Design advisor notes: reference for the implementation stage, not a spec to execute. */
 	consultation: readonly string[];
 	/** User answers in arrival order. Separate from optional expert advice; never merged by question id. */

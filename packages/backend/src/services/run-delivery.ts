@@ -6,12 +6,12 @@ import {
 	artifactBytes,
 	collectBundleArtifacts,
 	writeArtifacts,
-} from "../core/run/artifacts";
-import type { EventBus } from "../core/run/event-bus";
-import type { RunStore, RunSummary } from "../core/run/run-store";
-import type { Snapshot } from "./artifact-service";
-import { collectProjectSource } from "./project-source";
-import type { RunOutcome } from "./rendering-service";
+} from "../core/run/artifacts.ts";
+import type { EventBus } from "../core/run/event-bus.ts";
+import type { RunStore, RunSummary } from "../core/run/run-store.ts";
+import type { Snapshot } from "./artifact-service.ts";
+import { collectProjectSource } from "./project-source.ts";
+import type { RunOutcome } from "./rendering-service.ts";
 
 /**
  * The workspace is one run's scratch area, but the ledger, the project file and the delivered

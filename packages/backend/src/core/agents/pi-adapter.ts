@@ -7,12 +7,16 @@ import {
 	getAgentDir,
 	ModelRuntime,
 } from "@earendil-works/pi-coding-agent";
-import { channel } from "../../utils/channel";
-import { createDesignTools } from "../design/tools/pi-design-tools";
-import { OutputBudgetError } from "../run/errors";
-import type { AgentEvent, AgentRequest, AgentRuntime } from "./agent-runtime";
-import { selectMcpServers } from "./mcp-servers";
-import { type ModelConfig, resolveModel } from "./model-registry";
+import { channel } from "../../utils/channel.ts";
+import { createDesignTools } from "../design/tools/pi-design-tools.ts";
+import { OutputBudgetError } from "../run/errors.ts";
+import type {
+	AgentEvent,
+	AgentRequest,
+	AgentRuntime,
+} from "./agent-runtime.ts";
+import { selectMcpServers } from "./mcp-servers.ts";
+import { type ModelConfig, resolveModel } from "./model-registry.ts";
 
 export interface PiRuntimeOptions {
 	/** Working directory, which decides project-level resource discovery. Defaults to process.cwd(). */

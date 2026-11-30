@@ -8,8 +8,11 @@
  * Native tools read tokens from agentDir credentials, the CLI from the environment; keys never become arguments.
  */
 import { parseArgs } from "node:util";
-import { DESIGN_PROVIDERS, resolveDesignProvider } from "../integrations/index";
-import type { DesignProvider } from "../integrations/types";
+import {
+	DESIGN_PROVIDERS,
+	resolveDesignProvider,
+} from "../integrations/index.ts";
+import type { DesignProvider } from "../integrations/types.ts";
 
 export interface ToolSpec {
 	/** Experts reference this name. */

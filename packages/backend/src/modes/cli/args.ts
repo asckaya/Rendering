@@ -41,7 +41,7 @@ export function usage(): string {
 	return [
 		pc.bold("rendering"),
 		"",
-		'  node src/transports/cli/index.ts "<需求>" [options]',
+		'  pnpm start "<需求>" [options]',
 		"",
 		"选项",
 		"  --out <dir>     覆盖产物目录",

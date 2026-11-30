@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
 	contractFingerprint,
 	validateContractRegistry,
-} from "./skill-contracts";
+} from "./skill-contracts.ts";
 
 export const releasePointerSchema = z
 	.object({

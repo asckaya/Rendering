@@ -1,10 +1,17 @@
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { type Tokens, toCssVariables } from "../../core/design/design-tokens";
-import { entryOf, previewEntryOf, type Target } from "../../core/design/target";
-import { envelope, isCompleteDocument } from "./html";
-import type { PageState } from "./state";
+import {
+	type Tokens,
+	toCssVariables,
+} from "../../core/design/design-tokens.ts";
+import {
+	entryOf,
+	previewEntryOf,
+	type Target,
+} from "../../core/design/target.ts";
+import { envelope, isCompleteDocument } from "./html.ts";
+import type { PageState } from "./state.ts";
 
 export async function composePage(
 	state: PageState,

@@ -1,23 +1,23 @@
 import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { materializeModels } from "../core/agents/model-registry";
-import { fileConfigSchema } from "../core/config/config-schema";
-import type { RenderingConfig } from "../core/config/spec";
-import { taskOptionsSchema } from "../core/config/task-options";
-import type { QuestionForm } from "../core/run/questions";
+import { materializeModels } from "../core/agents/model-registry.ts";
+import { fileConfigSchema } from "../core/config/config-schema.ts";
+import type { RenderingConfig } from "../core/config/spec.ts";
+import { taskOptionsSchema } from "../core/config/task-options.ts";
+import type { QuestionForm } from "../core/run/questions.ts";
 import {
 	parseWorkflowSpec,
 	type WorkflowSpec,
-} from "../core/run/workflow-spec";
-import { loadContractRelease } from "../core/skills/contract-release";
-import { contractRegistrySchema } from "../core/skills/skill-contracts";
-import type { Skill } from "../core/skills/skill-registry";
-import { skillMetaSchema } from "../core/skills/skill-schema";
+} from "../core/run/workflow-spec.ts";
+import { loadContractRelease } from "../core/skills/contract-release.ts";
+import { contractRegistrySchema } from "../core/skills/skill-contracts.ts";
+import type { Skill } from "../core/skills/skill-registry.ts";
+import { skillMetaSchema } from "../core/skills/skill-schema.ts";
 import {
 	type ConversationMemory,
 	conversationMemorySchema,
-} from "./conversation-memory";
+} from "./conversation-memory.ts";
 
 const configSchema = fileConfigSchema
 	.extend({

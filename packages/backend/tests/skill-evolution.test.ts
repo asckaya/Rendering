@@ -11,22 +11,22 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
-import type { RenderingConfig } from "../src/core/config/spec";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import type { RenderingConfig } from "../src/core/config/spec.ts";
 import {
 	bindSkillOntology,
 	loadOntology,
 	matchOntology,
 	ontologyImpact,
-} from "../src/core/skills/skill-ontology";
+} from "../src/core/skills/skill-ontology.ts";
 import {
 	packageFiles,
 	snapshotEnterpriseSkills,
-} from "../src/core/skills/skill-package";
-import { loadSkillRoots } from "../src/core/skills/skill-registry";
-import type { Rendering } from "../src/services/rendering-service";
-import { createSkillEvolutionService } from "../src/services/skill-evolution-service";
-import { createSkillLibraryService } from "../src/services/skill-library-service";
+} from "../src/core/skills/skill-package.ts";
+import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
+import type { Rendering } from "../src/services/rendering-service.ts";
+import { createSkillEvolutionService } from "../src/services/skill-evolution-service.ts";
+import { createSkillLibraryService } from "../src/services/skill-library-service.ts";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -215,7 +215,7 @@ describe("save CEAir skills", () => {
 		const dir = join(root, "config/skills", base.name);
 		await writeFile(
 			join(dir, "SKILL.md"),
-			(await readFile(join(dir, "SKILL.md"), "utf8")) + "\nOther editor change",
+			`${await readFile(join(dir, "SKILL.md"), "utf8")}\nOther editor change`,
 		);
 		await expect(service.save(input)).rejects.toMatchObject({ status: 409 });
 		await symlink(
@@ -248,8 +248,8 @@ describe("save CEAir skills", () => {
 });
 it("routes ordinary pages from the full skill catalog without loading or interpreting the update ontology", async () => {
 	const { root, rendering } = await fixture();
-	const { pageWorkflow } = await import("../src/workflows/page");
-	const { resolveRules } = await import("../src/core/config/rule-resolver");
+	const { pageWorkflow } = await import("../src/workflows/page/index.ts");
+	const { resolveRules } = await import("../src/core/config/rule-resolver.ts");
 	const input = "帮我做个东航界面，对比各单位今年能花的钱和已花出去的钱";
 	await writeFile(
 		join(root, "config/ontology/ceair.yaml"),
@@ -273,7 +273,7 @@ it("routes ordinary pages from the full skill catalog without loading or interpr
 		runtime: {
 			id: "controlled-router",
 			async *run(
-				request: import("../src/core/agents/agent-runtime").AgentRequest,
+				request: import("../src/core/agents/agent-runtime.ts").AgentRequest,
 			) {
 				prompts.push(request.prompt);
 				const text = JSON.stringify({

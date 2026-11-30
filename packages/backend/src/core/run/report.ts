@@ -1,4 +1,4 @@
-import type { Finding, Level } from "./checks";
+import type { Finding, Level } from "./checks.ts";
 
 export interface Summary {
 	readonly pass: number;

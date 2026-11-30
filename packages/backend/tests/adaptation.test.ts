@@ -8,19 +8,19 @@ import {
 	orientationOf,
 	rotated,
 	selectProfiles,
-} from "../src/core/design/devices";
+} from "../src/core/design/devices.ts";
 import {
 	basisOf,
 	effectiveLevel,
 	loadItSpec,
-} from "../src/core/design/it-spec";
+} from "../src/core/design/it-spec.ts";
 import {
 	DEFAULT_TIERS,
 	loadTypeTiers,
 	rampPixels,
 	typeTokens,
-} from "../src/core/design/type-scale";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/design/type-scale.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 const ROOT = workspaceRoot();
 const dirs: string[] = [];

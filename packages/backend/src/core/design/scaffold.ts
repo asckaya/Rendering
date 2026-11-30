@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { UiKit } from "./integrations/types";
-import type { Target } from "./target";
+import type { UiKit } from "./integrations/types.ts";
+import type { Target } from "./target.ts";
 
 /**
  * Technical scaffold: only the minimum needed to run, with no design decisions.

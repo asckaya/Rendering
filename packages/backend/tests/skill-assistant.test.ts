@@ -5,17 +5,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
 	AgentRequest,
 	AgentRuntime,
-} from "../src/core/agents/agent-runtime";
-import type { RenderingConfig } from "../src/core/config/spec";
-import { snapshotEnterpriseSkills } from "../src/core/skills/skill-package";
-import { loadSkillRoots } from "../src/core/skills/skill-registry";
-import type { Rendering } from "../src/services/rendering-service";
+} from "../src/core/agents/agent-runtime.ts";
+import type { RenderingConfig } from "../src/core/config/spec.ts";
+import { snapshotEnterpriseSkills } from "../src/core/skills/skill-package.ts";
+import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
+import type { Rendering } from "../src/services/rendering-service.ts";
 import {
 	createSkillAssistantService,
 	skillUpdateIntent,
-} from "../src/services/skill-assistant-service";
-import { createSkillEvolutionService } from "../src/services/skill-evolution-service";
-import { createSkillLibraryService } from "../src/services/skill-library-service";
+} from "../src/services/skill-assistant-service.ts";
+import { createSkillEvolutionService } from "../src/services/skill-evolution-service.ts";
+import { createSkillLibraryService } from "../src/services/skill-library-service.ts";
 
 const folders: string[] = [];
 afterEach(async () => {
@@ -350,7 +350,7 @@ describe("automatic selection and rewriting", () => {
 			text: "更新财务 Skill 的金额口径",
 		});
 		if (result.kind !== "proposal") throw new Error("missing");
-		const manual = (await readFile(f.path, "utf8")) + "\nOther editor change";
+		const manual = `${await readFile(f.path, "utf8")}\nOther editor change`;
 		await writeFile(f.path, manual);
 		await expect(
 			f.assistant.apply({ id: result.proposal.id }),

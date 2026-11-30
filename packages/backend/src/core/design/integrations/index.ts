@@ -1,8 +1,8 @@
-import { figmaProvider } from "./figma";
-import { openDesignProvider } from "./opendesign";
-import { penpotProvider } from "./penpot";
-import type { DesignProvider } from "./types";
-import { resolveUiKit, UI_KITS } from "./ui-kits";
+import { figmaProvider } from "./figma.ts";
+import { openDesignProvider } from "./opendesign.ts";
+import { penpotProvider } from "./penpot.ts";
+import type { DesignProvider } from "./types.ts";
+import { resolveUiKit, UI_KITS } from "./ui-kits.ts";
 
 /**
  * External tool registry.
@@ -20,5 +20,5 @@ export function resolveDesignProvider(id: string): DesignProvider | undefined {
 	return DESIGN_PROVIDERS.find((provider) => provider.id === id);
 }
 
-export type { DesignProvider, UiKit } from "./types";
+export type { DesignProvider, UiKit } from "./types.ts";
 export { resolveUiKit, UI_KITS };

@@ -32,6 +32,7 @@ Rendering is a multi-expert AI design workbench: request → experts and skills 
 6. Modernisation starts with fewer duplicated states, implicit rules and architectural forks — not with adding libraries or upgrading everything blindly. Check official docs and installed types before choosing an API or version.
 7. Types come from domain contracts; external input is validated at boundaries. No `any`, double assertions, `@ts-ignore` or broad catches to dodge a contract problem.
 8. Code, comments and user-facing copy only explain current behaviour. Product UI uses names users understand; protocol and technical ids appear only when the user must judge them.
+9. Relative imports spell the full extension (`./config.ts`, `./dir/index.ts`). Node resolves ES modules itself and does no extension probing, so the CLI, scripts and tests run the TypeScript source directly; `allowImportingTsExtensions` in the package tsconfig keeps type checking in line. Do not reintroduce a resolve hook, a loader dependency or `.js`-style specifiers for this.
 
 ## Collaboration and change boundaries
 

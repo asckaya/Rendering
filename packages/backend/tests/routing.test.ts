@@ -6,16 +6,19 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	createJiraIssue,
 	type JiraConfig,
-} from "../src/core/integrations/jira";
+} from "../src/core/integrations/jira.ts";
 import {
 	loadRoutingPolicy,
 	type RoutingPolicy,
 	routeDemand,
-} from "../src/core/routing/demand-routing";
-import { deliverHandoff, handoffMarkdown } from "../src/core/routing/handoff";
-import { parseSkill } from "../src/core/skills/skill-registry";
-import { planSkills } from "../src/workflows/page/prompts";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/routing/demand-routing.ts";
+import {
+	deliverHandoff,
+	handoffMarkdown,
+} from "../src/core/routing/handoff.ts";
+import { parseSkill } from "../src/core/skills/skill-registry.ts";
+import { planSkills } from "../src/workflows/page/prompts.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 const ROOT = workspaceRoot();
 const dirs: string[] = [];

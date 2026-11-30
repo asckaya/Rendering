@@ -2,20 +2,20 @@ import { join } from "node:path";
 import type {
 	AgentRequest,
 	AgentRuntime,
-} from "../../core/agents/agent-runtime";
-import type { ExpertConfig } from "../../core/config/expert-config";
+} from "../../core/agents/agent-runtime.ts";
+import type { ExpertConfig } from "../../core/config/expert-config.ts";
 import {
 	type DesignSystem,
 	designSystemContext,
-} from "../../core/design/design-system";
+} from "../../core/design/design-system.ts";
 import {
 	describeTools,
 	requireDesignTools,
-} from "../../core/design/tools/design-tools";
-import type { StepEvent } from "../../core/run/event-bus";
-import { skillContractContext } from "../../core/skills/skill-contracts";
-import type { PageWorkflowOptions } from "./options";
-import type { Stage } from "./prompts";
+} from "../../core/design/tools/design-tools.ts";
+import type { StepEvent } from "../../core/run/event-bus.ts";
+import { skillContractContext } from "../../core/skills/skill-contracts.ts";
+import type { PageWorkflowOptions } from "./options.ts";
+import type { Stage } from "./prompts.ts";
 
 /** Soft stage contracts; scheduler budgets and durable human gates are separate concerns. */
 const HANDOFF_GUIDANCE: Readonly<Record<string, string>> = {

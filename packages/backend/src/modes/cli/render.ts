@@ -1,6 +1,6 @@
 import pc from "picocolors";
-import type { RenderingEvent } from "../../core/run/event-bus";
-import type { Report } from "../../core/run/report";
+import type { RenderingEvent } from "../../core/run/event-bus.ts";
+import type { Report } from "../../core/run/report.ts";
 
 /** Draw the event stream into terminal output. Plain on purpose, so it is obvious what is happening. */
 export function renderEvent(

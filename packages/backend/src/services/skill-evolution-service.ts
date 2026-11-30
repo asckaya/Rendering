@@ -9,14 +9,14 @@ import {
 	matchOntology,
 	ontologyImpact,
 	ontologyStages,
-} from "../core/skills/skill-ontology";
+} from "../core/skills/skill-ontology.ts";
 import {
 	packageFiles,
 	packageHash,
 	savePackage,
-} from "../core/skills/skill-package";
-import { parseSkill } from "../core/skills/skill-registry";
-import type { Rendering } from "./rendering-service";
+} from "../core/skills/skill-package.ts";
+import { parseSkill } from "../core/skills/skill-registry.ts";
+import type { Rendering } from "./rendering-service.ts";
 
 const name = z.string().regex(/^ceair-[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const saveSchema = z.object({

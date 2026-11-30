@@ -5,15 +5,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import type {
 	AgentRequest,
 	AgentRuntime,
-} from "../src/core/agents/agent-runtime";
-import type { ExpertConfig } from "../src/core/config/expert-config";
-import { loadDesignSystem } from "../src/core/design/design-system";
-import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
-import { runWorkflow } from "../src/core/run/workflow";
-import { parseWorkflowSpec } from "../src/core/run/workflow-spec";
-import type { Skill } from "../src/core/skills/skill-registry";
-import { pageWorkflow } from "../src/workflows/page/index";
-import { createRoleRequests } from "../src/workflows/page/role-requests";
+} from "../src/core/agents/agent-runtime.ts";
+import type { ExpertConfig } from "../src/core/config/expert-config.ts";
+import { loadDesignSystem } from "../src/core/design/design-system.ts";
+import {
+	createEventBus,
+	type RenderingEvent,
+} from "../src/core/run/event-bus.ts";
+import { runWorkflow } from "../src/core/run/workflow.ts";
+import { parseWorkflowSpec } from "../src/core/run/workflow-spec.ts";
+import type { Skill } from "../src/core/skills/skill-registry.ts";
+import { pageWorkflow } from "../src/workflows/page/index.ts";
+import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
 
 const skills: Skill[] = [
 	"visual-skill",

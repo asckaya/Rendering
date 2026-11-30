@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reviewFindings } from "../src/workflows/page/steps";
+import { reviewFindings } from "../src/workflows/page/steps.ts";
 
 describe("reviewFindings", () => {
 	it("turns must-fix lines into blocking findings and drops suggestions", () => {

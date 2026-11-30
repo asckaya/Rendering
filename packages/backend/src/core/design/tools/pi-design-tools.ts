@@ -1,9 +1,9 @@
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { z } from "zod";
-import { redact } from "../../../utils/redact";
-import { readAuth } from "../../infra/auth-storage";
-import type { DesignProvider } from "../integrations/types";
-import { designToolName, requireDesignTools } from "./design-tools";
+import { redact } from "../../../utils/redact.ts";
+import { readAuth } from "../../infra/auth-storage.ts";
+import type { DesignProvider } from "../integrations/types.ts";
+import { designToolName, requireDesignTools } from "./design-tools.ts";
 
 const argumentsSchema = z.object({ ref: z.string().trim().min(1) }).strict();
 

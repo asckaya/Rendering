@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { type SkillMeta, skillMetaSchema } from "./skill-schema";
+import { type SkillMeta, skillMetaSchema } from "./skill-schema.ts";
 
 export interface Skill {
 	readonly meta: SkillMeta;

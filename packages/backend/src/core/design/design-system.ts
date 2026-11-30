@@ -161,9 +161,9 @@ export function designSystemCss(system: DesignSystem): string {
  * task choice win where they overlap, so picking another palette still changes the result.
  */
 export function mergeDesignTokens(
-	base: import("./design-tokens").Tokens,
+	base: import("./design-tokens.ts").Tokens,
 	system: DesignSystem,
-): import("./design-tokens").Tokens {
+): import("./design-tokens.ts").Tokens {
 	return {
 		...base,
 		color: { ...system.tokens.color, ...base.color },

@@ -5,8 +5,8 @@ import {
 	authPath,
 	hasCredential,
 	setCredential,
-} from "../../core/infra/auth-storage";
-import { workspaceRoot } from "../../workspace-root";
+} from "../../core/infra/auth-storage.ts";
+import { workspaceRoot } from "../../workspace-root.ts";
 
 /**
  * Write provider credentials into auth.json (the same store pi uses).

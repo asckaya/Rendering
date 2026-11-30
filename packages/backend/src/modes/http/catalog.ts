@@ -1,6 +1,6 @@
-import type { ExpertConfig } from "../../core/config/expert-config";
-import type { ThemeDefinition } from "../../core/design/design-tokens";
-import type { Skill } from "../../core/skills/skill-registry";
+import type { ExpertConfig } from "../../core/config/expert-config.ts";
+import type { ThemeDefinition } from "../../core/design/design-tokens.ts";
+import type { Skill } from "../../core/skills/skill-registry.ts";
 
 /**
  * Catalog DTOs.

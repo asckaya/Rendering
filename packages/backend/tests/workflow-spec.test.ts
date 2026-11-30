@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fileConfigSchema } from "../src/core/config/config-schema";
+import { fileConfigSchema } from "../src/core/config/config-schema.ts";
 import {
 	activeSteps,
 	loadWorkflowSpec,
 	parseWorkflowSpec,
-} from "../src/core/run/workflow-spec";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/run/workflow-spec.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 const raw = `
 id: demo

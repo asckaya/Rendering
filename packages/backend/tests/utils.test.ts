@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { mimeOf } from "../src/utils/mime";
-import { redact } from "../src/utils/redact";
-import { createSerialQueue } from "../src/utils/serial";
+import { mimeOf } from "../src/utils/mime.ts";
+import { redact } from "../src/utils/redact.ts";
+import { createSerialQueue } from "../src/utils/serial.ts";
 
 describe("MIME", () => {
 	it("common artifact types are recognised", () => {

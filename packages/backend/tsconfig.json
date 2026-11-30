@@ -15,6 +15,7 @@
 		"noUnusedParameters": true,
 
 		"verbatimModuleSyntax": true,
+		"allowImportingTsExtensions": true,
 		"erasableSyntaxOnly": true,
 		"isolatedModules": true,
 		"resolveJsonModule": true,

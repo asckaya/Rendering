@@ -2,17 +2,17 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { AgentRuntime } from "../src/core/agents/agent-runtime";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
-import { resolveRules } from "../src/core/config/rule-resolver";
-import { resolveTheme } from "../src/core/design/design-tokens";
-import { resolveTarget } from "../src/core/design/target";
-import type { Finding } from "../src/core/run/checks";
-import { openLedger } from "../src/core/run/ledger";
-import { refine } from "../src/workflows/page/refine";
-import { repairFingerprint } from "../src/workflows/page/repair-fingerprint";
-import { createRoleRequests } from "../src/workflows/page/role-requests";
-import { initialPageState } from "../src/workflows/page/state";
+import type { AgentRuntime } from "../src/core/agents/agent-runtime.ts";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import { resolveRules } from "../src/core/config/rule-resolver.ts";
+import { resolveTheme } from "../src/core/design/design-tokens.ts";
+import { resolveTarget } from "../src/core/design/target.ts";
+import type { Finding } from "../src/core/run/checks.ts";
+import { openLedger } from "../src/core/run/ledger.ts";
+import { refine } from "../src/workflows/page/refine.ts";
+import { repairFingerprint } from "../src/workflows/page/repair-fingerprint.ts";
+import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
+import { initialPageState } from "../src/workflows/page/state.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {

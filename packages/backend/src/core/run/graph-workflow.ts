@@ -10,31 +10,31 @@ import {
 } from "@langchain/langgraph";
 import pLimit from "p-limit";
 import { z } from "zod";
-import { stableJson } from "../infra/stable-json";
-import { ExternalServiceError, RenderingError } from "./errors";
-import { graphPlan, type NodeOutput, stateChanges } from "./graph-state";
-import type { QuestionForm } from "./questions";
+import { stableJson } from "../infra/stable-json.ts";
+import { ExternalServiceError, RenderingError } from "./errors.ts";
+import { graphPlan, type NodeOutput, stateChanges } from "./graph-state.ts";
+import type { QuestionForm } from "./questions.ts";
 import {
 	createExecution,
 	executeStep,
 	type RunOptions,
 	type RunResult,
 	type Workflow,
-} from "./workflow";
-import type { Step } from "./workflow-step";
+} from "./workflow.ts";
+import type { Step } from "./workflow-step.ts";
 
 export class WorkflowPaused extends RenderingError {
 	readonly form: QuestionForm;
 	readonly preview:
 		| {
-				artifacts: readonly import("./artifacts").Artifact[];
+				artifacts: readonly import("./artifacts.ts").Artifact[];
 				directory?: string;
 		  }
 		| undefined;
 	constructor(
 		form: QuestionForm,
 		preview?: {
-			artifacts: readonly import("./artifacts").Artifact[];
+			artifacts: readonly import("./artifacts.ts").Artifact[];
 			directory?: string;
 		},
 	) {

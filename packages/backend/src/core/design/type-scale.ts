@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import type { FontScale, Tokens } from "./design-tokens";
+import type { FontScale, Tokens } from "./design-tokens.ts";
 
 /**
  * Type tiers.

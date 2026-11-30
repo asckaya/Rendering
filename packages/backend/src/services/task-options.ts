@@ -1,20 +1,23 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { PRODUCT_DIRS } from "../core/config/product-dirs";
-import type { RenderingConfig } from "../core/config/spec";
+import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
+import type { RenderingConfig } from "../core/config/spec.ts";
 import {
 	type TaskOptions,
 	taskOptionsSchema,
-} from "../core/config/task-options";
-import { THEMES } from "../core/design/design-tokens";
-import { DESIGN_PROVIDERS, UI_KITS } from "../core/design/integrations/index";
-import { TARGETS } from "../core/design/target";
-import type { Skill } from "../core/skills/skill-registry";
+} from "../core/config/task-options.ts";
+import { THEMES } from "../core/design/design-tokens.ts";
+import {
+	DESIGN_PROVIDERS,
+	UI_KITS,
+} from "../core/design/integrations/index.ts";
+import { TARGETS } from "../core/design/target.ts";
+import type { Skill } from "../core/skills/skill-registry.ts";
 
 export {
 	type TaskOptions,
 	taskOptionsSchema,
-} from "../core/config/task-options";
+} from "../core/config/task-options.ts";
 
 export class TaskOptionsError extends Error {}
 

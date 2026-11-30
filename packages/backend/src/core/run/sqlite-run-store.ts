@@ -1,14 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { compactDatabase } from "./database";
-import type { RenderingEvent } from "./event-bus";
+import { compactDatabase } from "./database.ts";
+import type { RenderingEvent } from "./event-bus.ts";
 import type {
 	ArtifactRecord,
 	RunRecord,
 	RunStatus,
 	RunStore,
 	RunSummary,
-} from "./run-store";
+} from "./run-store.ts";
 
 /**
  * Rows are validated rather than asserted: `node:sqlite` hands back plain records, and a schema

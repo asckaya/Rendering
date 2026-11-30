@@ -1,5 +1,9 @@
-import { ExternalServiceError } from "../../run/errors";
-import type { DesignFetchInput, DesignPayload, DesignProvider } from "./types";
+import { ExternalServiceError } from "../../run/errors.ts";
+import type {
+	DesignFetchInput,
+	DesignPayload,
+	DesignProvider,
+} from "./types.ts";
 
 const FIGMA_API = "https://api.figma.com";
 const TIMEOUT_MS = 20_000;

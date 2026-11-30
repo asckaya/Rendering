@@ -1,20 +1,20 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { composeDesignerPrompt } from "../src/core/agents/prompts/designer";
+import { composeDesignerPrompt } from "../src/core/agents/prompts/designer.ts";
 import {
 	designSystemCss,
 	listDesignSystems,
 	loadDesignSystem,
 	mergeDesignTokens,
-} from "../src/core/design/design-system";
-import { resolveTheme } from "../src/core/design/design-tokens";
+} from "../src/core/design/design-system.ts";
+import { resolveTheme } from "../src/core/design/design-tokens.ts";
 import {
 	loadTemplate,
 	loadTemplates,
 	parseTemplateSource,
 	pickTemplate,
-} from "../src/core/design/templates";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/design/templates.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 const ROOT = workspaceRoot();
 

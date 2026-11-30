@@ -4,19 +4,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../src/core/run/database";
-import { createEventBus, type RenderingEvent } from "../src/core/run/event-bus";
-import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
+import { openDatabase } from "../src/core/run/database.ts";
+import {
+	createEventBus,
+	type RenderingEvent,
+} from "../src/core/run/event-bus.ts";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import {
 	defineWorkflow,
 	type RunResult,
 	runWorkflow,
-} from "../src/core/run/workflow";
-import { step } from "../src/core/run/workflow-step";
-import { createArtifactService } from "../src/services/artifact-service";
-import { deliverRun, resetWorkspace } from "../src/services/run-delivery";
-import { initialPageState, type PageState } from "../src/workflows/page/state";
-import { fakeRuntime } from "./support/fake-runtime";
+} from "../src/core/run/workflow.ts";
+import { step } from "../src/core/run/workflow-step.ts";
+import { createArtifactService } from "../src/services/artifact-service.ts";
+import { deliverRun, resetWorkspace } from "../src/services/run-delivery.ts";
+import {
+	initialPageState,
+	type PageState,
+} from "../src/workflows/page/state.ts";
+import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const roots: string[] = [];
 const stores: SqliteRunStore[] = [];

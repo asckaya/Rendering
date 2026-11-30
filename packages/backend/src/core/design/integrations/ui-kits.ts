@@ -1,4 +1,4 @@
-import type { UiKit } from "./types";
+import type { UiKit } from "./types.ts";
 
 /**
  * UI-kit adapter: collapses the React / Vue / ArkTS component ecosystems into one catalog.

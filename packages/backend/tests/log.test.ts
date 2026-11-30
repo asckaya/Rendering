@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLogger } from "../src/utils/log";
+import { createLogger } from "../src/utils/log.ts";
 
 describe("logger", () => {
 	it("redacts secrets and honours the level", () => {

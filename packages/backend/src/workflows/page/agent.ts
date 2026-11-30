@@ -1,14 +1,14 @@
 import type {
 	AgentRequest,
 	AgentRuntime,
-} from "../../core/agents/agent-runtime";
+} from "../../core/agents/agent-runtime.ts";
 import {
 	type Answers,
 	parseQuestionForm,
 	QUESTION_GUIDANCE,
 	type QuestionForm,
 	renderAnswers,
-} from "../../core/run/questions";
+} from "../../core/run/questions.ts";
 
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
 export const WRITE_TOOLS = ["read", "write", "edit", "bash"] as const;

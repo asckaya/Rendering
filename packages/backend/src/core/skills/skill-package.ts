@@ -9,7 +9,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { parseSkill, type Skill } from "./skill-registry";
+import { parseSkill, type Skill } from "./skill-registry.ts";
 
 /** Read bytes without following links; skill updates never run downloaded scripts. */
 export async function packageFiles(dir: string): Promise<Map<string, Buffer>> {

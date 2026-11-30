@@ -4,24 +4,24 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
-import { loadConfig } from "../src/config";
-import { openDatabase } from "../src/core/run/database";
-import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
-import { parseWorkflowSpec } from "../src/core/run/workflow-spec";
-import { loadContractRelease } from "../src/core/skills/contract-release";
+import { loadConfig } from "../src/config.ts";
+import { openDatabase } from "../src/core/run/database.ts";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
+import { parseWorkflowSpec } from "../src/core/run/workflow-spec.ts";
+import { loadContractRelease } from "../src/core/skills/contract-release.ts";
 import {
 	assessBinding,
 	type ContractRegistry,
 	contractFingerprint,
 	skillContractContext,
 	validateContractRegistry,
-} from "../src/core/skills/skill-contracts";
-import { serve } from "../src/modes/http/index";
-import { createRendering } from "../src/services/rendering-service";
-import { freezeExecution, readJournal } from "../src/services/run-journal";
-import { createSkillContractService } from "../src/services/skill-contract-service";
-import { createRoleRequests } from "../src/workflows/page/role-requests";
-import { fakeRuntime } from "./support/fake-runtime";
+} from "../src/core/skills/skill-contracts.ts";
+import { serve } from "../src/modes/http/index.ts";
+import { createRendering } from "../src/services/rendering-service.ts";
+import { freezeExecution, readJournal } from "../src/services/run-journal.ts";
+import { createSkillContractService } from "../src/services/skill-contract-service.ts";
+import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
+import { fakeRuntime } from "./support/fake-runtime.ts";
 
 function present<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error("Missing fixture value");
@@ -483,7 +483,7 @@ describe("ontology-driven change assessment and atomic activation", () => {
 		};
 		// Derive the real memory shape through its boundary schema.
 		const { conversationMemorySchema } = await import(
-			"../src/services/conversation-memory"
+			"../src/services/conversation-memory.ts"
 		);
 		const validMemory = conversationMemorySchema.parse(memory);
 		const journal = await freezeExecution({

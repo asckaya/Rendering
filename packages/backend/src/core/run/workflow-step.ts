@@ -1,6 +1,6 @@
 import pLimit from "p-limit";
-import type { AgentRuntime } from "../agents/agent-runtime";
-import type { ResolvedRules } from "../config/rule-resolver";
+import type { AgentRuntime } from "../agents/agent-runtime.ts";
+import type { ResolvedRules } from "../config/rule-resolver.ts";
 
 /** Everything a step receives: input, mutable state, rules, runtime and event sink. */
 export interface StepContext<S> {
@@ -19,7 +19,7 @@ export interface StepContext<S> {
 		readonly text: string;
 	}) => void;
 	/** Arbitrary events, for steps that report structured information. */
-	readonly publish: (event: import("./event-bus").StepEvent) => void;
+	readonly publish: (event: import("./event-bus.ts").StepEvent) => void;
 }
 
 export interface Step<S> {

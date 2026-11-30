@@ -17,18 +17,18 @@ import type {
 } from "skills";
 import * as skillsSdk from "skills";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ExpertConfig } from "../src/core/config/expert-config";
+import type { ExpertConfig } from "../src/core/config/expert-config.ts";
 import {
 	MANAGED_SKILL_DIR,
 	PRODUCT_DIRS,
-} from "../src/core/config/product-dirs";
-import type { RenderingConfig } from "../src/core/config/spec";
-import { loadSkillRoots } from "../src/core/skills/skill-registry";
-import type { Rendering } from "../src/services/rendering-service";
+} from "../src/core/config/product-dirs.ts";
+import type { RenderingConfig } from "../src/core/config/spec.ts";
+import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
+import type { Rendering } from "../src/services/rendering-service.ts";
 import {
 	createSkillLibraryService,
 	type SkillLibraryService,
-} from "../src/services/skill-library-service";
+} from "../src/services/skill-library-service.ts";
 
 const directories: string[] = [];
 const services: SkillLibraryService[] = [];

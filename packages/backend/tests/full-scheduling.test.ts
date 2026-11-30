@@ -2,14 +2,14 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { AgentRequest } from "../src/core/agents/agent-runtime";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
-import type { RenderingConfig } from "../src/core/config/spec";
-import { openDatabase } from "../src/core/run/database";
-import type { RenderingEvent } from "../src/core/run/event-bus";
-import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
-import { createRendering } from "../src/services/rendering-service";
-import { workspaceRoot } from "../src/workspace-root";
+import type { AgentRequest } from "../src/core/agents/agent-runtime.ts";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import type { RenderingConfig } from "../src/core/config/spec.ts";
+import { openDatabase } from "../src/core/run/database.ts";
+import type { RenderingEvent } from "../src/core/run/event-bus.ts";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
+import { createRendering } from "../src/services/rendering-service.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 describe("complete configured scheduling and continuation", () => {
 	it("joins real parallel preparation, reschedules a visual amendment, accepts delivery and continues without repeating designers", async () => {

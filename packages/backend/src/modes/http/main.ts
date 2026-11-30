@@ -1,10 +1,10 @@
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { loadConfig } from "../../config";
-import { createLogger } from "../../utils/log";
-import { workspaceConfig } from "../../workspace-root";
-import { serve } from "./index";
+import { loadConfig } from "../../config.ts";
+import { createLogger } from "../../utils/log.ts";
+import { workspaceConfig } from "../../workspace-root.ts";
+import { serve } from "./index.ts";
 
 const log = createLogger("server");
 

@@ -2,15 +2,15 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config";
-import type { RenderingConfig } from "../src/core/config/spec";
-import * as browserChecks from "../src/core/infra/browser-checks";
-import { openDatabase } from "../src/core/run/database";
-import { RunCancelled } from "../src/core/run/errors";
-import type { RenderingEvent } from "../src/core/run/event-bus";
-import { SqliteRunStore } from "../src/core/run/sqlite-run-store";
-import { createRendering } from "../src/services/rendering-service";
-import { readJournal, saveJournal } from "../src/services/run-journal";
+import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import type { RenderingConfig } from "../src/core/config/spec.ts";
+import * as browserChecks from "../src/core/infra/browser-checks.ts";
+import { openDatabase } from "../src/core/run/database.ts";
+import { RunCancelled } from "../src/core/run/errors.ts";
+import type { RenderingEvent } from "../src/core/run/event-bus.ts";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
+import { createRendering } from "../src/services/rendering-service.ts";
+import { readJournal, saveJournal } from "../src/services/run-journal.ts";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {

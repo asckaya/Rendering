@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import type { Skill } from "./skill-registry";
+import type { Skill } from "./skill-registry.ts";
 
 export const ontologyStages = [
 	"discover",

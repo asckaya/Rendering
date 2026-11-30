@@ -1,4 +1,4 @@
-import type { RuleLayer } from "./rule-resolver";
+import type { RuleLayer } from "./rule-resolver.ts";
 
 /**
  * Default rule set: brand → project → strategy.

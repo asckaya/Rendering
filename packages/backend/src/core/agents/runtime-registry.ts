@@ -1,5 +1,5 @@
-import type { AgentRuntime } from "./agent-runtime";
-import type { ModelConfig } from "./model-registry";
+import type { AgentRuntime } from "./agent-runtime.ts";
+import type { ModelConfig } from "./model-registry.ts";
 
 /** Serializable runtime description: configuration files, HTTP requests and plugins can all pass it. */
 export interface RuntimeSpec {

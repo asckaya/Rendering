@@ -4,9 +4,9 @@ import {
 	drift,
 	fingerprint,
 	splitPrompt,
-} from "../src/core/agents/prompt-cache";
-import { stableDesignerPrefix } from "../src/core/agents/prompts/designer";
-import { PRODUCT_DIRS } from "../src/core/config/product-dirs";
+} from "../src/core/agents/prompt-cache.ts";
+import { stableDesignerPrefix } from "../src/core/agents/prompts/designer.ts";
+import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import {
 	converge,
 	critiqueFindings,
@@ -14,14 +14,14 @@ import {
 	PANEL_ROLES,
 	panelPrompt,
 	parseVerdict,
-} from "../src/core/run/critique";
+} from "../src/core/run/critique.ts";
 import {
 	missingAnswers,
 	parseQuestionForm,
 	renderAnswers,
 	stripQuestionForm,
-} from "../src/core/run/questions";
-import { workspaceRoot } from "../src/workspace-root";
+} from "../src/core/run/questions.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 
 const form = `<question-form id="discovery" title="快速对齐">
 { "questions": [
@@ -178,14 +178,14 @@ describe("stable prefix", () => {
 
 describe("clarification and caching inside the workflow", () => {
 	it("question, answer, advisor notes and a recorded prefix fingerprint", async () => {
-		const { pageWorkflow } = await import("../src/workflows/page/index");
-		const { runWorkflow } = await import("../src/core/run/workflow");
+		const { pageWorkflow } = await import("../src/workflows/page/index.ts");
+		const { runWorkflow } = await import("../src/core/run/workflow.ts");
 		const { DEFAULT_EXPERTS } = await import(
-			"../src/core/config/expert-config"
+			"../src/core/config/expert-config.ts"
 		);
-		const { loadSkills } = await import("../src/core/skills/skill-registry");
+		const { loadSkills } = await import("../src/core/skills/skill-registry.ts");
 		const { parseQuestionForm: parseForm } = await import(
-			"../src/core/run/questions"
+			"../src/core/run/questions.ts"
 		);
 
 		const form = parseForm(`<question-form id="discovery" title="快速对齐">
