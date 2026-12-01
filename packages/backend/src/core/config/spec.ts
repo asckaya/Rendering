@@ -7,7 +7,7 @@ import type { RuleLayer } from "./rule-resolver.ts";
 /**
  * Resolved run configuration: absolute paths and live instances only.
  *
- * It is the single application-layer input; the CLI, HTTP and the Electron main process
+ * It is the single application-layer input; the CLI and the HTTP adapter
  * each resolve their own configuration into this shape.
  */
 export interface RenderingConfig {
@@ -28,6 +28,10 @@ export interface RenderingConfig {
 	readonly workspaceRoot: string;
 	readonly keepWorkspace: boolean;
 	readonly maxRepairRounds: number;
+	/** Headless browsers this process may run at once. */
+	readonly browserConcurrency: number;
+	/** Runs that may execute at once; 0 disables the queue. */
+	readonly maxConcurrentRuns: number;
 	/** Colour mode. */
 	readonly themeMode: "light" | "dark" | "auto";
 	/** Design-system package id. */

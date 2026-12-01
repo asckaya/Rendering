@@ -18,7 +18,11 @@ import {
 } from "../src/core/skills/skill-contracts.ts";
 import { serve } from "../src/modes/http/index.ts";
 import { createRendering } from "../src/services/rendering-service.ts";
-import { freezeExecution, readJournal } from "../src/services/run-journal.ts";
+import {
+	freezeExecution,
+	readJournal,
+	saveJournal,
+} from "../src/services/run-journal.ts";
 import { createSkillContractService } from "../src/services/skill-contract-service.ts";
 import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
@@ -109,15 +113,14 @@ async function fixture() {
 		})),
 		runtime: fakeRuntime({}),
 	};
-	const rendering = await createRendering({
-		config,
-		store: new SqliteRunStore(openDatabase(config.databasePath)),
-	});
+	const store = new SqliteRunStore(openDatabase(config.databasePath));
+	const rendering = await createRendering({ config, store });
 	cleanup.push(() => rendering.close());
 	return {
 		root,
 		config,
 		rendering,
+		store,
 		service: createSkillContractService(rendering),
 	};
 }
@@ -473,7 +476,7 @@ describe("ontology-driven change assessment and atomic activation", () => {
 		await expect(loadContractRelease(root)).rejects.toThrow("损坏");
 	});
 	it("persists the original contract in a resumable run and gates selected skills", async () => {
-		const { root, config, rendering, service } = await fixture();
+		const { root, config, rendering, store, service } = await fixture();
 		const memory = {
 			version: 1 as const,
 			project: "pilot",
@@ -504,7 +507,15 @@ describe("ontology-driven change assessment and atomic activation", () => {
 			candidate: renamed(await baseline()),
 		});
 		await service.activate({ id: plan.id, revision: plan.revision });
-		expect((await readJournal(root, "contract-run"))?.contracts).toEqual(
+		store.create({
+			id: "contract-run",
+			project: "pilot",
+			workflow: "pilot",
+			input: "航班查询",
+			startedAt: Date.now(),
+		});
+		saveJournal(store, journal);
+		expect((await readJournal(store, "contract-run"))?.contracts).toEqual(
 			await baseline(),
 		);
 		expect(contractFingerprint(journal.contracts)).not.toBe(plan.revision);

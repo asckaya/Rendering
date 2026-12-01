@@ -120,6 +120,8 @@ async function configuration(): Promise<RenderingConfig> {
 		themeMode: "light",
 		designSystem: "eastern",
 		target: "static-html",
+		browserConcurrency: 1,
+		maxConcurrentRuns: 0,
 		timeoutMs: 60_000,
 		runtime: {
 			id: "must-not-call-model",
@@ -199,6 +201,7 @@ describe("real task control", () => {
 			{
 				id: run.id,
 				project: "demo",
+				userId: "default",
 				status: "running",
 				cancelRequested: false,
 			},
@@ -329,12 +332,25 @@ describe("HTTP subscription and run lifecycle", () => {
 		await expect.poll(() => control.executions).toBe(1);
 		await reader.cancel();
 		const active = (await (
-			await fetch(`${server.url}/runs/active`)
+			await fetch(`${server.url}/runs/active`, {
+				headers: { Authorization: `Bearer ${server.token}` },
+			})
 		).json()) as {
 			runs: ActiveRun[];
 		};
+		const session = (await (
+			await fetch(`${server.url}/session`, {
+				headers: { Authorization: `Bearer ${server.token}` },
+			})
+		).json()) as { user: { id: string } };
 		expect(active.runs).toEqual([
-			{ id, project: "demo", status: "running", cancelRequested: false },
+			{
+				id,
+				project: "demo",
+				userId: session.user.id,
+				status: "running",
+				cancelRequested: false,
+			},
 		]);
 		expect(
 			(await fetch(`${server.url}/runs/${id}/cancel`, { method: "POST" }))
@@ -352,13 +368,21 @@ describe("HTTP subscription and run lifecycle", () => {
 			.poll(
 				async () =>
 					(
-						(await (await fetch(`${server.url}/runs/${id}`)).json()) as {
+						(await (
+							await fetch(`${server.url}/runs/${id}`, {
+								headers: { Authorization: `Bearer ${server.token}` },
+							})
+						).json()) as {
 							record: RunRecord;
 						}
 					).record.status,
 			)
 			.toBe("cancelled");
-		const after = (await (await fetch(`${server.url}/runs/active`)).json()) as {
+		const after = (await (
+			await fetch(`${server.url}/runs/active`, {
+				headers: { Authorization: `Bearer ${server.token}` },
+			})
+		).json()) as {
 			runs: ActiveRun[];
 		};
 		expect(after.runs).toEqual([]);

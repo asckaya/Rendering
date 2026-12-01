@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { collect } from "../core/agents/agent-runtime.ts";
 import { createPiRuntime } from "../core/agents/pi-adapter.ts";
+import { statePaths } from "../core/run/state-paths.ts";
 import { loadContractRelease } from "../core/skills/contract-release.ts";
 import { contractFingerprint } from "../core/skills/skill-contracts.ts";
 import {
@@ -185,7 +186,7 @@ export function createSkillAssistantService(
 	contracts = createSkillContractService(rendering),
 ) {
 	const root = rendering.configuration().rootDir;
-	const drafts = join(root, ".rendering", "skill-edits");
+	const drafts = statePaths(root).skillDrafts;
 	async function context() {
 		const catalog = await evolution.catalog();
 		for (const skill of catalog.skills.filter((s) => s.editable)) {

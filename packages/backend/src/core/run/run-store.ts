@@ -1,4 +1,5 @@
 import type { RenderingEvent } from "./event-bus.ts";
+import type { Answers, QuestionForm } from "./questions.ts";
 
 export type RunStatus =
 	/** Queued: the project already has a run, waiting for the lock. */
@@ -20,6 +21,8 @@ export interface RunSummary {
 export interface RunRecord {
 	readonly id: string;
 	readonly project: string;
+	/** Owner id: one user's runs and projects are invisible to the others. */
+	readonly userId: string;
 	readonly workflow: string;
 	readonly input: string;
 	readonly status: RunStatus;
@@ -28,6 +31,12 @@ export interface RunRecord {
 	readonly durationMs: number | null;
 	readonly error: string | null;
 	readonly summary: RunSummary | null;
+}
+
+/** One stored event with its position in the run's stream, used for replay after a reconnect. */
+export interface StoredEvent {
+	readonly seq: number;
+	readonly event: RenderingEvent;
 }
 
 export interface ArtifactRecord {
@@ -47,32 +56,100 @@ export interface RunStore {
 	create(input: {
 		id: string;
 		project: string;
+		userId?: string;
 		workflow: string;
 		input: string;
 		startedAt: number;
 		/** Queued from the start because the project already had a run. */
 		status?: RunStatus;
 	}): void;
+	/** A process-wide slot is full: the run is waiting before any project work starts. */
+	markQueued(runId: string): void;
 	/** Queueing ended and the run really started. */
 	markRunning(runId: string): void;
 	pause(runId: string): void;
-	appendEvent(runId: string, event: RenderingEvent): void;
+	/** Append an event and return its position in the run, so a live stream can carry `id:`. */
+	appendEvent(runId: string, event: RenderingEvent): number;
+	/** Cheap counter for ids and progress; never loads the transcript. */
+	eventCount(runId: string): number;
 	addArtifacts(runId: string, artifacts: readonly ArtifactRecord[]): void;
 	finish(
 		runId: string,
 		input: { endedAt: number; durationMs: number; summary: RunSummary },
 	): void;
-	fail(runId: string, input: { endedAt: number; error: string }): void;
+	/** Returns false when the run already reached a terminal state; the transition happens once. */
+	fail(runId: string, input: { endedAt: number; error: string }): boolean;
 	/** User cancellation: separate from failed, so history distinguishes them at a glance. */
-	cancel(runId: string, input: { endedAt: number; error: string }): void;
-	list(limit: number, project?: string): readonly RunRecord[];
+	cancel(runId: string, input: { endedAt: number; error: string }): boolean;
+	list(
+		limit: number,
+		filter?: { readonly project?: string; readonly userId?: string },
+	): readonly RunRecord[];
+	/**
+	 * Runs a restarted worker may pick up: its own leased runs, plus paused runs whose owner
+	 * released the lease. Claiming is atomic, so two workers can never both take one.
+	 */
+	recoverable(owner: string, limit: number): readonly RunRecord[];
 	/** Number of runs in one project, for precise deletion. */
 	countByProject(project: string): number;
 	deleteByProject(project: string): number;
 	get(id: string): RunRecord | undefined;
 	events(id: string, limit?: number): readonly RenderingEvent[];
+	/** Events after `afterSeq`, for SSE replay and for a worker that took over a run. */
+	eventsSince(
+		id: string,
+		afterSeq: number,
+		limit?: number,
+	): readonly StoredEvent[];
 	artifacts(id: string): readonly ArtifactRecord[];
-	/** Keep only the most recent `keep` runs; returns how many were deleted. */
-	prune(keep: number): number;
+	/**
+	 * The execution snapshot of a run that paused or was interrupted. Opaque JSON: the journal
+	 * schema belongs to the application service, the store only guarantees one durable value.
+	 */
+	journal(id: string): unknown;
+	saveJournal(id: string, journal: unknown): void;
+	/** Import a snapshot from the file layout only when the row has none yet. */
+	importJournal(id: string, journal: unknown): boolean;
+	/** Resolves a preview host back to its owner; written when a project manifest is served. */
+	rememberPreview(key: string, userId: string, project: string): void;
+	previewOwner(key: string): { userId: string; project: string } | undefined;
 	close(): void;
+
+	/**
+	 * Take a run for this worker. Fails when another worker holds a live lease or when
+	 * the run's project is already executing somewhere else: project directories and
+	 * ledgers have one writer.
+	 */
+	/** The worker that currently holds the lease, if any. */
+	owner(runId: string): string | null;
+	claim(runId: string, owner: string, leaseMs: number, now: number): boolean;
+	/** Renew the lease and report a cancellation requested by another process. */
+	heartbeat(
+		runId: string,
+		owner: string,
+		leaseMs: number,
+		now: number,
+	): { readonly alive: boolean; readonly cancelRequested: boolean };
+	/** Drop ownership without changing the run's status (graceful shutdown). */
+	release(runId: string, owner: string): void;
+	/**
+	 * Mark runs whose owner stopped heartbeating as failed and return their ids.
+	 * `exceptOwner` is the caller's own id: a worker never reaps its own runs.
+	 * Ownerless runs older than `graceMs` are also failed when nothing live blocks their project.
+	 */
+	reapExpired(
+		now: number,
+		exceptOwner: string,
+		error: string,
+		graceMs: number,
+	): readonly string[];
+	/** The last question asked in this run, so any worker can validate an answer. */
+	lastQuestion(
+		runId: string,
+	): { readonly formId: string; readonly form: QuestionForm } | undefined;
+	/** An answer already recorded by another worker; the owning worker polls this. */
+	answerTo(runId: string, formId: string): Answers | undefined;
+	/** Cross-process cancellation: the owner polls this through its heartbeat. */
+	requestCancel(runId: string): void;
+	cancelRequested(runId: string): boolean;
 }

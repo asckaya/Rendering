@@ -9,6 +9,7 @@ import {
 	assertArtifactName,
 } from "../core/run/artifacts.ts";
 import type { RunStore } from "../core/run/run-store.ts";
+import { statePaths } from "../core/run/state-paths.ts";
 import { mimeOf } from "../utils/mime.ts";
 
 const snapshotSchema = z
@@ -54,8 +55,11 @@ export class ArtifactAccessError extends Error {
 		this.code = code;
 	}
 }
-export function projectPreviewKey(project: string) {
-	return createHash("sha256").update(project).digest("hex").slice(0, 32);
+export function projectPreviewKey(userId: string, project: string) {
+	return createHash("sha256")
+		.update(`${userId}\u0000${project}`)
+		.digest("hex")
+		.slice(0, 32);
 }
 /**
  * The entry document carries the feedback bridge, so a new server changes its bytes even though
@@ -170,7 +174,7 @@ export function createArtifactService(
 	config: Pick<RenderingConfig, "rootDir" | "workspaceRoot">,
 	store: RunStore,
 ) {
-	const runsRoot = join(config.rootDir, ".rendering", "runs");
+	const runsRoot = statePaths(config.rootDir).runs;
 	const runDir = (id: string) => {
 		validId(id);
 		return join(runsRoot, id);
@@ -308,17 +312,26 @@ export function createArtifactService(
 			);
 		return data;
 	}
-	function projectRoot(project: string) {
+	/** Each user owns a workspace subtree; the default user keeps the legacy location's projects. */
+	function projectRoot(project: string, userId = "default") {
 		if (!/^[\p{Letter}\p{Number}_-]+$/u.test(project))
 			throw new ArtifactAccessError("项目名称不合法", 400, "INVALID_PROJECT");
-		return join(config.workspaceRoot, project);
+		if (!/^[a-zA-Z0-9_-]{1,64}$/.test(userId))
+			throw new ArtifactAccessError("用户标识不合法", 400, "INVALID_USER");
+		return join(config.workspaceRoot, "users", userId, project);
 	}
-	async function projectMetadata(project: string) {
-		return readSnapshot(projectRoot(project));
+	async function projectMetadata(project: string, userId = "default") {
+		return readSnapshot(projectRoot(project, userId));
 	}
-	async function projectManifest(project: string): Promise<ArtifactManifest> {
-		const root = join(projectRoot(project), "artifacts");
-		const metadata = await projectMetadata(project);
+	async function projectManifest(
+		project: string,
+		userId = "default",
+	): Promise<ArtifactManifest> {
+		const root = join(projectRoot(project, userId), "artifacts");
+		const key = projectPreviewKey(userId, project);
+		// The preview host carries only the key, so remember who it belongs to before handing it out.
+		store.rememberPreview(key, userId, project);
+		const metadata = await projectMetadata(project, userId);
 		if (metadata) return runManifest(metadata.runId);
 		const artifacts: ArtifactInfo[] = [];
 		async function visit(directory: string, prefix: string) {
@@ -367,11 +380,15 @@ export function createArtifactService(
 		await visit(root, "");
 		return { available: true, artifacts, ...presentation(artifacts) };
 	}
-	async function readProject(project: string, name: string) {
-		const metadata = await projectMetadata(project);
+	async function readProject(
+		project: string,
+		name: string,
+		userId = "default",
+	) {
+		const metadata = await projectMetadata(project, userId);
 		if (metadata) return readRun(metadata.runId, name);
 		const { path } = await safeFile(
-			join(projectRoot(project), "artifacts"),
+			join(projectRoot(project, userId), "artifacts"),
 			name,
 		);
 		return readFile(path);
@@ -379,15 +396,9 @@ export function createArtifactService(
 	async function projectForKey(key: string) {
 		if (!/^[a-f0-9]{32}$/.test(key))
 			throw new ArtifactAccessError("预览标识不合法", 400, "INVALID_PREVIEW");
-		const entries = await readdir(config.workspaceRoot, {
-			withFileTypes: true,
-		});
-		const project = entries.find(
-			(entry) => entry.isDirectory() && projectPreviewKey(entry.name) === key,
-		);
-		if (!project)
-			throw new ArtifactAccessError("项目预览不存在", 404, "PROJECT_NOT_FOUND");
-		return project.name;
+		const owner = store.previewOwner(key);
+		if (owner) return { project: owner.project, userId: owner.userId };
+		throw new ArtifactAccessError("项目预览不存在", 404, "PROJECT_NOT_FOUND");
 	}
 	async function previewResource(host: string, file: string) {
 		const preview = (data: Buffer, name: string, immutable: boolean) => ({
@@ -398,13 +409,13 @@ export function createArtifactService(
 			immutable: previewIsImmutable(name, immutable),
 		});
 		if (host.startsWith("project-")) {
-			const project = await projectForKey(host.slice(8));
-			const metadata = await projectMetadata(project);
+			const { project, userId } = await projectForKey(host.slice(8));
+			const metadata = await projectMetadata(project, userId);
 			const name =
 				file === "page.html" || !metadata?.resourceRoot
 					? file
 					: `${metadata.resourceRoot}/${file}`;
-			return preview(await readProject(project, name), name, false);
+			return preview(await readProject(project, name, userId), name, false);
 		}
 		const manifest = await runManifest(host);
 		const directory = manifest.draftRevision

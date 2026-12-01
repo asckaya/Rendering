@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { join, normalize } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { mimeOf } from "../../utils/mime.ts";
 import type { Tokens } from "../design/design-tokens.ts";
 import {
@@ -823,12 +824,6 @@ async function evaluate<T>(
 	if (result.exceptionDetails)
 		throw new Error(result.exceptionDetails.text ?? "求值失败");
 	return result.result?.value as T;
-}
-
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => {
-		setTimeout(resolve, ms);
-	});
 }
 
 async function serve(

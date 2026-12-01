@@ -1,20 +1,19 @@
 # Backend development conventions
 
-This file lives in `packages/backend/` and adds domain, service, CLI and HTTP rules to the root [AGENTS.md](../../AGENTS.md). Product requirements live in the [client spec](../../design/ui-spec.md); API details in the root [README](../../README.md). Documents never replace the actual schema, service and test contracts.
+This file lives in `packages/backend/` and adds domain, service and HTTP rules to the root [AGENTS.md](../../AGENTS.md). Product requirements live in the [client spec](../../design/ui-spec.md); API details in the root [README](../../README.md). Documents never replace the actual schema, service and test contracts.
 
 ## Layers and composition
 
 | Layer | Owns | Does not own |
 | --- | --- | --- |
-| `src/core/` | domain types, invariants, ports, workflow execution and reusable primitives | UI state, HTTP responses, Electron windows |
+| `src/core/` | domain types, invariants, ports, workflow execution and reusable primitives | UI state, HTTP responses, browser windows |
 | `src/services/` | use-case composition, effective configuration, run control, settings, skill library and delivery transactions | duplicated protocol routes, front-end visual decisions |
-| `src/modes/cli/` | arguments, terminal rendering, user input and lifecycle | rewriting orchestration or storage rules |
-| `src/modes/http/` | request boundaries, auth, HTTP/SSE and error mapping | its own copy of business facts |
+| `src/modes/http/` | request boundaries, auth, HTTP/SSE, static client hosting and error mapping | its own copy of business facts |
 | runtime and external-tool adapters | implement the real ports and map third-party results into domain types | spreading third-party SDK types across the app |
 
-- CLI, HTTP and the embedded Electron entry compose the same services. Shared resource roots are injected once from the entry; configuration, skills, workflows and run directories are never guessed from package depth.
-- The backend never depends on `apps/desktop`. Cross-package access goes through explicit exports and public contracts, not long `../../../src` chains.
-- Every state has one owner. Persisted records, the active-run table and events are reconciled in services; clients, CLI and HTTP do not each infer the terminal state.
+- The HTTP entry composes the same services. Shared resource roots are injected once from the entry; configuration, skills, workflows and run directories are never guessed from package depth.
+- The backend never depends on `apps/web`. Cross-package access goes through explicit exports and public contracts, not long `../../../src` chains.
+- Every state has one owner. Persisted records, the active-run table and events are reconciled in services; clients and the HTTP adapter do not each infer the terminal state.
 - Multi-agent, configurable experts are not optional. Workflows may be fixed, dynamic, parallel, conditionally skipped or repairing; step counts are not a domain invariant.
 
 ## Contracts, errors and modernisation
@@ -31,7 +30,7 @@ This file lives in `packages/backend/` and adds domain, service, CLI and HTTP ru
 
 - Resolve and persist the effective configuration when a run starts; later settings, expert or skill changes only affect new runs. Task override merging is defined in one service and tested.
 - Locks and queues belong to services when a project shares a writable workspace. Queue positions come from the real queue; cancelling a queued or running item releases resources without lingering handles.
-- Domain events are the public contract shared by CLI, SSE and IPC. Transport wrappers, disconnects and client closes are not `run:done`; success is emitted only when the use case completes.
+- Domain events are the public contract shared by the SSE stream and the client. Transport wrappers, disconnects and client closes are not `run:done`; success is emitted only when the use case completes.
 - Step ids, execution attempts, parallel branches and terminal states must join accurately. Retries are not deduplicated by title; when the contract cannot express an attempt, extend the contract instead of guessing in the UI.
 - Failures and skips carry reasons; durations, tool data and progress report only what is actually available. Cache fingerprints are not hit rates, and token or cost figures are never invented.
 - Questions bind to a form id and accept answers only for a pending form on a controllable run; duplicate, late or wrong-run answers get explicit results. Answering later is a client collapse; only a domain skip continues the run.
@@ -76,6 +75,6 @@ Tests verify domain invariants and real boundaries, not a restatement of the imp
 - write or history failures never emitting success; A/B snapshot isolation, asset reads, ZIP bytes, path traversal and corrupt files;
 - skill source and install scope, name conflicts, warnings and partial failures, cancelling waits, directory refresh, reference protection and local modifications.
 
-Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `pnpm check` covers backend types, Biome, Vitest and Knip; run `pnpm desktop:build` when the desktop contract changes.
+Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `pnpm check` covers backend types, Biome, Vitest and Knip; run `pnpm web:build` when the client contract changes.
 
 Report official-API verification, unit/contract tests and real-model E2E separately. Real qwen low-reasoning E2E is deferred by the user and is never triggered automatically; when explicitly requested, record parameters, events, checks and the immutable delivery. Analyse the invariant and root cause when a test fails — do not turn red into green by adding a spare success path.

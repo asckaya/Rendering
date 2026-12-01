@@ -109,11 +109,6 @@ export {
 	readTasks,
 	updateTask,
 } from "./core/run/ledger.ts";
-export {
-	isProjectBusy,
-	ProjectBusyError,
-	withProjectLock,
-} from "./core/run/project-lock.ts";
 export type { Report, Summary } from "./core/run/report.ts";
 export {
 	buildReport,

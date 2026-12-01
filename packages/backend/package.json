@@ -3,7 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
-	"description": "Rendering domain core, application services, CLI and HTTP adapters",
+	"description": "Rendering domain core, application services and the HTTP adapter",
 	"engines": {
 		"node": ">=26.13.1"
 	},
@@ -22,13 +22,7 @@
 		}
 	},
 	"scripts": {
-		"start": "node dist/modes/http/main.mjs",
-		"demo": "node dist/modes/http/main.mjs --port 4310",
 		"serve": "node dist/modes/http/main.mjs",
-		"auth:set": "node src/modes/cli/auth.ts",
-		"clean": "node src/modes/cli/cleanup.ts",
-		"clean:runs": "node src/modes/cli/cleanup.ts --runs 5",
-		"clean:list": "node src/modes/cli/cleanup.ts --list",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check --config-path biome.json .",
 		"test": "vitest run",
@@ -39,25 +33,27 @@
 		"build": "tsdown"
 	},
 	"dependencies": {
-		"@earendil-works/pi-coding-agent": "^1.5.2",
+		"@earendil-works/pi-coding-agent": "^1.7.0",
 		"@langchain/langgraph": "^1.7.5",
 		"@langchain/langgraph-checkpoint": "^1.2.3",
+		"@polka/compression": "1.0.0-next.25",
 		"axe-core": "4.14.1",
 		"fflate": "^0.8.3",
 		"jira.js": "6.4.0",
 		"p-limit": "^7.3.3",
-		"picocolors": "^1.1.1",
-		"skills": "1.8.1",
+		"p-queue": "^10.0.0",
+		"sirv": "^3.0.2",
+		"skills": "1.9.1",
 		"yaml": "^2.9.1",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.7",
-		"@types/node": "^26.6.6",
-		"@vitest/coverage-v8": "^5.1.0",
-		"knip": "^6.45.1",
+		"@biomejs/biome": "^2.6.9",
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"knip": "^6.49.0",
 		"tsdown": "^0.23.7",
 		"typescript": "^7.0.2",
-		"vitest": "^5.1.0"
+		"vitest": "^5.1.2"
 	}
 }

@@ -1,6 +1,6 @@
 # Rendering
 
-A desktop design partner where a team of specialised agents turns a request into an inspectable, replayable delivery.
+A web design partner where a team of specialised agents turns a request into an inspectable, replayable delivery.
 
 You describe what you need, choose the delivery target, skills and constraints for this task, then watch real collaboration happen. Every round ends with an immutable snapshot — page, design tokens, checks, disagreements and a ZIP — that you can revisit, point at, and revise.
 
@@ -15,12 +15,10 @@ pnpm install
 ## Commands
 
 ```sh
-pnpm desktop          # Vite + Electron with the backend embedded
-pnpm desktop --demo   # isolated demo workspace, no model calls
-pnpm desktop:build    # brand assets, type check, renderer and embedded backend
-pnpm desktop:start    # start the built client
-pnpm ui               # browser renderer against the HTTP adapter
-pnpm serve            # HTTP adapter used by the browser renderer
+pnpm web              # Vite dev server for the web client
+pnpm serve:source     # server from TypeScript source (second terminal)
+pnpm web:build        # type check and production build of the web client
+pnpm serve            # built server; serves the API and apps/web/dist
 
 pnpm typecheck        # tsc across the workspace
 pnpm lint             # Biome
@@ -29,16 +27,16 @@ pnpm knip             # unused exports and files
 pnpm check            # typecheck + lint + test + knip
 ```
 
-Desktop runs the backend in-process with Electron's own Node.js, so no separate server is needed. The browser path uses the same application services through the HTTP adapter, with the same contracts.
+One server process serves the API, the SSE stream and the built client from `apps/web/dist`. Development runs Vite next to `pnpm serve:source`; production runs `pnpm serve` after `pnpm web:build`.
 
 ## Layout
 
 ```text
-apps/desktop/          React UI, Electron main/preload, desktop build
+apps/web/              React UI, browser client and its production build
 packages/backend/
   src/core/            domain contracts, ports, storage, skills, workflow primitives
   src/services/        run, settings, expert, skill-library and delivery use cases
-  src/modes/           CLI and HTTP adapters
+  src/modes/http/      HTTP adapter and server entry
   src/workflows/       configurable multi-expert workflows
   src/contracts.ts     browser-safe public contract entry
   tests/               backend and SDK contract tests
@@ -60,7 +58,7 @@ design/                UI spec, brand assets, task tracking
 
 Two skill sets stay apart on purpose: `config/skills/` holds the skills the product's experts use and is versioned with the product; `.agents/skills/` holds the skills for working on this repository and is restored locally from `skills-lock.json`.
 
-The desktop app composes application services through `@rendering/backend` and imports types and task schemas from `@rendering/backend/contracts`; it never reaches into backend internals. Shared resource roots are resolved once at the composition entry and passed down, so moving a package never moves user data.
+The web client talks to the server over HTTP and imports only browser-safe types and task schemas from `@rendering/backend/contracts`; it never reaches into backend internals. Shared resource roots are resolved once at the composition entry and passed down, so moving a package never moves user data.
 
 ## Product behaviour
 
@@ -103,9 +101,9 @@ The bundled model entry uses a loopback gateway as a portable example. Configure
 
 These directories are user data. Refactors and directory moves never clear history, credentials, projects or installed skills.
 
-## HTTP and IPC surface
+## HTTP surface
 
-Both transports expose the same use cases: REST resources plus an SSE stream, and RFC 9457 style problem bodies for errors.
+The server exposes REST resources plus an SSE stream, with RFC 9457 style problem bodies for errors.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -113,11 +111,13 @@ Both transports expose the same use cases: REST resources plus an SSE stream, an
 | `POST /runs` | start a run, responds with `text/event-stream` |
 | `GET /runs?limit=` | recent runs |
 | `GET /runs/{id}` | record plus events |
+| `GET /runs/{id}/events` | SSE replay from `Last-Event-ID` or `?since=` |
+| `GET /session`, `POST /users` | who the token belongs to; admin-only account creation |
 | `GET /artifacts/{name}` | delivery file with correct MIME |
 | `GET /experts`, `/skills`, `/workflows`, `/capabilities` | catalogs used by the client |
 | `POST /runs/{id}/cancel`, `POST /runs/{id}/answers` | run control and question answers |
 
-The service listens on `127.0.0.1` only; read endpoints are open to local processes, write endpoints require the service token. Event names (`run:*`, `step:*`, `agent:*`, `question:*`) are a public contract shared by CLI, SSE and IPC.
+The service listens on `127.0.0.1` by default and every endpoint except `/health` requires `Authorization: Bearer <token>`. A local install bootstraps its token from `/session`; a server issues one per person with `POST /users` and sets `RENDERING_ADMIN_TOKEN` for administration. Runs, projects and artifacts are scoped to the token's owner. `--workers N` starts a cluster; run ownership lives in SQLite leases, so any worker can serve a reconnect or a resume. Event names (`run:*`, `step:*`, `agent:*`, `question:*`) are a public contract shared by the SSE stream and the client.
 
 ## Design providers
 
@@ -135,7 +135,7 @@ The service listens on `127.0.0.1` only; read endpoints are open to local proces
 
 `pnpm check` covers types, Biome, Vitest and Knip. Delivery, settings, skill and workflow changes need meaningful contract tests; cross-layer changes need the path from UI through adapters to services and back.
 
-Visual work still needs a real Electron window: mouse, keyboard, wide and compact sizes, light and dark, plus reduced motion. Build success is not visual acceptance. Real-model end-to-end runs are scheduled explicitly and are never triggered by a build or a doc change.
+Visual work still needs a real browser at wide and compact sizes, light and dark, with mouse, keyboard and reduced motion. Build success is not visual acceptance. Real-model end-to-end runs are scheduled explicitly and are never triggered by a build or a doc change.
 
 ## Commit hooks and CI
 
@@ -143,7 +143,7 @@ Visual work still needs a real Electron window: mouse, keyboard, wide and compac
 
 For an existing checkout, run `pnpm prepare` once after pulling the hook setup: pnpm 12 can skip lifecycle scripts when a repeat install has nothing to change.
 
-GitHub Actions runs the same quality checks on pull requests to `main` and pushes to `main`, and builds the desktop renderer and embedded backend on Linux, macOS and Windows. CI uses frozen lockfile installs, a read-only token and SHA-pinned stable Actions; Dependabot proposes weekly Action updates. These jobs never run a real model or upload local screenshots or settings.
+GitHub Actions runs the same quality checks on pull requests to `main` and pushes to `main`, and builds the server and the web client on Linux, macOS and Windows. CI uses frozen lockfile installs, a read-only token and SHA-pinned stable Actions; Dependabot proposes weekly Action updates. These jobs never run a real model or upload local screenshots or settings.
 
 The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532) is recorded in `.github/rulesets/main.json`: only `asckaya` has a user-specific bypass for direct pushes. Other contributors need a pull request, a code-owner approval, resolved review threads and all four CI checks. GitHub stores the enforced ruleset separately; after changing the JSON, an administrator must also update the repository ruleset. Private repositories require a GitHub plan that supports rulesets.
 
@@ -155,4 +155,4 @@ The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532)
 - Configuration layers (principles / standards / checks): [config/README.md](config/README.md)
 - Workflow configuration: [config/workflows/README.md](config/workflows/README.md)
 - Bundled skill provenance: [config/skills/NOTICE.md](config/skills/NOTICE.md)
-- Repository rules: [AGENTS.md](AGENTS.md), [desktop](apps/desktop/AGENTS.md), [backend](packages/backend/AGENTS.md)
+- Repository rules: [AGENTS.md](AGENTS.md), [web client](apps/web/AGENTS.md), [backend](packages/backend/AGENTS.md)

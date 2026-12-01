@@ -19,6 +19,9 @@ import { loadExpertProfiles } from "./core/config/expert-profile.ts";
 import { PRODUCT_DIRS } from "./core/config/product-dirs.ts";
 import { DEFAULT_RULES } from "./core/config/rule-defaults.ts";
 import type { RenderingConfig } from "./core/config/spec.ts";
+import { defaultBrowserConcurrency } from "./core/infra/browser-pool.ts";
+import { defaultRunConcurrency } from "./core/run/run-scheduler.ts";
+import { statePaths } from "./core/run/state-paths.ts";
 
 const CONFIG_FILES = [
 	"rendering.config.ts",
@@ -53,7 +56,7 @@ export async function loadConfig(
 	let saved: Record<string, unknown> = {};
 	try {
 		saved = JSON.parse(
-			await readFile(join(options.root, ".rendering/settings.json"), "utf8"),
+			await readFile(statePaths(options.root).settings, "utf8"),
 		);
 		if (!saved || Array.isArray(saved) || typeof saved !== "object")
 			throw new Error("设置文件必须是对象");
@@ -103,6 +106,9 @@ export async function loadConfig(
 		workspaceRoot: absolute(base, resolved.workspaceRoot),
 		keepWorkspace: resolved.keepWorkspace,
 		maxRepairRounds: resolved.maxRepairRounds,
+		browserConcurrency:
+			resolved.browserConcurrency ?? defaultBrowserConcurrency(),
+		maxConcurrentRuns: resolved.maxConcurrentRuns ?? defaultRunConcurrency(),
 		...(resolved.designProvider === undefined
 			? {}
 			: { designProvider: resolved.designProvider }),
@@ -190,6 +196,12 @@ function applyEnv(config: MergedConfig): MergedConfig {
 			: {
 					thinkingLevel: env.RENDERING_THINKING as FileConfig["thinkingLevel"],
 				}),
+		...(env.RENDERING_BROWSERS === undefined
+			? {}
+			: { browserConcurrency: Number(env.RENDERING_BROWSERS) }),
+		...(env.RENDERING_RUNS === undefined
+			? {}
+			: { maxConcurrentRuns: Number(env.RENDERING_RUNS) }),
 	};
 }
 

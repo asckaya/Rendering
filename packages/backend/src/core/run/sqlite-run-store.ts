@@ -1,13 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { compactDatabase } from "./database.ts";
 import type { RenderingEvent } from "./event-bus.ts";
+import type { Answers, QuestionForm } from "./questions.ts";
 import type {
 	ArtifactRecord,
 	RunRecord,
 	RunStatus,
 	RunStore,
 	RunSummary,
+	StoredEvent,
 } from "./run-store.ts";
 
 /**
@@ -26,6 +27,7 @@ const RUN_STATUSES = [
 const runRow = z.object({
 	id: z.string(),
 	project: z.string(),
+	user_id: z.string(),
 	workflow: z.string(),
 	input: z.string(),
 	status: z.enum(RUN_STATUSES),
@@ -36,6 +38,9 @@ const runRow = z.object({
 	pass_count: z.number().nullable(),
 	warn_count: z.number().nullable(),
 	fail_count: z.number().nullable(),
+	owner: z.string().nullable(),
+	lease_until: z.number().nullable(),
+	cancel_requested: z.number(),
 });
 type RunRow = z.infer<typeof runRow>;
 
@@ -48,10 +53,25 @@ const artifactRow = z.object({
 const idRow = z.object({ id: z.string() });
 const countRow = z.object({ n: z.number() });
 const payloadRow = z.object({ payload: z.string() });
+const seqRow = z.object({ seq: z.number(), payload: z.string() });
+const cancelRow = z.object({ cancel_requested: z.number() });
+
+interface QuestionEvent {
+	readonly type: "question:asked";
+	readonly formId: string;
+	readonly form?: string;
+	readonly title: string;
+	readonly questions: QuestionForm["questions"];
+}
+
+interface AnswerEvent {
+	readonly type: "question:answered";
+	readonly formId: string;
+	readonly answers: Answers;
+}
 
 export class SqliteRunStore implements RunStore {
 	readonly #db: DatabaseSync;
-	readonly #seq = new Map<string, number>();
 
 	constructor(db: DatabaseSync) {
 		this.#db = db;
@@ -60,6 +80,7 @@ export class SqliteRunStore implements RunStore {
 	create(input: {
 		id: string;
 		project: string;
+		userId?: string;
 		workflow: string;
 		input: string;
 		startedAt: number;
@@ -67,35 +88,32 @@ export class SqliteRunStore implements RunStore {
 	}): void {
 		this.#db
 			.prepare(
-				"INSERT INTO runs (id, project, workflow, input, status, started_at) VALUES (?, ?, ?, ?, ?, ?)",
+				"INSERT INTO runs (id, project, user_id, workflow, input, status, started_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 			)
 			.run(
 				input.id,
 				input.project,
+				input.userId ?? "default",
 				input.workflow,
 				input.input,
 				input.status ?? "running",
 				input.startedAt,
 			);
-		this.#seq.set(input.id, 0);
 	}
 
-	appendEvent(runId: string, event: RenderingEvent): void {
-		const row = this.#seq.has(runId)
-			? undefined
-			: this.#db
-					.prepare(
-						"SELECT COALESCE(MAX(seq), -1) + 1 AS seq FROM events WHERE run_id = ?",
-					)
-					.get(runId);
-		const seq = this.#seq.get(runId) ?? Number(row?.seq ?? 0);
-		this.#seq.set(runId, seq + 1);
-
-		this.#db
-			.prepare(
-				"INSERT INTO events (run_id, seq, at, type, payload) VALUES (?, ?, ?, ?, ?)",
-			)
-			.run(runId, seq, Date.now(), event.type, JSON.stringify(event));
+	appendEvent(runId: string, event: RenderingEvent): number {
+		// Sequence is allocated by the database, never by a process cache: two workers can append
+		// to one run (recovery, cross-worker answers) and must not mint the same position.
+		const row = z.object({ seq: z.number() }).parse(
+			this.#db
+				.prepare(
+					`INSERT INTO events (run_id, seq, at, type, payload)
+						 VALUES (?, (SELECT COALESCE(MAX(seq), -1) + 1 FROM events WHERE run_id = ?), ?, ?, ?)
+						 RETURNING seq`,
+				)
+				.get(runId, runId, Date.now(), event.type, JSON.stringify(event)),
+		);
+		return row.seq;
 	}
 
 	addArtifacts(runId: string, artifacts: readonly ArtifactRecord[]): void {
@@ -121,6 +139,13 @@ export class SqliteRunStore implements RunStore {
 			.run(runId);
 	}
 
+	/** A run waiting for a process-wide slot: accepted, addressable, not executing yet. */
+	markQueued(runId: string): void {
+		this.#db
+			.prepare("UPDATE runs SET status = 'queued' WHERE id = ?")
+			.run(runId);
+	}
+
 	pause(runId: string): void {
 		this.#db
 			.prepare("UPDATE runs SET status = 'paused' WHERE id = ?")
@@ -134,7 +159,8 @@ export class SqliteRunStore implements RunStore {
 		this.#db
 			.prepare(
 				`UPDATE runs SET status = 'done', ended_at = ?, duration_ms = ?, ok = ?,
-         pass_count = ?, warn_count = ?, fail_count = ? WHERE id = ?`,
+         pass_count = ?, warn_count = ?, fail_count = ?
+         WHERE id = ? AND status NOT IN ('done', 'failed', 'cancelled')`,
 			)
 			.run(
 				input.endedAt,
@@ -147,37 +173,58 @@ export class SqliteRunStore implements RunStore {
 			);
 	}
 
-	fail(runId: string, input: { endedAt: number; error: string }): void {
+	fail(runId: string, input: { endedAt: number; error: string }): boolean {
 		// A finished run has a duration whatever the outcome; the transcript prints it instead of
 		// guessing from the status.
-		this.#db
+		const result = this.#db
 			.prepare(
-				"UPDATE runs SET status = 'failed', ended_at = ?, duration_ms = ? - started_at, error = ? WHERE id = ?",
+				"UPDATE runs SET status = 'failed', ended_at = ?, duration_ms = ? - started_at, error = ? WHERE id = ? AND status NOT IN ('done', 'failed', 'cancelled')",
 			)
 			.run(input.endedAt, input.endedAt, input.error, runId);
+		return Number(result.changes) > 0;
 	}
 
-	cancel(runId: string, input: { endedAt: number; error: string }): void {
+	cancel(runId: string, input: { endedAt: number; error: string }): boolean {
 		// A finished run has a duration whatever the outcome; the transcript prints it instead of
 		// guessing from the status.
-		this.#db
+		const result = this.#db
 			.prepare(
-				"UPDATE runs SET status = 'cancelled', ended_at = ?, duration_ms = ? - started_at, error = ? WHERE id = ?",
+				"UPDATE runs SET status = 'cancelled', ended_at = ?, duration_ms = ? - started_at, error = ? WHERE id = ? AND status NOT IN ('done', 'failed', 'cancelled')",
 			)
 			.run(input.endedAt, input.endedAt, input.error, runId);
+		return Number(result.changes) > 0;
 	}
 
-	list(limit: number, project?: string): readonly RunRecord[] {
-		const rows =
-			project === undefined
-				? this.#db
-						.prepare("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?")
-						.all(limit)
-				: this.#db
-						.prepare(
-							"SELECT * FROM runs WHERE project = ? ORDER BY started_at DESC LIMIT ?",
-						)
-						.all(project, limit);
+	list(
+		limit: number,
+		filter: { readonly project?: string; readonly userId?: string } = {},
+	): readonly RunRecord[] {
+		const clauses: string[] = [];
+		const values: (string | number)[] = [];
+		if (filter.project !== undefined) {
+			clauses.push("project = ?");
+			values.push(filter.project);
+		}
+		if (filter.userId !== undefined) {
+			clauses.push("user_id = ?");
+			values.push(filter.userId);
+		}
+		const where = clauses.length === 0 ? "" : `WHERE ${clauses.join(" AND ")}`;
+		const rows = this.#db
+			.prepare(`SELECT * FROM runs ${where} ORDER BY started_at DESC LIMIT ?`)
+			.all(...values, limit);
+		return runRow.array().parse(rows).map(toRecord);
+	}
+
+	recoverable(owner: string, limit: number): readonly RunRecord[] {
+		const rows = this.#db
+			.prepare(
+				`SELECT * FROM runs
+         WHERE status IN ('queued', 'running', 'paused')
+           AND (owner = ? OR (owner IS NULL AND status = 'paused'))
+         ORDER BY started_at DESC LIMIT ?`,
+			)
+			.all(owner, limit);
 		return runRow.array().parse(rows).map(toRecord);
 	}
 
@@ -216,6 +263,182 @@ export class SqliteRunStore implements RunStore {
 		return rows.map((row) => JSON.parse(row.payload) as RenderingEvent);
 	}
 
+	eventsSince(
+		id: string,
+		afterSeq: number,
+		limit = 1000,
+	): readonly StoredEvent[] {
+		const rows = seqRow
+			.array()
+			.parse(
+				this.#db
+					.prepare(
+						"SELECT seq, payload FROM events WHERE run_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?",
+					)
+					.all(id, afterSeq, limit),
+			);
+		return rows.map((row) => ({
+			seq: row.seq,
+			event: JSON.parse(row.payload) as RenderingEvent,
+		}));
+	}
+
+	owner(runId: string): string | null {
+		const row = this.#db
+			.prepare("SELECT owner FROM runs WHERE id = ?")
+			.get(runId) as { owner: string | null } | undefined;
+		return row?.owner ?? null;
+	}
+
+	claim(runId: string, owner: string, leaseMs: number, now: number): boolean {
+		const result = this.#db
+			.prepare(
+				`UPDATE runs SET owner = ?, lease_until = ?
+         WHERE id = ?
+           AND status IN ('queued', 'running', 'paused')
+           AND (owner IS NULL OR owner = ? OR lease_until < ?)
+           AND NOT EXISTS (
+             SELECT 1 FROM runs AS other
+             WHERE other.user_id = runs.user_id
+               AND other.project = runs.project
+               AND other.id <> runs.id
+               AND other.owner IS NOT NULL
+               AND other.lease_until >= ?
+               AND other.status IN ('queued', 'running', 'paused')
+           )`,
+			)
+			.run(owner, now + leaseMs, runId, owner, now, now);
+		return result.changes > 0;
+	}
+
+	heartbeat(
+		runId: string,
+		owner: string,
+		leaseMs: number,
+		now: number,
+	): { readonly alive: boolean; readonly cancelRequested: boolean } {
+		const result = this.#db
+			.prepare("UPDATE runs SET lease_until = ? WHERE id = ? AND owner = ?")
+			.run(now + leaseMs, runId, owner);
+		if (result.changes === 0) return { alive: false, cancelRequested: false };
+		const row = cancelRow.parse(
+			this.#db
+				.prepare("SELECT cancel_requested FROM runs WHERE id = ?")
+				.get(runId),
+		);
+		return { alive: true, cancelRequested: row.cancel_requested === 1 };
+	}
+
+	release(runId: string, owner: string): void {
+		this.#db
+			.prepare(
+				"UPDATE runs SET owner = NULL, lease_until = NULL WHERE id = ? AND owner = ?",
+			)
+			.run(runId, owner);
+	}
+
+	reapExpired(
+		now: number,
+		exceptOwner: string,
+		error: string,
+		graceMs: number,
+	): readonly string[] {
+		const reaped = idRow.array().parse(
+			this.#db
+				.prepare(
+					`UPDATE runs SET status = 'failed', ended_at = ?, error = ?,
+               owner = NULL, lease_until = NULL
+             WHERE status IN ('queued', 'running', 'paused')
+               AND owner IS NOT NULL AND owner <> ? AND lease_until < ?
+             RETURNING id`,
+				)
+				.all(now, error, exceptOwner, now),
+		);
+		// A worker killed between create() and claim() leaves an ownerless row that no heartbeat
+		// can ever recover. It is only an orphan when nothing live holds its project: otherwise it
+		// is a normal queued run waiting its turn.
+		const orphans = idRow.array().parse(
+			this.#db
+				.prepare(
+					`UPDATE runs SET status = 'failed', ended_at = ?, error = ?,
+               owner = NULL, lease_until = NULL
+             WHERE status IN ('queued', 'running')
+               AND owner IS NULL AND started_at < ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM runs AS live
+                 WHERE live.user_id = runs.user_id
+                   AND live.project = runs.project
+                   AND live.id <> runs.id
+                   AND (live.status = 'paused' OR (live.owner IS NOT NULL AND live.lease_until >= ?))
+               )
+             RETURNING id`,
+				)
+				.all(now, error, now - graceMs, now),
+		);
+		return [...reaped, ...orphans].map((row) => row.id);
+	}
+
+	lastQuestion(
+		runId: string,
+	): { readonly formId: string; readonly form: QuestionForm } | undefined {
+		const rows = payloadRow
+			.array()
+			.parse(
+				this.#db
+					.prepare(
+						"SELECT payload FROM events WHERE run_id = ? AND type = 'question:asked' ORDER BY seq DESC LIMIT 20",
+					)
+					.all(runId),
+			);
+		for (const row of rows) {
+			const event = JSON.parse(row.payload) as QuestionEvent;
+			if (event.form === undefined) continue;
+			return {
+				formId: event.formId,
+				form: {
+					id: event.form,
+					title: event.title,
+					questions: event.questions,
+				},
+			};
+		}
+		return undefined;
+	}
+
+	answerTo(runId: string, formId: string): Answers | undefined {
+		const rows = payloadRow
+			.array()
+			.parse(
+				this.#db
+					.prepare(
+						"SELECT payload FROM events WHERE run_id = ? AND type = 'question:answered' ORDER BY seq DESC LIMIT 20",
+					)
+					.all(runId),
+			);
+		for (const row of rows) {
+			const event = JSON.parse(row.payload) as AnswerEvent;
+			if (event.formId === formId) return event.answers;
+		}
+		return undefined;
+	}
+
+	requestCancel(runId: string): void {
+		this.#db
+			.prepare(
+				"UPDATE runs SET cancel_requested = 1 WHERE id = ? AND status IN ('queued', 'running', 'paused')",
+			)
+			.run(runId);
+	}
+
+	cancelRequested(runId: string): boolean {
+		const row = this.#db
+			.prepare("SELECT cancel_requested FROM runs WHERE id = ?")
+			.get(runId);
+		return row === undefined
+			? false
+			: cancelRow.parse(row).cancel_requested === 1;
+	}
+
 	artifacts(id: string): readonly ArtifactRecord[] {
 		return artifactRow
 			.array()
@@ -228,21 +451,63 @@ export class SqliteRunStore implements RunStore {
 			);
 	}
 
-	prune(keep: number): number {
-		const stale = idRow
-			.array()
+	journal(id: string): unknown {
+		return this.#journal(id);
+	}
+
+	saveJournal(id: string, journal: unknown): void {
+		const result = this.#db
+			.prepare("UPDATE runs SET journal = ? WHERE id = ?")
+			.run(JSON.stringify(journal), id);
+		if (Number(result.changes) === 0)
+			throw new Error(`任务 ${id} 不存在，无法保存执行快照`);
+	}
+
+	eventCount(runId: string): number {
+		const row = z
+			.object({ count: z.number() })
 			.parse(
 				this.#db
-					.prepare(
-						"SELECT id FROM runs ORDER BY started_at DESC LIMIT -1 OFFSET ?",
-					)
-					.all(keep),
+					.prepare("SELECT COUNT(*) AS count FROM events WHERE run_id = ?")
+					.get(runId),
 			);
+		return row.count;
+	}
 
-		const remove = this.#db.prepare("DELETE FROM runs WHERE id = ?");
-		for (const row of stale) remove.run(row.id);
-		if (stale.length > 0) compactDatabase(this.#db);
-		return stale.length;
+	rememberPreview(key: string, userId: string, project: string): void {
+		this.#db
+			.prepare(
+				"INSERT INTO preview_keys (key, user_id, project, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET user_id = excluded.user_id, project = excluded.project",
+			)
+			.run(key, userId, project, Date.now());
+	}
+
+	previewOwner(key: string): { userId: string; project: string } | undefined {
+		const row = z
+			.object({ user_id: z.string(), project: z.string() })
+			.optional()
+			.parse(
+				this.#db
+					.prepare("SELECT user_id, project FROM preview_keys WHERE key = ?")
+					.get(key),
+			);
+		return row ? { userId: row.user_id, project: row.project } : undefined;
+	}
+
+	importJournal(id: string, journal: unknown): boolean {
+		const result = this.#db
+			.prepare("UPDATE runs SET journal = ? WHERE id = ? AND journal IS NULL")
+			.run(JSON.stringify(journal), id);
+		return Number(result.changes) > 0;
+	}
+
+	#journal(id: string): unknown {
+		const row = z
+			.object({ journal: z.string().nullable() })
+			.optional()
+			.parse(this.#db.prepare("SELECT journal FROM runs WHERE id = ?").get(id));
+		if (row === undefined || row.journal === null) return undefined;
+		return JSON.parse(row.journal);
 	}
 
 	close(): void {
@@ -263,6 +528,7 @@ function toRecord(row: RunRow): RunRecord {
 	return {
 		id: row.id,
 		project: row.project,
+		userId: row.user_id,
 		workflow: row.workflow,
 		input: row.input,
 		status: row.status,

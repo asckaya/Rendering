@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { materializeModels } from "../core/agents/model-registry.ts";
@@ -6,6 +6,8 @@ import { fileConfigSchema } from "../core/config/config-schema.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
 import { taskOptionsSchema } from "../core/config/task-options.ts";
 import type { QuestionForm } from "../core/run/questions.ts";
+import type { RunStore } from "../core/run/run-store.ts";
+import { statePaths } from "../core/run/state-paths.ts";
 import {
 	parseWorkflowSpec,
 	type WorkflowSpec,
@@ -18,6 +20,9 @@ import {
 	type ConversationMemory,
 	conversationMemorySchema,
 } from "./conversation-memory.ts";
+
+/** The configuration that survives a restart: everything except the live runtime object. */
+export type SavedConfig = z.infer<typeof configSchema>;
 
 const configSchema = fileConfigSchema
 	.extend({
@@ -91,26 +96,61 @@ const journalSchema = z.object({
 export type RunJournal = Omit<z.infer<typeof journalSchema>, "form"> & {
 	form?: QuestionForm | undefined;
 };
-function journalPath(root: string, id: string) {
-	return join(root, ".rendering", "runs", id, "execution.json");
+/**
+ * Journals now live in the run row: one durable store instead of a file beside a database that
+ * already records the same run. The file helpers remain for the one-time import below.
+ */
+/** A saved run's configuration over today's; fields added after that run keep today's value. */
+export function resumeConfig(
+	current: RenderingConfig,
+	saved: SavedConfig,
+): RenderingConfig {
+	return {
+		...current,
+		...saved,
+		browserConcurrency: saved.browserConcurrency ?? current.browserConcurrency,
+		maxConcurrentRuns: saved.maxConcurrentRuns ?? current.maxConcurrentRuns,
+		runtime: current.runtime,
+	};
 }
-export async function saveJournal(root: string, journal: RunJournal) {
-	const path = journalPath(root, journal.id);
-	await mkdir(join(path, ".."), { recursive: true, mode: 0o700 });
-	await writeFile(`${path}.tmp`, JSON.stringify(journal), { mode: 0o600 });
-	await rename(`${path}.tmp`, path);
+
+export function saveJournal(store: RunStore, journal: RunJournal): void {
+	store.saveJournal(journal.id, journal);
 }
-export async function readJournal(
-	root: string,
+export function readJournal(
+	store: RunStore,
 	id: string,
-): Promise<RunJournal | undefined> {
+): RunJournal | undefined {
+	const value = store.journal(id);
+	return value === undefined ? undefined : journalSchema.parse(value);
+}
+/**
+ * Runs created before the column existed left `execution.json` on disk. Import each file once,
+ * never overwriting a value another worker already wrote, then keep the file as `.imported`.
+ */
+export async function importJournals(
+	root: string,
+	store: RunStore,
+): Promise<void> {
+	const paths = statePaths(root);
+	let ids: string[];
 	try {
-		return journalSchema.parse(
-			JSON.parse(await readFile(journalPath(root, id), "utf8")),
-		);
+		ids = await readdir(paths.runs);
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
 		throw error;
+	}
+	for (const id of ids) {
+		const path = paths.journal(id);
+		let text: string;
+		try {
+			text = await readFile(path, "utf8");
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+			throw error;
+		}
+		store.importJournal(id, journalSchema.parse(JSON.parse(text)));
+		await rename(path, `${path}.imported`);
 	}
 }
 export async function freezeExecution(input: {
@@ -127,7 +167,7 @@ export async function freezeExecution(input: {
 }): Promise<RunJournal> {
 	const { config, id, spec } = input;
 	const contracts = await loadContractRelease(config.rootDir);
-	const assetRoot = join(config.rootDir, ".rendering", "runs", id, "context");
+	const assetRoot = statePaths(config.rootDir).context(id);
 	await mkdir(assetRoot, { recursive: true, mode: 0o700 });
 	for (const name of [
 		"ontology",
@@ -193,7 +233,6 @@ export async function freezeExecution(input: {
 		resume: false,
 		memory: input.memory,
 	};
-	await saveJournal(config.rootDir, journal);
 	return journal;
 }
 export function restoredSpec(journal: RunJournal) {

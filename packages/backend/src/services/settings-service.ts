@@ -18,6 +18,7 @@ import {
 } from "../core/design/integrations/index.ts";
 import { TARGETS } from "../core/design/target.ts";
 import { hasCredential, setCredential } from "../core/infra/auth-storage.ts";
+import { statePaths } from "../core/run/state-paths.ts";
 import {
 	loadWorkflowSpec,
 	loadWorkflowSpecs,
@@ -365,9 +366,9 @@ export function createSettingsService(rendering: Rendering) {
 					}),
 					overrides: { ...settings, ...cleared },
 				});
-				const path = join(config.rootDir, ".rendering/settings.json");
+				const path = statePaths(config.rootDir).settings;
 				const temporary = `${path}.tmp`;
-				await mkdir(join(config.rootDir, ".rendering"), { recursive: true });
+				await mkdir(statePaths(config.rootDir).root, { recursive: true });
 				const persisted = {
 					...settings,
 					...Object.fromEntries(

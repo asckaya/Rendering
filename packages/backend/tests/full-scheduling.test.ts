@@ -49,6 +49,8 @@ describe("complete configured scheduling and continuation", () => {
 			themeMode: "light",
 			designSystem: "eastern",
 			target: "static-html",
+			browserConcurrency: 1,
+			maxConcurrentRuns: 0,
 			timeoutMs: 10000,
 			runtime: {
 				id: "controlled-integration",

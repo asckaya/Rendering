@@ -1,0 +1,474 @@
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { api, stream } from './api';
+import { demoQuestion, demoRun } from './demo';
+import i18n from './i18n';
+import type {
+  ActiveRun,
+  ComposerActivity,
+  RenderingEvent,
+  RunRecord,
+  RunView,
+  StreamEvent,
+  TaskOptions,
+} from './types';
+export interface SendLifecycle {
+  pending: (clientId: string) => void;
+  accepted: (id: string, clientId: string) => void;
+  rejected: (clientId: string) => void;
+}
+
+function message(reason: unknown) {
+  return reason instanceof Error ? reason.message : String(reason);
+}
+/**
+ * Deltas of one step arrive dozens of times a second. The transcript only concatenates their text,
+ * so adjacent deltas of the same step collapse into one event: streaming costs one string instead
+ * of thousands of objects per step.
+ */
+function appendEvents(
+  events: readonly RenderingEvent[],
+  additions: readonly RenderingEvent[],
+): RenderingEvent[] {
+  const next = [...events];
+  for (const event of additions) {
+    const last = next.at(-1);
+    if (event.type === 'agent:delta' && last?.type === 'agent:delta' && last.step === event.step)
+      next[next.length - 1] = { ...last, text: last.text + event.text };
+    else next.push(event);
+  }
+  return next;
+}
+function retainText(previous: RunView | undefined, next: RunView): RunView {
+  const deltas = previous?.events.filter((event) => event.type === 'agent:delta') ?? [];
+  return deltas.length ? { ...next, events: appendEvents(next.events, deltas) } : next;
+}
+function isTerminal(status: RunRecord['status']) {
+  return status !== 'running' && status !== 'queued';
+}
+export function useRendering() {
+  const [records, setRecords] = useState<RunRecord[]>([]);
+  const [views, setViews] = useState<Record<string, RunView>>({
+    [demoRun.record.id]: demoRun,
+    [demoQuestion.record.id]: demoQuestion,
+  });
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    new URLSearchParams(location.search).get('demo') === '1' ? demoRun.record.id : null,
+  );
+  const selected = useRef(selectedId);
+  const [connected, setConnected] = useState(false);
+  const [connectionError, setConnectionError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [runtimeRuns, setRuntimeRuns] = useState<ActiveRun[]>([]);
+  const [cancellingIds, setCancellingIds] = useState<string[]>([]);
+  const [historyLimit, setHistoryLimit] = useState(100);
+  function setError(value: string, id = selected.current) {
+    setErrors((previous) => ({ ...previous, [id ?? 'home']: value }));
+  }
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [activeIds, setActiveIds] = useState<string[]>([]);
+  const controllers = useRef(new Map<string, { id: string; controller: AbortController }>());
+  const selectionVersion = useRef(0);
+  // Tokens arrive dozens of times a second: buffer them and commit once per frame.
+  const deltaBuffer = useRef(new Map<string, RenderingEvent[]>());
+  const deltaFrame = useRef<number | null>(null);
+  const flushDeltas = useCallback((urgent = false) => {
+    if (deltaFrame.current !== null) {
+      cancelAnimationFrame(deltaFrame.current);
+      deltaFrame.current = null;
+    }
+    const buffered = deltaBuffer.current;
+    if (buffered.size === 0) return;
+    deltaBuffer.current = new Map();
+    const apply = () =>
+      setViews((previous) => {
+        let next = previous;
+        for (const [id, events] of buffered) {
+          const view = next[id];
+          if (!view) continue;
+          next = { ...next, [id]: { ...view, events: appendEvents(view.events, events) } };
+        }
+        return next;
+      });
+    // A state transition is interruptible, so typing stays responsive while text streams in.
+    if (urgent) apply();
+    else startTransition(apply);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const health = await api.health();
+      if (!health.ok) throw new Error(i18n.t('errors.unavailable'));
+      setConnected(true);
+      setConnectionError('');
+      const [next, live] = await Promise.all([api.runs(historyLimit), api.active()]);
+      setRecords(next);
+      setRuntimeRuns(live);
+      setCancellingIds((previous) => previous.filter((id) => live.some((run) => run.id === id)));
+      const active = new Set([...controllers.current.values()].map((entry) => entry.id));
+      const ids = new Set(live.map((record) => record.id));
+      if (selected.current && !selected.current.startsWith('demo-')) ids.add(selected.current);
+      const results = await Promise.allSettled(
+        [...ids].filter((id) => !active.has(id)).map((id) => api.run(id)),
+      );
+      const loaded = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : [],
+      );
+      const failed = results.filter((result) => result.status === 'rejected');
+      if (failed.length)
+        setConnectionError(
+          i18n.t('errors.syncFailed', {
+            count: failed.length,
+            list: failed.map((result) => message(result.reason)).join('; '),
+          }),
+        );
+      if (loaded.length || ids.size)
+        setViews((previous) => {
+          const updated = { ...previous };
+          for (const view of loaded)
+            updated[view.record.id] = retainText(previous[view.record.id], view);
+          // Transcripts of runs nobody is watching are re-read on selection; keep only their record.
+          for (const [id, view] of Object.entries(updated))
+            if (
+              !ids.has(id) &&
+              id !== selected.current &&
+              !id.startsWith('demo-') &&
+              view.events.length > 0 &&
+              isTerminal(view.record.status)
+            )
+              updated[id] = { ...view, events: [] };
+          return updated;
+        });
+      return true;
+    } catch (reason) {
+      setConnected(false);
+      setConnectionError(message(reason));
+      return false;
+    } finally {
+      setInitialLoading(false);
+    }
+  }, [historyLimit]);
+
+  useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      await refresh();
+      if (!disposed) timer = setTimeout(() => void poll(), document.hidden ? 12000 : 5000);
+    };
+    void poll();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
+  }, [refresh]);
+  useEffect(
+    () => () => {
+      for (const entry of controllers.current.values()) entry.controller.abort();
+      if (deltaFrame.current !== null) cancelAnimationFrame(deltaFrame.current);
+      deltaFrame.current = null;
+      deltaBuffer.current.clear();
+    },
+    [],
+  );
+
+  const select = async (id: string | null) => {
+    const version = ++selectionVersion.current;
+    selected.current = id;
+    setSelectedId(id);
+    setError('');
+    if (
+      !id ||
+      id.startsWith('demo-') ||
+      [...controllers.current.values()].some((entry) => entry.id === id)
+    ) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const view = await api.run(id);
+      setViews((previous) => ({ ...previous, [id]: retainText(previous[id], view) }));
+    } catch (reason) {
+      if (selectionVersion.current === version) setError(message(reason));
+    } finally {
+      if (selectionVersion.current === version) setLoading(false);
+    }
+  };
+
+  async function send(
+    input: string,
+    project: string,
+    lifecycle?: SendLifecycle,
+    options: TaskOptions = {},
+  ) {
+    if (!connected) {
+      setError(i18n.t('errors.unavailableHint'));
+      return;
+    }
+    const controller = new AbortController();
+    const previousSelection = selected.current;
+    const clientId = crypto.randomUUID();
+    let id: string = clientId;
+    const startedAt = Date.now();
+    const record: RunRecord = {
+      id,
+      input,
+      project,
+      userId: 'default',
+      workflow: options.workflow ?? '',
+      status: 'running',
+      startedAt,
+      endedAt: null,
+      durationMs: null,
+      error: null,
+      summary: null,
+    };
+    controllers.current.set(clientId, { id, controller });
+    setActiveIds((previous) => [...previous, id]);
+    setViews((previous) => ({ ...previous, [id]: { record, events: [] } }));
+    lifecycle?.pending(clientId);
+    selected.current = id;
+    setSelectedId(id);
+    selectionVersion.current++;
+    setLoading(false);
+    setError('');
+    const onEvent = (event: StreamEvent) => {
+      if (controller.signal.aborted) return;
+      if (event.type === 'run:id') {
+        id = event.id;
+        lifecycle?.accepted(id, clientId);
+        const entry = controllers.current.get(clientId);
+        if (entry) entry.id = id;
+        setActiveIds((previous) => previous.map((key) => (key === clientId ? id : key)));
+        setViews((previous) => {
+          const next = {
+            ...previous,
+            [id]: { record: { ...record, id }, events: previous[clientId]?.events ?? [] },
+          };
+          delete next[clientId];
+          return next;
+        });
+        if (selected.current === clientId) {
+          selected.current = id;
+          setSelectedId(id);
+        }
+        setRecords((previous) => [
+          { ...record, id },
+          ...previous.filter((item) => item.id !== clientId && item.id !== id),
+        ]);
+        void api
+          .run(id)
+          .then((actual) =>
+            setViews((previous) => {
+              const view = previous[actual.record.id];
+              return view
+                ? {
+                    ...previous,
+                    [actual.record.id]: {
+                      ...view,
+                      record: { ...view.record, workflow: actual.record.workflow },
+                      ...(actual.conversation ? { conversation: actual.conversation } : {}),
+                    },
+                  }
+                : previous;
+            }),
+          )
+          .catch((reason) => setError(message(reason), id));
+        return;
+      }
+      if (event.type === 'result') return;
+      if (event.type === 'agent:delta') {
+        const queued = deltaBuffer.current.get(id) ?? [];
+        queued.push(event);
+        deltaBuffer.current.set(id, queued);
+        if (deltaFrame.current === null)
+          deltaFrame.current = requestAnimationFrame(() => flushDeltas());
+        return;
+      }
+      // Anything that changes run state must see the text that arrived before it.
+      flushDeltas(true);
+      setViews((previous) => {
+        const view = previous[id];
+        if (!view) return previous;
+        const status =
+          event.type === 'run:paused'
+            ? 'paused'
+            : event.type === 'run:resumed'
+              ? 'running'
+              : event.type === 'run:done'
+                ? 'done'
+                : event.type === 'run:cancelled'
+                  ? 'cancelled'
+                  : event.type === 'run:fail'
+                    ? 'failed'
+                    : event.type === 'run:queued'
+                      ? 'queued'
+                      : event.type === 'run:start'
+                        ? 'running'
+                        : view.record.status;
+        return {
+          ...previous,
+          [id]: {
+            ...view,
+            ...(event.type === 'run:memory'
+              ? {
+                  conversation: {
+                    task: event.task,
+                    turns: event.turns,
+                    ...(event.parentRunId ? { parentRunId: event.parentRunId } : {}),
+                  },
+                }
+              : {}),
+            record: {
+              ...view.record,
+              status,
+              ...(event.type === 'run:done' ? { durationMs: event.ms, endedAt: Date.now() } : {}),
+              ...(event.type === 'run:fail' ? { error: event.error } : {}),
+            },
+            events: [...view.events, event],
+          },
+        };
+      });
+    };
+    try {
+      await stream(input, project, controller.signal, onEvent, options);
+      const view = await api.run(id);
+      setViews((previous) => ({ ...previous, [id]: retainText(previous[id], view) }));
+    } catch (reason) {
+      if (!controller.signal.aborted)
+        setError(message(reason), id === clientId ? previousSelection : id);
+      // A dropped connection is not a failed run; once the service returns an id, history reconciles the real state.
+      if (id === clientId) {
+        lifecycle?.rejected(clientId);
+        setRecords((previous) => previous.filter((item) => item.id !== clientId));
+        setViews((previous) => {
+          const next = { ...previous };
+          delete next[clientId];
+          return next;
+        });
+        if (selected.current === clientId) {
+          selected.current = previousSelection;
+          setSelectedId(previousSelection);
+        }
+      }
+    } finally {
+      controllers.current.delete(clientId);
+      setActiveIds((previous) => previous.filter((key) => key !== id && key !== clientId));
+      await refresh();
+    }
+  }
+
+  async function answer(view: RunView, answers: Record<string, string>) {
+    setError('');
+    if (view.record.id.startsWith('demo-')) {
+      const question = view.events.findLast((event) => event.type === 'question:asked');
+      if (question?.type === 'question:asked')
+        setViews((previous) => ({
+          ...previous,
+          [view.record.id]: {
+            ...view,
+            record: { ...view.record, status: 'done', durationMs: 48000 },
+            events: [
+              ...view.events,
+              { type: 'question:answered', formId: question.formId, answers },
+              { type: 'step:done', step: 'discover', ms: 12000 },
+              { type: 'run:done', ms: 48000, files: [] },
+            ] as RenderingEvent[],
+          },
+        }));
+      return;
+    }
+    const question = view.events.findLast((event) => event.type === 'question:asked');
+    await api.answer(
+      view.record.id,
+      answers,
+      question?.type === 'question:asked' ? question.formId : undefined,
+    );
+    if (!activeIds.includes(view.record.id) && selected.current === view.record.id)
+      await select(view.record.id);
+  }
+  async function resume(view: RunView) {
+    setError('');
+    try {
+      await api.resume(view.record.id);
+      await refresh();
+      if (selected.current === view.record.id) await select(view.record.id);
+    } catch (reason) {
+      setError(message(reason), view.record.id);
+    }
+  }
+  const runs = records.map((record) =>
+    activeIds.includes(record.id) ? (views[record.id]?.record ?? record) : record,
+  );
+  const live = runtimeRuns.find((run) => run.id === selectedId);
+  const local = [...controllers.current.entries()].find(([, entry]) => entry.id === selectedId);
+  const currentView = selectedId ? views[selectedId] : undefined;
+  const terminal =
+    currentView && !['running', 'queued', 'paused'].includes(currentView.record.status);
+  const busy =
+    !terminal &&
+    (currentView?.record.status === 'paused' ||
+      live !== undefined ||
+      (selectedId !== null && activeIds.includes(selectedId)));
+  const activity: ComposerActivity = !busy
+    ? 'idle'
+    : local && local[0] === local[1].id
+      ? 'submitting'
+      : live?.cancelRequested || (selectedId !== null && cancellingIds.includes(selectedId))
+        ? 'stopping'
+        : 'running';
+  async function stop() {
+    const id = selected.current;
+    if (!id || activity === 'submitting' || activity === 'stopping' || !busy) return;
+    setCancellingIds((previous) => [...previous, id]);
+    try {
+      await api.cancel(id);
+      await refresh();
+    } catch (reason) {
+      setError(message(reason), id);
+      setCancellingIds((previous) => previous.filter((key) => key !== id));
+    }
+  }
+  return {
+    runs,
+    demoRuns: [
+      views[demoRun.record.id]?.record ?? demoRun.record,
+      views[demoQuestion.record.id]?.record ?? demoQuestion.record,
+    ],
+    needsInput: Object.values(views)
+      .filter((view) => {
+        const question = view.events.findLast((event) => event.type === 'question:asked');
+        return (
+          ['running', 'paused'].includes(view.record.status) &&
+          question?.type === 'question:asked' &&
+          !view.events.some(
+            (event) =>
+              (event.type === 'question:answered' || event.type === 'question:skipped') &&
+              event.formId === question.formId,
+          )
+        );
+      })
+      .map((view) => view.record.id),
+    view: selectedId ? views[selectedId] : undefined,
+    selectedId,
+    connected,
+    connectionError,
+    error: errors[selectedId ?? 'home'] ?? '',
+    loading,
+    initialLoading,
+    refresh,
+    select,
+    send,
+    answer,
+    resume,
+    busyId: busy ? selectedId : null,
+    activity,
+    controllable:
+      live !== undefined || local !== undefined || currentView?.record.status === 'paused',
+    hasMoreHistory: records.length >= historyLimit,
+    loadMoreHistory: () => setHistoryLimit((value) => value + 100),
+    clearError: () => setError(''),
+    stop,
+  };
+}

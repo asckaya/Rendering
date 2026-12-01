@@ -1,6 +1,6 @@
 # Rendering development conventions
 
-These rules apply to the whole repository. Read [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) for the desktop app and [packages/backend/AGENTS.md](packages/backend/AGENTS.md) for the backend. The product UI baseline is [design/ui-spec.md](design/ui-spec.md); current client state and open work live in [design/ui-review.md](design/ui-review.md). Distinguish what the spec targets from what the code currently does — a document existing is not proof a feature works.
+These rules apply to the whole repository. Read [apps/web/AGENTS.md](apps/web/AGENTS.md) for the web client and [packages/backend/AGENTS.md](packages/backend/AGENTS.md) for the backend. The product UI baseline is [design/ui-spec.md](design/ui-spec.md); current client state and open work live in [design/ui-review.md](design/ui-review.md). Distinguish what the spec targets from what the code currently does — a document existing is not proof a feature works.
 
 ## Product and architecture
 
@@ -8,17 +8,17 @@ Rendering is a multi-expert AI design workbench: request → experts and skills 
 
 | Location | Responsibility |
 | --- | --- |
-| `apps/desktop/` | React UI, interaction state, Electron window and restricted system bridge |
-| `packages/backend/` | domain core, application services, runtime adapters, CLI and HTTP adapters |
-| `rendering.config.ts` | entry configuration shared by CLI, HTTP and Electron |
+| `apps/web/` | React UI, interaction state and the browser client |
+| `packages/backend/` | domain core, application services, runtime adapters and the HTTP adapter |
+| `rendering.config.ts` | entry configuration shared by the server and its scripts |
 | `config/` | product assets: `workflows/` orchestration, `experts/<id>/AGENTS.md` role contracts, `skills/`, `design-systems/`, `design-templates/` |
 | `.agents/skills/` | skills for developing this repository, restored from `skills-lock.json`; never a product asset root |
 | `design/` | product spec, brand assets and task tracking |
 
-- Application services are the domain truth. CLI, HTTP and IPC call the same use cases; transports only parse, validate boundaries and map responses. They never re-implement run, configuration or delivery rules.
-- Electron main embeds the backend directly. A normal start needs no separate HTTP server and no second business process. Browser development uses the same services over HTTP.
+- Application services are the domain truth. The HTTP adapter and the web client call the same use cases; the transport only parses, validates boundaries and maps responses. It never re-implements run, configuration or delivery rules.
+- One server process serves both the API and the built web client. There is no second business process and no desktop shell.
 - Shared resource roots are resolved once by the composition entry and passed in; packages must not guess from `cwd` or chains of `../`. When a module moves, update exports, builds, tests and docs together and leave no compatibility shell.
-- `rendering.config.ts`, `config/` and `.rendering/` keep their root locations; every product asset (workflows, skills, design systems, templates) lives under `config/`; `.agents/skills/` stays the local install target of the skills CLI and is never a product asset root. `startBackend(root)` in Electron and the CLI/HTTP workspace resolution follow the same rule.
+- `rendering.config.ts`, `config/` and `.rendering/` keep their root locations; every product asset (workflows, skills, design systems, templates) lives under `config/`; `.agents/skills/` stays the local install target of the skills CLI and is never a product asset root. The HTTP entry and its scripts resolve the workspace the same way.
 - Two skill sets are never mixed: `config/skills/` is versioned with the product and read by its experts; `.agents/skills/` is restored locally from `skills-lock.json` and exists for working on this repository.
 - Global settings hold reusable models, connections and experts. Design and delivery choices, additional skills and rules belong to a single task. A run stores the options that were effective at start plus an immutable delivery; later edits never rewrite history.
 
@@ -28,11 +28,11 @@ Rendering is a multi-expert AI design workbench: request → experts and skills 
 2. Internal states that cannot legitimately occur get fixed at the upstream contract, data source or redundant branch — not with fallbacks, repeated null checks, auto-retries or spare data sources.
 3. Never fake success, swallow errors, or pass off demo data, stale caches or the project-latest files as the current real result. Cancellation, empty states, accessibility adaptations and explicit user choices need real semantics.
 4. Full refactors are fine when they reduce duplication or clarify ownership. Delete dead code and obsolete names; no alias layers for internal old architecture, the `workbench` name or uncommitted compatibility.
-5. Target the Chromium/Node that the pinned Electron ships and modern React/TypeScript. Prefer currently maintained official APIs; no legacy-browser polyfills, dual implementations or compatibility branches.
+5. Target the Node version the server runs on and current Chromium browsers, with modern React/TypeScript. Prefer currently maintained official APIs; no legacy-browser polyfills, dual implementations or compatibility branches.
 6. Modernisation starts with fewer duplicated states, implicit rules and architectural forks — not with adding libraries or upgrading everything blindly. Check official docs and installed types before choosing an API or version.
 7. Types come from domain contracts; external input is validated at boundaries. No `any`, double assertions, `@ts-ignore` or broad catches to dodge a contract problem.
 8. Code, comments and user-facing copy only explain current behaviour. Product UI uses names users understand; protocol and technical ids appear only when the user must judge them.
-9. Relative imports spell the full extension (`./config.ts`, `./dir/index.ts`). Node resolves ES modules itself and does no extension probing, so the CLI, scripts and tests run the TypeScript source directly; `allowImportingTsExtensions` in the package tsconfig keeps type checking in line. Do not reintroduce a resolve hook, a loader dependency or `.js`-style specifiers for this.
+9. Relative imports spell the full extension (`./config.ts`, `./dir/index.ts`). Node resolves ES modules itself and does no extension probing, so scripts and tests run the TypeScript source directly; `allowImportingTsExtensions` in the package tsconfig keeps type checking in line. Do not reintroduce a resolve hook, a loader dependency or `.js`-style specifiers for this.
 
 ## Collaboration and change boundaries
 
@@ -70,14 +70,13 @@ Run from the repository root; scripts follow the root `package.json`. Structure 
 | Command | Purpose and boundary |
 | --- | --- |
 | `pnpm install` | install the workspace; check lockfile changes |
-| `pnpm desktop --demo` | isolated UI demo, no model calls |
-| `pnpm ui` | browser development; does not replace Electron hit-testing |
-| `pnpm --filter @rendering/backend build` | backend bundle (`tsdown` → `dist/`), used by the headless server |
-| `pnpm desktop:build` | desktop type check, assets, renderer and embedded backend |
-| `pnpm desktop:start` | start the built real client |
+| `pnpm web` | Vite dev server for the web client against `pnpm serve:source` |
+| `pnpm --filter @rendering/backend build` | backend bundle (`tsdown` → `dist/`), used by the server |
+| `pnpm web:build` | web client type check and production build |
+| `pnpm serve:source` | server from TypeScript source, no build step |
 | `pnpm serve` | headless server from `dist/` (build first); logs to stderr, see `design/deployment.md` |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm knip` | individual checks; root scripts run the applicable workspaces in parallel |
-| `pnpm test:coverage` | backend coverage report (`coverage/`, gitignored); adapters and CLI entries are covered end to end, not by unit tests |
+| `pnpm test:coverage` | backend coverage report (`coverage/`, gitignored); adapters and entry points are covered end to end, not by unit tests |
 | `pnpm check` | the repository's combined check; report the range it actually covered |
 
 Choose verification by risk: documentation changes need link and consistency checks; visual changes need real mouse, keyboard and light/dark screenshots at several sizes; domain changes need meaningful contract tests; cross-layer changes need the path from UI through the adapters to the service and back. Do not write mirrored unit tests for reversible copy or spacing changes.

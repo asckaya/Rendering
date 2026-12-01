@@ -28,7 +28,7 @@ const writeSchema = z.object({
 });
 type Config = Parameters<BaseCheckpointSaver["getTuple"]>[0];
 
-/** LangGraph saver using Node's SQLite; no Electron native-addon rebuild is required. */
+/** LangGraph saver using Node's SQLite; no native addon build is required. */
 export class GraphCheckpointer extends BaseCheckpointSaver {
 	private readonly db: DatabaseSync;
 

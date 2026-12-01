@@ -2,6 +2,11 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	type BrowserPool,
+	createBrowserPool,
+	defaultBrowserConcurrency,
+} from "./browser-pool.ts";
 
 /** Browser session exposing only the CDP surface we need. */
 export interface ChromeSession {
@@ -34,11 +39,28 @@ function findChrome(executable?: string): string {
 }
 
 /**
+ * Every browser in this process goes through one pool: the cap is per machine, not per check.
+ * Replacing it is safe at startup; a check already running keeps its own slot until it finishes.
+ */
+let browsers: BrowserPool = createBrowserPool(defaultBrowserConcurrency());
+
+export function limitBrowsers(concurrency: number): void {
+	browsers = createBrowserPool(concurrency);
+}
+
+/**
  * Start a headless system Chrome and connect to CDP over a native WebSocket.
  *
  * No playwright dependency: Node 26 ships WebSocket, which is enough.
  */
 export async function withChrome<T>(
+	fn: (session: ChromeSession) => Promise<T>,
+	executable?: string,
+): Promise<T> {
+	return browsers.run(() => launchChrome(fn, executable));
+}
+
+async function launchChrome<T>(
 	fn: (session: ChromeSession) => Promise<T>,
 	executable?: string,
 ): Promise<T> {

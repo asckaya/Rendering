@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { z } from "zod";
+import { statePaths } from "../core/run/state-paths.ts";
 import {
 	bindSkillOntology,
 	loadOntology,
@@ -154,7 +155,7 @@ export function createSkillEvolutionService(rendering: Rendering) {
 			files.set("SKILL.md", Buffer.from(raw));
 			const parent = join(root, "config/skills");
 			await mkdir(parent, { recursive: true });
-			const temp = join(root, ".rendering", `skill-save-${randomUUID()}`);
+			const temp = join(statePaths(root).root, `skill-save-${randomUUID()}`);
 			if (updating) {
 				const path = join(dir, `.SKILL-${randomUUID()}.tmp`);
 				try {

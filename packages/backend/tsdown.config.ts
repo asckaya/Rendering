@@ -12,7 +12,7 @@ export default defineConfig({
 		"src/modes/http/main.ts",
 	],
 	format: ["esm"],
-	// Electron 45 embeds Node 24; the headless server runs on >=26. Bundle for the oldest host.
+	// The headless server runs on Node >=26; bundle for the oldest supported host.
 	target: "node24",
 	platform: "node",
 	dts: true,

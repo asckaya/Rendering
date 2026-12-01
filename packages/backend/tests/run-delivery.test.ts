@@ -37,7 +37,7 @@ async function setup() {
 	stores.push(store);
 	const id = "delivery-contract";
 	const workspaceRoot = join(root, "workspaces");
-	const workspace = join(workspaceRoot, "demo");
+	const workspace = join(workspaceRoot, "users", "default", "demo");
 	await mkdir(workspace, { recursive: true });
 	store.create({
 		id,

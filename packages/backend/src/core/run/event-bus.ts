@@ -62,6 +62,8 @@ export type RenderingEvent =
 	| {
 			readonly type: "question:asked";
 			readonly formId: string;
+			/** Canonical form id: lets a worker that did not ask the question rebuild it. */
+			readonly form: string;
 			readonly title: string;
 			readonly questions: readonly {
 				readonly id: string;
@@ -151,6 +153,9 @@ export type RenderingEvent =
 	| { readonly type: "run:cancelled"; readonly reason: string };
 
 /** Step events: `step` is filled by the workflow, not by the caller. */
+/** A live event with its database position, so an SSE frame can carry `id:` for resumption. */
+export type StreamedEvent = RenderingEvent & { readonly seq?: number };
+
 export type StepEvent =
 	| {
 			readonly type: "prompt:cache";
@@ -173,6 +178,8 @@ export type StepEvent =
 	| {
 			readonly type: "question:asked";
 			readonly formId: string;
+			/** Canonical form id: lets a worker that did not ask the question rebuild it. */
+			readonly form: string;
 			readonly title: string;
 			readonly questions: readonly {
 				readonly id: string;

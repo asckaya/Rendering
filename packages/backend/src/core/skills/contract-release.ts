@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
+import { statePaths } from "../run/state-paths.ts";
 import {
 	contractFingerprint,
 	validateContractRegistry,
@@ -18,10 +19,7 @@ export const releasePointerSchema = z
 export async function loadContractRelease(root: string) {
 	let pointerText: string;
 	try {
-		pointerText = await readFile(
-			join(root, ".rendering/contract-current.json"),
-			"utf8",
-		);
+		pointerText = await readFile(statePaths(root).contractCurrent, "utf8");
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 		try {
@@ -40,7 +38,7 @@ export async function loadContractRelease(root: string) {
 	const graph = validateContractRegistry(
 		JSON.parse(
 			await readFile(
-				join(root, ".rendering/contract-releases", `${pointer.revision}.json`),
+				join(statePaths(root).contractReleases, `${pointer.revision}.json`),
 				"utf8",
 			),
 		),

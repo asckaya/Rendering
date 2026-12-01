@@ -1,4 +1,5 @@
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -42,24 +43,32 @@ export async function openProject(
 	return { slug, dir, artifactsDir };
 }
 
-export interface ProjectSummary {
-	readonly slug: string;
-	readonly dir: string;
-	readonly files: number;
-}
-
-export async function listProjects(
-	root: string,
-): Promise<readonly ProjectSummary[]> {
-	const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
-	const projects: ProjectSummary[] = [];
-
+/**
+ * Move project directories created before per-user workspaces under `users/default/`.
+ *
+ * Called once at composition. Another worker may start at the same moment, so a directory
+ * that disappeared mid-move (ENOENT) is already migrated, not a failure.
+ */
+export async function migrateProjects(root: string): Promise<number> {
+	const entries = await readdir(root, { withFileTypes: true }).catch(
+		(error: unknown) => {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+			throw error;
+		},
+	);
+	const target = join(root, "users", "default");
+	let moved = 0;
 	for (const entry of entries) {
-		if (!entry.isDirectory()) continue;
-		const dir = join(root, entry.name);
-		const files = await readdir(dir, { recursive: true }).catch(() => []);
-		projects.push({ slug: entry.name, dir, files: files.length });
+		if (!entry.isDirectory() || entry.name === "users") continue;
+		const to = join(target, entry.name);
+		if (existsSync(to)) continue;
+		await mkdir(target, { recursive: true });
+		try {
+			await rename(join(root, entry.name), to);
+			moved += 1;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		}
 	}
-
-	return projects.sort((a, b) => a.slug.localeCompare(b.slug));
+	return moved;
 }

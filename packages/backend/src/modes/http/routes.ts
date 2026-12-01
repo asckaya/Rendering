@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join, relative, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { ExpertProfileError } from "../../core/config/expert-profile.ts";
 import {
 	CAPABILITIES,
 	capabilitySummary,
 } from "../../core/run/capabilities.ts";
 import { slugify } from "../../core/run/project.ts";
+import { statePaths } from "../../core/run/state-paths.ts";
 import { loadWorkflowSpecs } from "../../core/run/workflow-spec.ts";
 import {
 	ArtifactAccessError,
@@ -26,7 +28,7 @@ import {
 	TaskOptionsError,
 	taskOptionsSchema,
 } from "../../services/task-options.ts";
-import { authorized } from "./auth.ts";
+import type { Auth } from "./auth.ts";
 import { expertInfo, skillInfo, themeInfo } from "./catalog.ts";
 import { cors, readJson, send, sendFile } from "./respond.ts";
 
@@ -46,7 +48,7 @@ export async function route(
 	rendering: Rendering,
 	request: IncomingMessage,
 	response: ServerResponse,
-	token: string,
+	auth: Auth,
 	settings?: ReturnType<typeof createSettingsService>,
 	library?: SkillLibraryService,
 ): Promise<void> {
@@ -55,28 +57,89 @@ export async function route(
 
 	const url = new URL(request.url ?? "/", "http://localhost");
 	const parts = url.pathname.split("/").filter((part) => part.length > 0);
+	const user = auth.authenticate(request);
+	if (url.pathname === "/health") {
+		return send(response, 200, { ok: true, skills: rendering.skills.length });
+	}
+	// The renderer bootstraps with this once per page load. A remote deployment has no
+	// bootstrap: the browser presents a token issued by an admin.
+	if (url.pathname === "/session") {
+		const admin = auth.isAdmin(request);
+		// A presented token identifies the person; the bootstrap token is for the local page that has none.
+		if (user !== undefined)
+			return send(
+				response,
+				200,
+				{ user, ...(admin ? { admin: true } : {}) },
+				request,
+			);
+		const token = auth.bootstrapToken(request);
+		if (token !== undefined)
+			return send(
+				response,
+				200,
+				{ token, ...(admin ? { admin: true } : {}) },
+				request,
+			);
+		return admin
+			? send(response, 200, { admin: true }, request)
+			: send(response, 401, { error: "需要令牌" }, request);
+	}
+	// Admin user management authenticates with the admin credential, not a user token.
+	if (url.pathname === "/users") {
+		if (!auth.isAdmin(request))
+			return send(response, 403, { error: "只有管理员可以管理用户" }, request);
+		if (request.method === "GET")
+			return send(response, 200, { users: auth.users.list() }, request);
+		if (request.method === "POST") {
+			const body = await readJson(request);
+			const name = typeof body.name === "string" ? body.name.trim() : "";
+			if (name.length === 0 || name.length > 64)
+				return send(response, 400, { error: "用户名称不能为空" }, request);
+			return send(response, 201, auth.users.create(name), request);
+		}
+		return send(response, 405, { error: "不支持的请求方法" }, request);
+	}
+
+	// Only liveness and the browser bootstrap are open; everything else needs a user token.
+	if (user === undefined) {
+		return send(
+			response,
+			401,
+			{
+				error: "需要令牌",
+				hint: "把 .rendering/projects/server-token 的内容放进 Authorization: Bearer <token>",
+			},
+			request,
+		);
+	}
 	if (
 		(parts[0] === "runs" || parts[0] === "projects") &&
 		parts[1] &&
 		parts[2] === "artifacts" &&
 		request.method === "GET"
 	) {
+		if (user === undefined)
+			return send(response, 401, { error: "需要令牌" }, request);
 		try {
 			const id = decodeURIComponent(parts[1]);
 			const scope = parts[0];
+			if (scope === "runs" && !(await rendering.load(id, user.id)))
+				return send(response, 404, { error: "not found" }, request);
 			if (parts.length > 3) {
 				const name = parts.slice(3).map(decodeURIComponent).join("/");
 				const data =
 					scope === "runs"
 						? await rendering.artifacts.readRun(id, name)
-						: await rendering.artifacts.readProject(id, name);
+						: await rendering.artifacts.readProject(id, name, user.id);
 				return sendFile(response, name, data, request);
 			}
 			const manifest =
 				scope === "runs"
 					? await rendering.artifacts.runManifest(id)
-					: await rendering.artifacts.projectManifest(id);
-			const host = scope === "runs" ? id : `project-${projectPreviewKey(id)}`;
+					: await rendering.artifacts.projectManifest(id, user.id);
+			const host =
+				scope === "runs" ? id : `project-${projectPreviewKey(user.id, id)}`;
 			return send(
 				response,
 				200,
@@ -102,28 +165,9 @@ export async function route(
 		}
 	}
 
-	// Writes require the token; reads stay open for local tooling and debugging.
-	const mutating = ["POST", "PUT", "DELETE"].includes(request.method ?? "");
-	if (mutating && !authorized(request, token)) {
-		return send(
-			response,
-			401,
-			{
-				error: "需要令牌",
-				hint: "把 .rendering/server-token 的内容放进 Authorization: Bearer <token>",
-			},
-			request,
-		);
-	}
-
-	if (url.pathname === "/health") {
-		return send(response, 200, { ok: true, skills: rendering.skills.length });
-	}
 	if (parts[0] === "library") {
 		if (!library)
 			return send(response, 503, { error: "技能库暂不可用" }, request);
-		if (!authorized(request, token))
-			return send(response, 401, { error: "需要令牌" }, request);
 		try {
 			if (request.method === "GET" && parts[1] === "evolution")
 				return send(response, 200, await library.evolve("catalog"), request);
@@ -195,8 +239,13 @@ export async function route(
 	) {
 		if (!settings)
 			return send(response, 503, { error: "当前服务未启用配置管理" }, request);
-		if (!authorized(request, token))
-			return send(response, 401, { error: "需要令牌" }, request);
+		if (request.method !== "GET" && !auth.isAdmin(request))
+			return send(
+				response,
+				403,
+				{ error: "只有管理员可以修改全局配置" },
+				request,
+			);
 		try {
 			if (request.method === "GET" && url.pathname === "/settings")
 				return send(response, 200, await settings.snapshot(), request);
@@ -237,7 +286,7 @@ export async function route(
 		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
 			throw new Error("设计令牌必须是 JSON 对象");
 		const name = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-		const target = join(root, ".rendering", "imports", `${name}.json`);
+		const target = join(statePaths(root).imports, `${name}.json`);
 		await mkdir(dirname(target), { recursive: true });
 		await writeFile(target, bytes, "utf8");
 		return relative(root, target).split(sep).join("/");
@@ -275,11 +324,6 @@ export async function route(
 		}
 	}
 
-	// The renderer bootstraps with this once per page load; it is the same token writes already require.
-	if (url.pathname === "/session") {
-		return send(response, 200, { token }, request);
-	}
-
 	if (url.pathname === "/capabilities") {
 		return send(response, 200, {
 			summary: capabilitySummary(),
@@ -290,8 +334,6 @@ export async function route(
 	if (url.pathname === "/experts" || expertProfile !== null) {
 		if (!settings)
 			return send(response, 503, { error: "当前服务未启用配置管理" }, request);
-		if (!authorized(request, token))
-			return send(response, 401, { error: "需要令牌" }, request);
 		try {
 			if (url.pathname === "/experts")
 				return send(
@@ -352,18 +394,18 @@ export async function route(
 	}
 
 	if (url.pathname === "/runs" && request.method === "POST") {
-		return streamRun(rendering, request, response);
+		return streamRun(rendering, request, response, user);
 	}
 
 	if (url.pathname === "/runs" && request.method === "GET") {
 		const limit = Number(url.searchParams.get("limit") ?? 20);
 		return send(response, 200, {
-			runs: rendering.history(Number.isFinite(limit) ? limit : 20),
+			runs: rendering.history(Number.isFinite(limit) ? limit : 20, user.id),
 		});
 	}
 
 	if (url.pathname === "/runs/active" && request.method === "GET") {
-		return send(response, 200, { runs: rendering.activeRuns() });
+		return send(response, 200, { runs: rendering.activeRuns(user.id) });
 	}
 
 	if (
@@ -373,7 +415,7 @@ export async function route(
 		parts.length === 3 &&
 		request.method === "POST"
 	) {
-		return rendering.cancel(parts[1])
+		return rendering.cancel(parts[1], user.id)
 			? send(response, 202, { ok: true }, request)
 			: send(
 					response,
@@ -391,7 +433,7 @@ export async function route(
 		request.method === "POST"
 	) {
 		try {
-			const handle = await rendering.resume(parts[1]);
+			const handle = await rendering.resume(parts[1], user.id);
 			void (async () => {
 				for await (const event of handle.events) void event;
 			})();
@@ -415,6 +457,8 @@ export async function route(
 		request.method === "POST"
 	) {
 		try {
+			if (!(await rendering.load(parts[1], user.id)))
+				throw new Error("任务不存在");
 			await rendering.removeExecutionLimits(parts[1]);
 			return send(response, 200, { ok: true }, request);
 		} catch (error) {
@@ -435,6 +479,8 @@ export async function route(
 		request.method === "POST"
 	) {
 		const runId = parts[1];
+		if (!(await rendering.load(runId, user.id)))
+			return send(response, 404, { error: "not found" }, request);
 		const body = await readJson(request);
 		const answers = body.answers;
 
@@ -464,13 +510,58 @@ export async function route(
 			: send(response, 409, { error: "该运行没有待回答的问题" }, request);
 	}
 
+	// Reconnect: replay persisted events after `Last-Event-ID` (or ?since=) and keep polling.
+	// Works from any worker because events live in the database, not in the process.
+	if (
+		parts[0] === "runs" &&
+		parts[1] !== undefined &&
+		parts[2] === "events" &&
+		parts.length === 3 &&
+		request.method === "GET"
+	) {
+		const id = parts[1];
+		if (rendering.status(id, user.id) === undefined)
+			return send(response, 404, { error: "not found" }, request);
+		const header = request.headers["last-event-id"];
+		const raw = Array.isArray(header) ? header[0] : header;
+		const cursorParam = raw ?? url.searchParams.get("since");
+		// Stored sequence numbers start at 0, so an absent cursor means -1 (everything).
+		const since =
+			cursorParam === null || cursorParam === "" ? -1 : Number(cursorParam);
+		let cursor = Number.isFinite(since) ? Math.max(-1, Math.floor(since)) : -1;
+		const sse = openSse(response);
+		let closed = false;
+		let idle = 0;
+		response.on("close", () => {
+			closed = true;
+		});
+		while (!closed) {
+			const page = rendering.eventsSince(id, cursor, 500);
+			for (const { seq, event } of page) {
+				cursor = seq;
+				await sse.write(event, seq);
+			}
+			const status = rendering.status(id, user.id);
+			if (status === undefined) break;
+			if (page.length === 0 && ["done", "failed", "cancelled"].includes(status))
+				break;
+			if (page.length === 0) {
+				idle += 1;
+				if (idle % 60 === 0) sse.comment("keep-alive");
+				await delay(500);
+			}
+		}
+		sse.close();
+		return;
+	}
+
 	if (
 		parts[0] === "runs" &&
 		parts[1] !== undefined &&
 		parts.length === 2 &&
 		request.method === "GET"
 	) {
-		const found = await rendering.load(parts[1]);
+		const found = await rendering.load(parts[1], user.id);
 		return found
 			? send(response, 200, found)
 			: send(response, 404, { error: "not found" });
@@ -479,10 +570,78 @@ export async function route(
 	return send(response, 404, { error: "not found" });
 }
 
+/** Deltas may be dropped under backpressure; every persisted event still goes out. */
+const SSE_BACKLOG_BYTES = 256 * 1024;
+
+function typeOf(value: unknown): string | undefined {
+	if (typeof value !== "object" || value === null || !("type" in value))
+		return undefined;
+	const { type } = value as { type: unknown };
+	return typeof type === "string" ? type : undefined;
+}
+
+interface SseWriter {
+	write(value: unknown, id?: number): Promise<void>;
+	/** A comment frame keeps a long replay alive through idle proxies. */
+	comment(value: string): void;
+	close(): void;
+}
+
+/** One SSE connection: frames, backpressure and the live-only delta policy live here. */
+function openSse(response: ServerResponse): SseWriter {
+	response.writeHead(200, {
+		"content-type": "text/event-stream; charset=utf-8",
+		"cache-control": "no-cache",
+		connection: "keep-alive",
+		"access-control-allow-origin": "*",
+	});
+	let open = true;
+	response.on("close", () => {
+		open = false;
+	});
+	return {
+		async write(value, id) {
+			if (!open || response.destroyed || response.writableEnded) return;
+			// Deltas are live-only (never persisted), so a backed-up socket drops them first instead
+			// of letting Node buffer a whole run's tokens in memory.
+			if (
+				typeOf(value) === "agent:delta" &&
+				response.writableLength > SSE_BACKLOG_BYTES
+			)
+				return;
+			const frame = `${id === undefined ? "" : `id: ${id}\n`}data: ${JSON.stringify(value)}\n\n`;
+			if (response.write(frame)) return;
+			await drained(response);
+		},
+		close() {
+			if (!response.writableEnded) response.end();
+		},
+		/** A comment frame keeps an idle live or replay stream alive through proxies. */
+		comment(value) {
+			if (!open || response.destroyed || response.writableEnded) return;
+			response.write(`: ${value}\n\n`);
+		},
+	};
+}
+
+/** Resolve on drain, or on close: a disconnected client never emits drain again. */
+function drained(response: ServerResponse): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			response.off("drain", done);
+			response.off("close", done);
+			resolve();
+		};
+		response.on("drain", done);
+		response.on("close", done);
+	});
+}
+
 async function streamRun(
 	rendering: Rendering,
 	request: IncomingMessage,
 	response: ServerResponse,
+	user: { readonly id: string },
 ): Promise<void> {
 	const body = await readJson(request);
 	const input = typeof body.input === "string" ? body.input.trim() : "";
@@ -495,38 +654,39 @@ async function streamRun(
 		typeof body.project === "string" ? slugify(body.project) : "default";
 	let handle: ReturnType<Rendering["run"]>;
 	try {
-		handle = rendering.run(input, { project, task: parsed.data });
+		handle = rendering.run(input, {
+			project,
+			task: parsed.data,
+			userId: user.id,
+		});
 	} catch (error) {
 		if (error instanceof TaskOptionsError)
 			return send(response, 400, { error: error.message });
 		throw error;
 	}
 
-	response.writeHead(200, {
-		"content-type": "text/event-stream; charset=utf-8",
-		"cache-control": "no-cache",
-		connection: "keep-alive",
-		"access-control-allow-origin": "*",
-	});
-
 	// The connection only subscribes; the service owns the run, so a page refresh never cancels it.
-	const emit = (value: unknown) => {
-		if (!response.destroyed && !response.writableEnded)
-			response.write(`data: ${JSON.stringify(value)}\n\n`);
-	};
 	const settled = handle.result.then(
 		(outcome) => ({ outcome }),
 		(error: unknown) => ({ error }),
 	);
-	emit({ type: "run:id", id: handle.id });
+	const sse = openSse(response);
+	await sse.write({ type: "run:id", id: handle.id });
 
-	for await (const event of handle.events) {
-		emit(event);
+	// A model turn can stay silent for minutes; proxies and fetch clients drop an idle stream.
+	const keepAlive = setInterval(() => sse.comment("keep-alive"), 30_000);
+	keepAlive.unref();
+	try {
+		for await (const event of handle.events) {
+			await sse.write(event, event.seq);
+		}
+	} finally {
+		clearInterval(keepAlive);
 	}
 
 	const result = await settled;
 	if ("error" in result) throw result.error;
 	const outcome = result.outcome;
-	emit({ type: "result", id: outcome.id, files: outcome.files });
-	response.end();
+	await sse.write({ type: "result", id: outcome.id, files: outcome.files });
+	sse.close();
 }

@@ -5,7 +5,7 @@ import type { Skill } from "../../core/skills/skill-registry.ts";
 /**
  * Catalog DTOs.
  *
- * The three read-only catalogs are served as-is to the desktop, so their shape is a protocol
+ * The three read-only catalogs are served as-is to the web client, so their shape is a protocol
  * contract: it lives here, is exported through `contracts.ts`, and the client does not restate it.
  * Optional domain fields become explicit `null` so the client never has to distinguish
  * "absent" from "empty".

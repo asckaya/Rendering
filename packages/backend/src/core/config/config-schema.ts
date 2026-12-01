@@ -66,6 +66,10 @@ export const fileConfigSchema = z.object({
 	keepWorkspace: z.boolean().default(true),
 	/** Maximum repair rounds when checks fail. */
 	maxRepairRounds: z.number().int().min(0).max(5).default(2),
+	/** Headless browsers this process may run at once; each one is a full Chrome. */
+	browserConcurrency: z.number().int().min(1).max(64).optional(),
+	/** Runs that may execute at once; 0 disables the queue. */
+	maxConcurrentRuns: z.number().int().nonnegative().optional(),
 	/** Which tool provides the design source (figma / penpot / opendesign); empty lets the model design. */
 	designProvider: z
 		.object({

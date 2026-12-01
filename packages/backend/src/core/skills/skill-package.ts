@@ -9,6 +9,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { statePaths } from "../run/state-paths.ts";
 import { parseSkill, type Skill } from "./skill-registry.ts";
 
 /** Read bytes without following links; skill updates never run downloaded scripts. */
@@ -68,7 +69,7 @@ export async function snapshotEnterpriseSkills(
 			if (skill.meta.metadata?.publisher !== "rendering-ceair") return skill;
 			const files = await packageFiles(skill.dir);
 			const hash = packageHash(files);
-			const cache = join(root, ".rendering", "skill-cache");
+			const cache = statePaths(root).skillCache;
 			const dir = join(cache, hash);
 			await mkdir(cache, { recursive: true });
 			try {

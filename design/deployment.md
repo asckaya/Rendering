@@ -1,53 +1,62 @@
 # 部署形态
 
-两种跑法共用同一套服务：Electron 把后端嵌进主进程，B/S 把后端作为独立进程。
-
-## 纯后端（B/S）
+一个服务进程同时提供 API、SSE 和构建好的前端（`apps/web/dist`）。没有桌面壳，也没有第二个业务进程。
 
 ```bash
 pnpm install
-pnpm serve                       # node packages/backend/src/modes/http/main.ts
-# 可选：--host 127.0.0.1 --port 4310 --config rendering.config.ts
+pnpm --filter @rendering/backend build
+pnpm web:build
+pnpm serve                       # node packages/backend/dist/modes/http/main.mjs
+# 可选：--host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
 ```
+
+开发时用 `pnpm serve:source` 起后端，再开一个终端 `pnpm web`。
 
 | 关注点 | 现在的行为 |
 | --- | --- |
-| 监听地址 | 默认仅本机；绑定 `0.0.0.0` 前必须先解决多用户与鉴权，见下 |
-| 写操作鉴权 | `POST/PUT/DELETE` 需要 `Authorization: Bearer <token>`；token 首次启动生成在 `.rendering/server-token`（0600） |
-| 读操作 | 保持开放，方便本地调试；对外暴露时需要收紧 |
-| 事件流 | SSE，`GET /runs/:id/events`；取消走 `POST /runs/:id/cancel` |
-| 数据 | SQLite `.rendering/history.db`；产物 `.rendering/projects/<project>`；交付快照 `.rendering/runs/<id>` |
-| 并发 | 同一项目串行（项目锁），不同项目并行；ledger 与 dist 都是单写者 |
+| 监听地址 | 默认 `127.0.0.1`；对外时设 `RENDERING_ADMIN_TOKEN` 并用反向代理终止 TLS |
+| 鉴权 | 每个请求都要 `Authorization: Bearer <token>`（`/health` 除外）；token 只存 SHA-256 哈希 |
+| 本地安装 | 首次启动生成 `.rendering/projects/server-token`（0600），浏览器经 `/session` 自动取得 |
+| 多用户 | 管理员 `POST /users` 创建账号并一次性返回 token；每个账号只看到自己的运行与项目 |
+| 管理 | 用户管理与全局设置需要管理员：配置了 `RENDERING_ADMIN_TOKEN` 时用它，否则信任回环地址 |
+| 事件流 | `POST /runs` 直接返回 SSE；`GET /runs/:id/events` 按 `Last-Event-ID` / `?since=` 从数据库回放 |
+| 数据 | SQLite `.rendering/history.db`；工作区 `.rendering/projects/users/<user>/<project>`；交付快照 `.rendering/runs/<id>` |
+| 并发 | 同一项目串行，不同项目并行；`maxConcurrentRuns` 限制进程总并发，`browserConcurrency` 限制 Chrome 数 |
+| 多进程 | `--workers N` 或 `RENDERING_WORKERS=N` 起 N 个 worker；运行归属靠数据库租约，任何 worker 都能接管 |
+| 静态资源 | 前端从 `apps/web/dist` 托管，HTML `no-store`、带哈希资源 `immutable`，支持 gzip / brotli |
 | 日志 | `RENDERING_LOG=debug|info|warn|error`（默认 info），单行写 stderr，密钥统一走 `utils/redact.ts` |
 | 关闭 | `SIGINT`/`SIGTERM` 停止接收新任务并等当前任务收尾 |
 
 日志只记运行生命周期与失败原因，不记 prompt、模型输出和令牌；网关错误、超时、取消分别记 `run interrupted` / `run failed`。
 
-## 还缺的三件事（做 B/S 之前必须补）
+## 环境变量
 
-1. **静态托管**：后端目前只提供 API 与预览子域，没有托管 renderer。需要在 `modes/http` 增加 `apps/desktop/dist` 的静态服务与 SPA 回退。
-2. **浏览器取 token**：开发期靠 Vite 代理注入，生产需要一个引导页或一次性链接把 token 交给前端，之后由前端存内存并随写请求发送。
-3. **文件导入**：设计令牌与技能目录现在要求后端可读的本地路径。浏览器只能上传内容，需要 `POST /import/tokens` 之类的端点接收内容、由后端落盘并返回相对路径。
+| 变量 | 作用 |
+| --- | --- |
+| `RENDERING_ADMIN_TOKEN` | 管理员凭据；设置后回环地址也不再自动获得管理权限 |
+| `RENDERING_WORKERS` | worker 数量，默认 `min(4, 核数/2)`；`--workers` 优先 |
+| `RENDERING_WORKER_ID` | 单个 worker 的稳定标识，cluster 自动分配；手动多进程部署时自行指定且不可重复 |
+| `RENDERING_RUNS` | 每个 worker 的并发运行上限（`maxConcurrentRuns`） |
+| `RENDERING_BROWSERS` | 每个 worker 的 Chrome 池上限（`browserConcurrency`） |
+| `RENDERING_DB` / `RENDERING_OUT` | 数据库与工作区位置 |
+| `RENDERING_LOG` | 日志级别 |
 
-## 鉴权边界
+## 多 worker 的边界
 
-- 单用户本机：现状足够（token 在本地文件，只有本机进程能读）。
-- 多用户或对外：token 单一且长期有效，必须换成会话级鉴权，并且读接口也要鉴权；不要直接绑 `0.0.0.0`。
-- 预览用 `*.localhost` 子域隔离产物，CSP 已放行；依赖浏览器把 `*.localhost` 解析到本机。
+- 运行状态在 SQLite：`owner` + `lease_until`，心跳 5s、租约 30s。owner 停止心跳后，其他 worker 会把该运行标为失败，不会重复执行。
+- 同一项目同一时刻只有一个活动运行，由领取语句本身保证（`NOT EXISTS` 同项目活跃运行）；`dist` 与 ledger 仍然只有一个写者。
+- 暂停的运行会释放租约，任何 worker 都能 `POST /runs/:id/resume`。
+- 取消写入 `cancel_requested`，持有租约的 worker 在下一次心跳看到后中止。
+- `GET /runs/:id/events` 从数据库回放，因此 SSE 断线重连可以落到任意 worker。
+
+## 还缺的一件事
+
+**文件导入**：设计令牌与技能目录现在要求后端可读的本地路径。浏览器只能上传内容，需要 `POST /import/tokens` 之类的端点接收内容、由后端落盘并返回相对路径。
 
 ## 进程托管
 
-无状态部分都不在进程里：任务状态在 SQLite，产物在工作区。所以可以直接用 systemd / launchd / 容器托管 `pnpm serve`，重启后历史仍可读。
+任务状态在 SQLite，产物在工作区，进程本身不持有不可恢复的状态。所以可以直接用 systemd / launchd / 容器托管 `pnpm serve`，重启后历史仍可读。
 
-- 单实例：同一 `.rendering` 目录只能有一个后端进程（SQLite 与工作区都是单写者）。
+- 单实例：同一 `.rendering` 目录可以有多个 worker，但必须由同一个 cluster 主进程管理，或自行保证 `RENDERING_WORKER_ID` 唯一。
 - 健康检查：`GET /health`。
 - 日志：stderr 交给托管方收集，不要额外写文件。
-
-## 两种形态的差别
-
-| | Electron | 纯后端 |
-| --- | --- | --- |
-| 前端加载 | 主进程加载打包后的 renderer | 浏览器访问后端托管的静态页面（待补） |
-| 本地路径选择 | 原生对话框返回绝对路径 | 上传内容或服务端列举（待补） |
-| 关窗后继续跑 | 由主进程决定是否常驻 | 天然常驻，任务归服务进程 |
-| 外链与导航限制 | 主进程白名单 | 只能用 `<a rel="noopener">` 与 CSP |

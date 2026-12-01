@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
+import type { User, UserStore } from "../../core/auth/users.ts";
 
 /**
  * Local service token.
@@ -9,7 +10,7 @@ import { dirname, join } from "node:path";
  * The service listens on 127.0.0.1 only, but any local process (including any web page's fetch) can reach it:
  * read the original request, download artifacts, POST /runs and burn model budget. Writes therefore need a token.
  *
- * The token lives in `.rendering/server-token` with mode 0600 and survives restarts,
+ * The token lives in `.rendering/projects/server-token` with mode 0600 and survives restarts,
  * so it never has to be copied again.
  */
 export function issueToken(workspaceRoot: string): string {
@@ -70,4 +71,52 @@ function timingSafeEqual(a: string, b: string): boolean {
 		diff |= a.charCodeAt(index) ^ b.charCodeAt(index);
 	}
 	return diff === 0;
+}
+
+export interface Auth {
+	readonly users: UserStore;
+	authenticate(request: IncomingMessage): User | undefined;
+	/** Global settings, catalogs and user management are admin work. */
+	isAdmin(request: IncomingMessage): boolean;
+	/** Local browser bootstrap: loopback callers get the workspace token when no admin token is configured. */
+	bootstrapToken(request: IncomingMessage): string | undefined;
+}
+
+/**
+ * Token authentication.
+ *
+ * A user token identifies the person; the workspace token from `server-token` is the local
+ * default user's token. `RENDERING_ADMIN_TOKEN` turns administration into a real credential,
+ * otherwise loopback is trusted the way a single-user local install expects.
+ */
+export function createAuth(input: {
+	readonly users: UserStore;
+	readonly workspaceRoot: string;
+	readonly adminToken?: string;
+}): Auth {
+	const adminToken = input.adminToken?.trim();
+	const remoteAdmin = adminToken !== undefined && adminToken.length > 0;
+	return {
+		users: input.users,
+		authenticate(request) {
+			const token = presentedToken(request);
+			return token === undefined ? undefined : input.users.byToken(token);
+		},
+		isAdmin(request) {
+			return remoteAdmin ? authorized(request, adminToken) : loopback(request);
+		},
+		bootstrapToken(request) {
+			if (remoteAdmin || !loopback(request)) return undefined;
+			return readToken(input.workspaceRoot);
+		},
+	};
+}
+
+function loopback(request: IncomingMessage): boolean {
+	const address = request.socket.remoteAddress;
+	return (
+		address === "127.0.0.1" ||
+		address === "::1" ||
+		address === "::ffff:127.0.0.1"
+	);
 }

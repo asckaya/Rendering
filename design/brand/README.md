@@ -9,6 +9,6 @@ There is exactly one mark: the `cut` silhouette. It ships as an icon, a horizont
 - Reversed on dark backgrounds, ink on light backgrounds.
 - Keep the original proportions: no strokes, shadows or extra decoration.
 
-The single source of truth for the vector outline is `apps/desktop/src/brand.ts`. Running `node apps/desktop/scripts/brand-assets.mjs` regenerates the SVGs and the 256 / 512 / 1024px app icons; the desktop build runs it automatically.
+The single source of truth for the vector outline is `apps/web/src/brand.ts`. Running `node apps/web/scripts/brand-assets.mjs` (or `pnpm --filter @rendering/web brand`) regenerates the SVGs, `apps/web/public/rendering.svg` and the favicon.
 
-The Dock icon uses the same SVG with a 108px plate inside a 128px canvas and transparent padding elsewhere. PNGs follow Electron's `@2x` / `@4x` naming so macOS picks the density; Dock size and hover magnification stay under system control and the visible ratio is never changed at runtime.
+The mark is rendered by the browser at its CSS size; the favicon and the in-page SVG use the same geometry, so no raster representation is generated.

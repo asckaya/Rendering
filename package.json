@@ -7,15 +7,9 @@
   "engines": {
     "node": ">=26.13.1"
   },
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.25.1",
   "scripts": {
     "prepare": "husky",
-    "desktop": "pnpm --filter @rendering/desktop dev",
-    "desktop:build": "pnpm --filter @rendering/desktop build",
-    "desktop:start": "pnpm --filter @rendering/desktop start",
-    "ui": "pnpm --filter @rendering/desktop ui",
-    "start": "node packages/backend/src/modes/cli/index.ts",
-    "demo": "node packages/backend/src/modes/cli/index.ts \"Design an airline booking landing page\"",
     "typecheck": "tsc --noEmit && pnpm -r --parallel typecheck",
     "lint": "biome check . && pnpm -r --parallel lint",
     "lint:fix": "biome check --write .",
@@ -28,22 +22,19 @@
     "skills:list": "DISABLE_TELEMETRY=1 pnpx skills list",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
     "serve": "node packages/backend/dist/modes/http/main.mjs",
-    "db:inspect": "node --input-type=module -e \"import {openDatabase} from '@rendering/backend'; const db=openDatabase('.rendering/history.db'); console.table(db.prepare('select id,status,input,duration_ms from runs order by started_at desc limit 10').all())\"",
-    "auth:set": "node packages/backend/src/modes/cli/auth.ts",
-    "clean": "node packages/backend/src/modes/cli/cleanup.ts",
-    "clean:runs": "node packages/backend/src/modes/cli/cleanup.ts --runs 5",
-    "clean:list": "node packages/backend/src/modes/cli/cleanup.ts --list",
     "db:reset": "rm -f .rendering/history.db .rendering/history.db-shm .rendering/history.db-wal",
-    "test:coverage": "pnpm --filter @rendering/backend test:coverage"
+    "test:coverage": "pnpm --filter @rendering/backend test:coverage",
+    "web": "pnpm --filter @rendering/web dev",
+    "web:build": "pnpm --filter @rendering/web build",
+    "serve:source": "node packages/backend/src/modes/http/main.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.7",
+    "@biomejs/biome": "^2.6.9",
     "@rendering/backend": "workspace:*",
-    "@tanstack/react-query": "^5.107.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "husky": "9.1.7",
-    "knip": "^6.45.1",
+    "knip": "^6.49.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }

@@ -125,7 +125,6 @@ describe("real expert configuration reaches execution requests", () => {
 		expect(calls[0]?.prompt).not.toContain("BODY:code-skill");
 		expect(calls[0]?.prompt).toContain("Figma");
 		expect(calls[0]?.prompt).toContain("design_figma");
-		expect(calls[0]?.prompt).not.toContain("node src/modes/cli/tools.ts");
 		expect(calls[0]?.designTools).toEqual(["figma"]);
 		expect(calls[1]?.designTools).toEqual([]);
 		expect(calls[0]?.thinkingLevel).toBe("high");

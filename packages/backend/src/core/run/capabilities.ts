@@ -134,8 +134,7 @@ export const CAPABILITIES: readonly Capability[] = [
 		name: "设计源工具化（Figma / Penpot / OpenDesign）",
 		category: "专家",
 		status: "implemented",
-		entry:
-			"core/design/tools/design-tools.ts · node src/modes/cli/tools.ts <provider> --ref <id>",
+		entry: "core/design/tools/pi-design-tools.ts · design_<provider>",
 		contract:
 			"专家用 bash 调用，返回归一化 JSON（颜色/字体/组件）；令牌走环境变量",
 		gap: "未用真实 Figma 账号验证，只按 REST 形状对过",

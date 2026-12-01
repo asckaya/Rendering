@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@rendering/backend": ["../../packages/backend/src/index.ts"],
+      "@rendering/backend/contracts": ["../../packages/backend/src/contracts.ts"],
+      "@rendering/backend/preview-feedback": [
+        "../../packages/backend/src/core/infra/preview-feedback.ts"
+      ]
+    }
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}

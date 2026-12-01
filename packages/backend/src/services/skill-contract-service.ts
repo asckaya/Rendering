@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { statePaths } from "../core/run/state-paths.ts";
 import { loadWorkflowSpecs } from "../core/run/workflow-spec.ts";
 import {
 	loadContractRelease,
@@ -37,7 +38,8 @@ export type ContractChangeReport = Awaited<
 
 export function createSkillContractService(rendering: Rendering) {
 	const root = rendering.configuration().rootDir;
-	const folder = join(root, ".rendering/contract-plans");
+	const paths = statePaths(root);
+	const folder = paths.contractPlans;
 	let applying = false;
 	async function context() {
 		const registry = await loadContractRelease(root);
@@ -362,10 +364,10 @@ export function createSkillContractService(rendering: Rendering) {
 			if (applying)
 				throw new SkillEvolutionError("另一份契约正在生效，请稍后重试", 409);
 			applying = true;
-			const lockPath = join(root, ".rendering/contract-update.lock");
+			const lockPath = paths.contractLock;
 			let lock: Awaited<ReturnType<typeof open>> | undefined;
 			try {
-				await mkdir(join(root, ".rendering"), { recursive: true });
+				await mkdir(paths.root, { recursive: true });
 				try {
 					lock = await open(lockPath, "wx");
 				} catch (error) {
@@ -394,12 +396,7 @@ export function createSkillContractService(rendering: Rendering) {
 				let active: z.infer<typeof releasePointerSchema> | undefined;
 				try {
 					active = releasePointerSchema.parse(
-						JSON.parse(
-							await readFile(
-								join(root, ".rendering/contract-current.json"),
-								"utf8",
-							),
-						),
+						JSON.parse(await readFile(paths.contractCurrent, "utf8")),
 					);
 				} catch (error) {
 					if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -420,7 +417,7 @@ export function createSkillContractService(rendering: Rendering) {
 						`变更未通过验证：${result.blockers.join("；")}`,
 						422,
 					);
-				const releases = join(root, ".rendering/contract-releases");
+				const releases = paths.contractReleases;
 				await mkdir(releases, { recursive: true });
 				const destination = join(releases, `${next}.json`);
 				try {
@@ -447,8 +444,7 @@ export function createSkillContractService(rendering: Rendering) {
 					}),
 				);
 				const temporary = join(
-					root,
-					".rendering",
+					paths.root,
 					`contract-pointer-${randomUUID()}.tmp`,
 				);
 				try {
@@ -466,10 +462,7 @@ export function createSkillContractService(rendering: Rendering) {
 							"生效前检测到并发修改，请重新评估",
 							409,
 						);
-					await rename(
-						temporary,
-						join(root, ".rendering/contract-current.json"),
-					);
+					await rename(temporary, paths.contractCurrent);
 				} finally {
 					await rm(temporary, { force: true });
 				}

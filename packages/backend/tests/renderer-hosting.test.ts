@@ -10,10 +10,14 @@ let server: Awaited<ReturnType<typeof serve>>;
 
 beforeEach(async () => {
 	root = await mkdtemp(join(tmpdir(), "rendering-renderer-"));
-	const renderer = join(root, "apps/desktop/dist");
+	const renderer = join(root, "apps/web/dist");
 	await mkdir(join(renderer, "assets"), { recursive: true });
 	await writeFile(join(renderer, "index.html"), "<!doctype html><div id=root>");
 	await writeFile(join(renderer, "assets/app.js"), "console.log(1)");
+	await writeFile(
+		join(renderer, "assets/big.js"),
+		"console.log(1);".repeat(400),
+	);
 	const config = await loadConfig({ cwd: root, root, values: { experts: [] } });
 	server = await serve({ config, port: 0, rendererDir: renderer });
 });
@@ -28,10 +32,45 @@ describe("renderer hosting", () => {
 		expect(await (await fetch(`${server.url}/`)).text()).toContain("id=root");
 		expect(
 			(await fetch(`${server.url}/assets/app.js`)).headers.get("content-type"),
-		).toBe("text/javascript; charset=utf-8");
+		).toContain("text/javascript");
 		expect(
 			await (await fetch(`${server.url}/studio/settings`)).text(),
 		).toContain("id=root");
+	});
+
+	it("compresses text assets and keeps the shell revalidating", async () => {
+		const big = "console.log(1);".repeat(400);
+		const gzip = await fetch(`${server.url}/assets/big.js`, {
+			headers: { "accept-encoding": "gzip" },
+		});
+		expect(gzip.headers.get("content-encoding")).toBe("gzip");
+		expect(gzip.headers.get("vary")?.toLowerCase()).toBe("accept-encoding");
+		expect(await gzip.text()).toBe(big);
+
+		const brotli = await fetch(`${server.url}/assets/big.js`, {
+			headers: { "accept-encoding": "br" },
+		});
+		expect(brotli.headers.get("content-encoding")).toBe("br");
+		expect(await brotli.text()).toBe(big);
+
+		const plain = await fetch(`${server.url}/assets/big.js`, {
+			headers: { "accept-encoding": "identity" },
+		});
+		expect(plain.headers.get("content-encoding")).toBeNull();
+		expect(await plain.text()).toBe(big);
+
+		expect((await fetch(`${server.url}/`)).headers.get("cache-control")).toBe(
+			"no-store",
+		);
+		expect(
+			(await fetch(`${server.url}/assets/app.js`)).headers.get("cache-control"),
+		).toContain("immutable");
+
+		// A 14-byte asset gains nothing from an encoding header.
+		const small = await fetch(`${server.url}/assets/app.js`, {
+			headers: { "accept-encoding": "gzip" },
+		});
+		expect(small.headers.get("content-encoding")).toBeNull();
 	});
 
 	it("stores uploaded design tokens where the backend can read them", async () => {

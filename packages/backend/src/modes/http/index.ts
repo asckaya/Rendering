@@ -1,21 +1,23 @@
-import { readFile } from "node:fs/promises";
 import {
 	createServer,
 	type IncomingMessage,
 	type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
-import { extname, join, resolve, sep } from "node:path";
+import { createUserStore } from "../../core/auth/users.ts";
 import { openDatabase } from "../../core/run/database.ts";
 import { SqliteRunStore } from "../../core/run/sqlite-run-store.ts";
 import { previewHeaders } from "../../services/artifact-service.ts";
 import { createRendering } from "../../services/rendering-service.ts";
 import { createSettingsService } from "../../services/settings-service.ts";
 import { createSkillLibraryService } from "../../services/skill-library-service.ts";
-import { mimeOf } from "../../utils/mime.ts";
-import { issueToken } from "./auth.ts";
+import { createAuth, issueToken } from "./auth.ts";
+import { serveRenderer } from "./renderer-assets.ts";
 import { allowedOrigin, HttpError } from "./respond.ts";
 import { route } from "./routes.ts";
+
+/** The development and single-server default; `--port` overrides it. */
+export const DEFAULT_PORT = 8787;
 
 export interface ServeOptions {
 	/** Configuration already resolved by loadConfig. */
@@ -26,68 +28,32 @@ export interface ServeOptions {
 	readonly rendererDir?: string;
 }
 
-/** Backend roots; a renderer must never answer these, even without the `/api` prefix. */
-const API_ROOTS = new Set([
-	"health",
-	"session",
-	"capabilities",
-	"settings",
-	"experts",
-	"skills",
-	"workflows",
-	"themes",
-	"library",
-	"runs",
-	"projects",
-]);
-
-/**
- * Static renderer with SPA fallback: unknown paths return index.html so client routing works.
- * Returns false when the request is not a renderer request, leaving API routes untouched.
- */
-async function serveRenderer(
-	root: string,
-	request: IncomingMessage,
-	response: ServerResponse,
-): Promise<boolean> {
-	const pathname = decodeURIComponent(
-		new URL(request.url ?? "/", "http://renderer.localhost").pathname,
-	);
-	const [first] = pathname.split("/").filter((part) => part.length > 0);
-	if (first !== undefined && (first === "api" || API_ROOTS.has(first)))
-		return false;
-
-	const resolved = resolve(root, `.${pathname}`);
-	const inside = resolved === root || resolved.startsWith(`${root}${sep}`);
-	const file =
-		inside && extname(resolved) !== "" ? resolved : join(root, "index.html");
-	const data = await readFile(file).catch(() => undefined);
-	if (data === undefined) return false;
-
-	response.writeHead(200, {
-		"content-type": mimeOf(file),
-		"cache-control":
-			extname(file) === ".html"
-				? "no-store"
-				: "public, max-age=31536000, immutable",
-	});
-	response.end(data);
-	return true;
-}
-
-/** HTTP transport for the web renderer and the Electron renderer. */
+/** HTTP transport for the web client and its API. */
 export async function serve(options: ServeOptions) {
-	const store = new SqliteRunStore(openDatabase(options.config.databasePath));
+	const database = openDatabase(options.config.databasePath);
+	const store = new SqliteRunStore(database);
+	const users = createUserStore(database);
 	const rendering = await createRendering({ config: options.config, store });
 	const settings = createSettingsService(rendering);
 	const library = createSkillLibraryService(rendering);
 	// The token stops web pages from driving this service. It is not a boundary against local
-	// processes: they can read the workspace and the token file anyway.
+	// processes: they can read the workspace and the token file anyway. It belongs to the
+	// default user, so a fresh install keeps working without an account.
 	const token = issueToken(options.config.workspaceRoot);
+	users.ensure("default", token);
+	const adminToken = process.env.RENDERING_ADMIN_TOKEN;
+	const auth = createAuth({
+		users,
+		workspaceRoot: options.config.workspaceRoot,
+		...(adminToken === undefined ? {} : { adminToken }),
+	});
 
 	const host = options.host ?? "127.0.0.1";
-	const port = options.port ?? 8787;
-	const rendererDir = options.rendererDir;
+	const port = options.port ?? DEFAULT_PORT;
+	const renderer =
+		options.rendererDir === undefined
+			? undefined
+			: serveRenderer(options.rendererDir);
 	const fail = (
 		request: IncomingMessage,
 		response: ServerResponse,
@@ -158,16 +124,19 @@ export async function serve(options: ServeOptions) {
 			})();
 			return;
 		}
-		if (rendererDir !== undefined && request.method === "GET") {
-			void serveRenderer(rendererDir, request, response).then((served) => {
+		if (
+			renderer !== undefined &&
+			(request.method === "GET" || request.method === "HEAD")
+		) {
+			void renderer(request, response).then((served) => {
 				if (served) return;
-				route(rendering, request, response, token, settings, library).catch(
+				route(rendering, request, response, auth, settings, library).catch(
 					(error: unknown) => fail(request, response, error),
 				);
 			});
 			return;
 		}
-		route(rendering, request, response, token, settings, library).catch(
+		route(rendering, request, response, auth, settings, library).catch(
 			(error: unknown) => fail(request, response, error),
 		);
 	});

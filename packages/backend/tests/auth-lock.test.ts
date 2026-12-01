@@ -10,10 +10,6 @@ import {
 	WorkspaceError,
 } from "../src/core/run/errors.ts";
 import {
-	isProjectBusy,
-	withProjectLock,
-} from "../src/core/run/project-lock.ts";
-import {
 	authorized,
 	issueToken,
 	presentedToken,
@@ -51,65 +47,6 @@ describe("service token", () => {
 		expect(
 			presentedToken(withHeader({ authorization: `Bearer ${token}` })),
 		).toBe(token);
-	});
-});
-
-describe("project lock", () => {
-	it("same project serialises, different projects run in parallel", async () => {
-		const order: string[] = [];
-
-		const slow = withProjectLock("/p/a", async () => {
-			order.push("a1-start");
-			await new Promise((resolve) => setTimeout(resolve, 30));
-			order.push("a1-end");
-		});
-		const queued = withProjectLock("/p/a", async () => {
-			order.push("a2");
-		});
-		const other = withProjectLock("/p/b", async () => {
-			order.push("b");
-		});
-
-		await Promise.all([slow, queued, other]);
-
-		// a2 must run after a1, while b is unaffected
-		expect(order.indexOf("a2")).toBeGreaterThan(order.indexOf("a1-end"));
-		expect(order).toContain("b");
-	});
-
-	it("a throwing task still releases the lock", async () => {
-		await expect(
-			withProjectLock("/p/c", async () => {
-				throw new Error("boom");
-			}),
-		).rejects.toThrow("boom");
-
-		await expect(withProjectLock("/p/c", async () => "ok")).resolves.toBe("ok");
-	});
-
-	it("busy state can be queried", async () => {
-		const running = withProjectLock(
-			"/p/d",
-			() => new Promise((resolve) => setTimeout(resolve, 20)),
-		);
-		expect(isProjectBusy("/p/d")).toBe(true);
-		await running;
-	});
-
-	it("a finished run stops reporting the project as busy", async () => {
-		await expect(withProjectLock("/p/e", async () => "done")).resolves.toBe(
-			"done",
-		);
-		expect(isProjectBusy("/p/e")).toBe(false);
-	});
-
-	it("a failed run stops reporting the project as busy", async () => {
-		await expect(
-			withProjectLock("/p/f", async () => {
-				throw new Error("boom");
-			}),
-		).rejects.toThrow("boom");
-		expect(isProjectBusy("/p/f")).toBe(false);
 	});
 });
 

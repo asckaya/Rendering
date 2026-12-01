@@ -54,6 +54,8 @@ async function application(toolEvents = 0, delayMs = 0, timeoutMs = 10_000) {
 		themeMode: "light",
 		designSystem: "eastern",
 		target: "static-html",
+		browserConcurrency: 1,
+		maxConcurrentRuns: 0,
 		timeoutMs,
 		runtime: {
 			id: "controlled",
@@ -215,11 +217,11 @@ describe("graph through the application service", () => {
 		})();
 		await expect.poll(() => store.get(run.id)?.status).toBe("paused");
 		expect(calls()).toBe(1);
-		const saved = await readJournal(root, run.id);
+		const saved = await readJournal(store, run.id);
 		if (!saved) throw new Error("Missing checkpoint journal");
-		await saveJournal(root, { ...saved, activeMs: config.timeoutMs + 1 });
+		await saveJournal(store, { ...saved, activeMs: config.timeoutMs + 1 });
 		await app.removeExecutionLimits(run.id);
-		expect((await readJournal(root, run.id))?.runTimeoutDisabled).toBe(true);
+		expect((await readJournal(store, run.id))?.runTimeoutDisabled).toBe(true);
 		expect(calls()).toBe(1);
 		expect(
 			store.events(run.id).some((event) => event.type === "run:limits"),

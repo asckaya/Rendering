@@ -81,6 +81,8 @@ describe("artifact listings separate this round from the last", () => {
 				fontScale: "md",
 				timeoutMs: 1000,
 				target: "static-html",
+				browserConcurrency: 1,
+				maxConcurrentRuns: 0,
 				designSystem: "eastern",
 				themeMode: "light",
 				experts: DEFAULT_EXPERTS,

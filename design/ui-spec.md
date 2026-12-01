@@ -1,6 +1,6 @@
 # Rendering client spec
 
-Version 3.2 · 2026-11-16 · Acceptance baseline for the desktop client. Implementation status and open work live in [ui-review.md](ui-review.md). Product UI copy is Chinese; this document is written in English.
+Version 3.2 · 2026-11-16 · Acceptance baseline for the web client. Implementation status and open work live in [ui-review.md](ui-review.md). Product UI copy is Chinese; this document is written in English.
 
 This spec covers the Rendering application only: window, navigation, home, conversation, artifact preview, expert team, skill library, settings and per-task options. It does not describe the websites the agents generate, and it does not modify `config/design-systems/`, `config/design-templates/` or the bundled skills.
 
@@ -178,9 +178,9 @@ Native details can interpolate open and close. Streaming text never replays an e
 
 This spec is a target, not proof of implementation; results are recorded in [ui-review.md](ui-review.md).
 
-- `pnpm desktop:build` passes for renderer and embedded backend.
-- `cd apps/desktop && npx biome check --config-path biome.json src electron` reports no diagnostics.
-- Real Electron via `pnpm desktop --demo`: home, conversation with preview, settings, expert team, skill library, light and dark, compact sizes.
+- `pnpm web:build` passes for the client.
+- `cd apps/web && npx biome check --config-path biome.json src scripts vite.config.ts` reports no diagnostics.
+- Real browser via `pnpm web` with `pnpm serve:source`: home, conversation with preview, settings, expert team, skill library, light and dark, compact sizes.
 - Element comments with a real mouse: selection, keyboard cancel, bubble position, adding and removing drafts, no target leaking across files; message-boundary and task contract tests where relevant.
 - Expert CRUD with temporary drafts, valid fields, reference protection and the save contract; no destructive writes to real user settings.
 - Unverified behaviour is reported as unverified. Static screenshots cannot prove model-level local edits or animation timing.
@@ -188,7 +188,7 @@ This spec is a target, not proof of implementation; results are recorded in [ui-
 
 ## 11. Document map
 
-This file is the single visual and interaction baseline. Brand assets live in [design/brand](brand/README.md); workflow configuration in [config/workflows](../config/workflows/README.md); bundled skill provenance in [config/skills/NOTICE.md](../config/skills/NOTICE.md). Backend layering rules live in [packages/backend/AGENTS.md](../packages/backend/AGENTS.md), desktop rules in [apps/desktop/AGENTS.md](../apps/desktop/AGENTS.md), and the repository rules in [AGENTS.md](../AGENTS.md).
+This file is the single visual and interaction baseline. Brand assets live in [design/brand](brand/README.md); workflow configuration in [config/workflows](../config/workflows/README.md); bundled skill provenance in [config/skills/NOTICE.md](../config/skills/NOTICE.md). Backend layering rules live in [packages/backend/AGENTS.md](../packages/backend/AGENTS.md), client rules in [apps/web/AGENTS.md](../apps/web/AGENTS.md), and the repository rules in [AGENTS.md](../AGENTS.md).
 
 
 ## 持续会话与调度状态

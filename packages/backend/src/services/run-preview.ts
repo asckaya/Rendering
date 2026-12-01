@@ -7,6 +7,7 @@ import {
 	collectBundleArtifacts,
 	writeArtifacts,
 } from "../core/run/artifacts.ts";
+import { statePaths } from "../core/run/state-paths.ts";
 import type { Snapshot } from "./artifact-service.ts";
 /** A content-addressed, immutable draft. It never changes history status or the project-latest pointer. */
 export async function stageRunPreview(input: {
@@ -37,7 +38,7 @@ export async function stageRunPreview(input: {
 	};
 	const body = JSON.stringify(metadata);
 	const revision = createHash("sha256").update(body).digest("hex").slice(0, 24);
-	const root = join(input.root, ".rendering", "runs", input.id);
+	const root = statePaths(input.root).run(input.id);
 	const directory = join(root, "previews", revision);
 	await mkdir(directory, { recursive: true, mode: 0o700 });
 	let existing: string | undefined;

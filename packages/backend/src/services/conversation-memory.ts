@@ -7,6 +7,7 @@ import {
 } from "../core/config/task-options.ts";
 import { assertArtifactName } from "../core/run/artifacts.ts";
 import type { RunStore } from "../core/run/run-store.ts";
+import { statePaths } from "../core/run/state-paths.ts";
 import type { PageState } from "../workflows/page/state.ts";
 import type { createArtifactService } from "./artifact-service.ts";
 
@@ -34,7 +35,7 @@ async function readOptional(path: string): Promise<unknown | undefined> {
 	}
 }
 function memoryPath(root: string, id: string) {
-	return join(root, ".rendering", "runs", id, "conversation.json");
+	return statePaths(root).conversation(id);
 }
 
 /** Build the next turn from persisted user facts; model prose never replaces user requirements. */
@@ -64,7 +65,7 @@ export async function prepareConversation(input: {
 			: (task.parentRunId ??
 				headId ??
 				store
-					.list(1000, project)
+					.list(1000, { project })
 					.find((run) => run.id !== id && run.status === "done")?.id);
 	let previous: ConversationMemory | undefined;
 	if (parentId) {

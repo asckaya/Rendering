@@ -547,6 +547,7 @@ describe("managed removal", () => {
 			{
 				id: "running",
 				project: "demo",
+				userId: "default",
 				status: "running",
 				cancelRequested: false,
 			},
@@ -632,7 +633,7 @@ describe("published skills SDK smoke test", () => {
 		);
 		const handle = await skillsSdk.resolveSource(sourceRoot);
 		try {
-			expect(skillsSdk.version).toBe("1.8.1");
+			expect(skillsSdk.version).toBe("1.9.1");
 			expect(handle.skills.map((skill) => skill.name)).toEqual(["smoke-skill"]);
 			const installed = await skillsSdk.installSkills(handle, {
 				cwd: targetRoot,

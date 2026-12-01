@@ -8,15 +8,7 @@ The studio runs on Tailwind CSS v4 tokens plus HeroUI v3 primitives, with i18nex
 
 ### Window chrome
 
-The desktop shell has no title bar, so the first row of the window belongs to the renderer and each platform hands that row to a different owner.
-
-| Environment | Top left | Top right |
-| --- | --- | --- |
-| macOS | Traffic lights over the sidebar; the brand row is the same 48 pt row as the workspace header and reserves 84 pt for them | — |
-| Windows / Linux | — | Caption buttons drawn as a title-bar overlay, 48 pt tall and themed with the system; the header reserves 148 pt |
-| Browser | — | — |
-
-`apps/desktop/src/lib/shell.ts` decides which case applies (`isMacShell`, `hasCaptionOverlay`, `windowControlInset`) from the user agent, the only signal that survives context isolation. The workspace header and the sidebar brand row carry `drag-region`, so the window moves by its toolbar; controls inside opt out with `no-drag`.
+The client runs in a browser tab and uses the browser's own chrome. There is no custom title bar, no caption-button overlay and no drag region; the first row of the layout is a normal application header.
 
 ### Workflow guarantees the UI depends on
 
@@ -32,15 +24,14 @@ The desktop shell has no title bar, so the first row of the window belongs to th
 
 | Check | Result |
 | --- | --- |
-| `pnpm typecheck` · `pnpm lint` · `pnpm knip` | clean for root, backend and desktop |
-| `pnpm test` | backend 42 files / 259 tests, desktop 7 files / 16 tests |
-| `pnpm desktop:build` | renderer, assets and embedded backend (6.8 MB) |
+| `pnpm typecheck` · `pnpm lint` · `pnpm knip` | clean for root, backend and web |
+| `pnpm test` | backend 42 files / 259 tests, web 7 files / 16 tests |
+| `pnpm web:build` | client type check and production build |
 | `pnpm --filter @rendering/backend build` | 12 files, 412 kB |
 | i18n catalogues | `zh-CN` and `en-US` hold the same 239 keys |
-| macOS window | Real window moved by its header from (36, 33) to (112, 88); traffic lights level with the brand row; collapsed sidebar moves header content to 84 pt |
-| Windows / browser layout | Computed padding measured in Chromium with the matching user agents — brand row 84/16 and header 20/16 on macOS, brand row 16/16 and header 20/148 with a caption overlay, brand row 16/16 and header 20/16 in the browser |
+| Browser layout | Computed padding measured in Chromium: brand row 16/16 and header 20/16; collapsed sidebar keeps the primary action and settings reachable |
 
-Not verified: a real Windows or Linux window (caption-button placement and high-DPI scaling), element comments driven by a real mouse, expert create/edit/save, skill installation, IME send, 200% zoom.
+Not verified: element comments driven by a real mouse, expert create/edit/save, skill installation, IME send, 200% zoom.
 
 ## Acceptance run of the page workflow · 2026-11-24
 
@@ -67,7 +58,7 @@ Evidence outside the repository: `/tmp/render-e2e/timeline14.md` (steps × scree
 
 ## Styling stack
 
-- **Tailwind CSS v4** through `@tailwindcss/vite`; tokens are declared once in `apps/desktop/src/styles.css` (`@theme` plus light/dark variables). Components never hard-code colour, radius or duration.
+- **Tailwind CSS v4** through `@tailwindcss/vite`; tokens are declared once in `apps/web/src/styles.css` (`@theme` plus light/dark variables). Components never hard-code colour, radius or duration.
 - **HeroUI v3** (`@heroui/react` + `@heroui/styles`, React Aria based) supplies interactive primitives — buttons, fields, switches, checkboxes, radio groups, tooltips, popovers — while the visual layer stays bespoke.
 - **No second component library**; the Headless UI / shadcn/ui comparison is closed.
 - **i18next** with catalogs split per namespace (`src/i18n/locales/<language>/<namespace>.json`), so parallel work never edits one catalog.
