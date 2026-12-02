@@ -45,13 +45,15 @@ describe("parseSkill", () => {
 });
 
 describe("loadSkills", () => {
-	it("recursive discovery is sorted", async () => {
+	it("recursive discovery is sorted by path", async () => {
 		const skills = await loadSkills(SKILLS_DIR);
 
 		const names = skills.map((skill) => skill.meta.name);
 		expect(names).toContain("frontend-design");
 		expect(names).toContain("information-architecture");
-		expect(names).toEqual([...names].sort());
+		expect(names).toContain("ui-ux-pro-max");
+		const paths = skills.map((skill) => join(skill.dir, "SKILL.md"));
+		expect(paths).toEqual([...paths].sort());
 	});
 
 	it("indexed skills are retrievable by name", async () => {

@@ -54,7 +54,11 @@ export async function loadDesignSystem(
 	}
 
 	const references = [];
-	for (const path of ["assets/manifest.json", "knowledge/rules.json"]) {
+	for (const path of [
+		"assets/manifest.json",
+		"knowledge/rules.json",
+		"components/catalog.json",
+	]) {
 		const content = await readFile(join(dir, path), "utf8").catch(
 			(error: unknown) => {
 				if ((error as NodeJS.ErrnoException).code === "ENOENT")

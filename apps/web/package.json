@@ -7,10 +7,12 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check --config-path biome.json src scripts vite.config.ts",
+    "lint": "biome check --config-path biome.json src scripts vite.config.ts .storybook",
     "test": "vitest run --config vitest.config.ts",
     "knip": "knip",
-    "brand": "node scripts/brand-assets.mjs"
+    "brand": "node scripts/brand-assets.mjs",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6006",
+    "storybook:build": "storybook build --output-dir ../../.rendering/storybook"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-sc": "^5.3.1",
@@ -31,11 +33,13 @@
     "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {
+    "@storybook/react-vite": "11.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "storybook": "11.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",

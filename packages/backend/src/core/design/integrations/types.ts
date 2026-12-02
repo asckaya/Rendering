@@ -45,6 +45,8 @@ export interface UiKit {
 	readonly dependencies: Readonly<Record<string, string>>;
 	/** Global styles or entry code to inject. */
 	readonly bootstrap?: string;
+	/** Source components to seed before implementation. */
+	readonly files?: Readonly<Record<string, string>>;
 	/** Constraints for the implementation stage (they go into the prompt). */
 	readonly guidance: readonly string[];
 }

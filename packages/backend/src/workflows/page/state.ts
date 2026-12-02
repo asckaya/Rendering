@@ -33,6 +33,8 @@ export interface PageState {
 	repairRevision?: number;
 	html: string;
 	findings: readonly Finding[];
+	/** Advisory scan made at expert review, before any subsequent repair. */
+	visualReview?: string;
 	/** Source version covered by the current checks; absent in old checkpoints. */
 	checkedSourceFingerprint?: string;
 	report: Report | undefined;

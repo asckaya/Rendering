@@ -38,6 +38,7 @@ pnpm serve                       # node packages/backend/dist/modes/http/main.mj
 | `RENDERING_WORKER_ID` | 单个 worker 的稳定标识，cluster 自动分配；手动多进程部署时自行指定且不可重复 |
 | `RENDERING_RUNS` | 每个 worker 的并发运行上限（`maxConcurrentRuns`） |
 | `RENDERING_BROWSERS` | 每个 worker 的 Chrome 池上限（`browserConcurrency`） |
+| `RENDERING_IMPECCABLE_BINARY` | 可选，预装的 Impeccable 4.13.0 检测器可执行文件的绝对路径。专家复核前扫描本轮构建的 HTML，把发现交给质量专家核实。未配置或执行失败时，任务记录会说明原因并继续专家复核。 |
 | `RENDERING_DB` / `RENDERING_OUT` | 数据库与工作区位置 |
 | `RENDERING_LOG` | 日志级别 |
 

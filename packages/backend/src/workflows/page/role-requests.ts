@@ -22,7 +22,7 @@ const HANDOFF_GUIDANCE: Readonly<Record<string, string>> = {
 	ux: "输出简洁的设计交接，重点写模块、导航、关键流程与必要状态，目标不超过 1200 字；不重复粘贴需求或品牌资料，不擅自删减已确认功能。完成交接后结束本阶段，不编写实现代码或反复搭建测试环境。",
 	ui: "输出简洁的视觉交接，重点写令牌、组件状态、品牌素材及未决冲突，目标不超过 1200 字；直接引用 UX 决策，不重写全部结构与需求。不要反复扫描整个仓库。",
 	implement:
-		"按已确认需求与设计交接实现。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
+		"按已确认需求与设计交接实现。已确认的品牌条款和项目组件规范优先于通用审美建议。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
 	review:
 		"先读取存在的自动检查结果，补充需求覆盖与设计判断；只报告最重要的三到五项，标明严重程度、证据、负责人和验收方式，不重复实现专家已验证且没有变化的检查，不修改页面。",
 	refine:
@@ -112,6 +112,15 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			expert(configured.role);
 	}
 
+	function stageSkills(stepId: string, role: string) {
+		const configured = step(stepId);
+		return skillNames([
+			...(experts.get(configured?.role ?? role)?.skills ?? []),
+			...(configured?.skills ?? []),
+			...(options.matchedSkills?.(stepId) ?? []),
+		]);
+	}
+
 	/** Role contract, then skills, then tools, then the stage task. Stage config wins over expert defaults. */
 	function prepare(
 		stepId: string,
@@ -124,12 +133,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		// The router is a plain call: no expert, no skills, no persona.
 		const member =
 			role === "router" && !experts.has(role) ? undefined : expert(role);
-		// Three sources, one list: expert defaults, stage overrides, then what the router matched.
-		const names = skillNames([
-			...(member?.skills ?? []),
-			...(configured?.skills ?? []),
-			...(options.matchedSkills?.(stepId) ?? []),
-		]);
+		const names = stageSkills(stepId, role);
 		// A saved derivative inherits its source's contract even when it is the only selected skill.
 		const contractNames = new Set(names);
 		for (const name of names) {
@@ -243,6 +247,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		design,
 		enabled,
 		expert,
+		stageSkills,
 		prepare,
 		repairRole,
 		runtime(

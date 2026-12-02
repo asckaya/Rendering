@@ -7,6 +7,7 @@
       "!node_modules",
       "!templates",
       "!config/skills",
+      "!config/design-systems/eastern/components/*/*",
       "!.agents",
       "!.rendering",
       "!dist",

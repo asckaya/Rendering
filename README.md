@@ -25,6 +25,9 @@ pnpm lint             # Biome
 pnpm test             # isolated contract tests, no model calls
 pnpm knip             # unused exports and files
 pnpm check            # typecheck + lint + test + knip
+pnpm test:e2e         # workbench browser tests (first run: pnpm exec playwright install chromium)
+pnpm storybook         # workbench components at http://127.0.0.1:6006
+pnpm storybook:build   # static component preview under .rendering/storybook
 ```
 
 One server process serves the API, the SSE stream and the built client from `apps/web/dist`. Development runs Vite next to `pnpm serve:source`; production runs `pnpm serve` after `pnpm web:build`.
@@ -129,7 +132,9 @@ The service listens on `127.0.0.1` by default and every endpoint except `/health
 | `penpot` | `get-file` RPC | self-hosted, `baseUrl` required, `Authorization: Token` |
 | `opendesign` | project API | payload shape is **assumed** until a real sample is available |
 
-`ui-kits.ts` maps `antd`, `element-plus`, `vant` and `arkui` to targets, dependency ranges, entry injection and constraints, so a task picks one instead of hard-coding syntax.
+`ui-kits.ts` maps the component kits to supported delivery targets, source files, dependencies, and agent guidance. For React + Vite tasks, choose **Radix UI + Lucide** in the component kit field to use accessible interaction primitives and consistent line icons styled with the active design system. **Radix UI + Phosphor Icons** offers duotone icons for dashboard cards and empty states. **shadcn/ui** seeds local Card and Badge components styled with the selected design system. Choose **shadcn/ui + Recharts** for data dashboards that need responsive charts.
+
+The optional `ui-ux-pro-max` task skill runs local layout and chart or interaction searches before the visual expert when selected for that stage. The visual expert receives the results in `design/ux-advice.md` alongside the project design system. Enable the skill under the task’s Skills & Rules. It requires Python 3 and uses its standard library.
 
 ## Verification
 

@@ -1,0 +1,107 @@
+{
+  "source": "东方航空官网组件样式及代码包(1).zip",
+  "format": "HTML/CSS 静态导出，带相对路径 SVG 和效果图",
+  "components": [
+    {
+      "id": "ceair.round-trip-calendar",
+      "category": "date",
+      "name": "往返程日历选择",
+      "serves": "去程和返程、日期区间及可选状态",
+      "sourceArchive": "001往返程日历选择.zip",
+      "sourceEntry": "组件_92.html",
+      "html": "components/date/round-trip-calendar/index.html",
+      "preview": "components/date/round-trip-calendar/reference.png",
+      "svgCount": 6,
+      "sharedStyle": "components/date/calendar-visual.css"
+    },
+    {
+      "id": "ceair.year-picker",
+      "category": "date",
+      "name": "日历年份选择",
+      "serves": "年份列表、选中与滚动状态",
+      "sourceArchive": "002日历-年份选择控件.zip",
+      "sourceEntry": "组_2351.html",
+      "html": "components/date/year-picker/index.html",
+      "preview": "components/date/year-picker/reference.png",
+      "svgCount": 4
+    },
+    {
+      "id": "ceair.city-search-results",
+      "category": "location",
+      "name": "城市搜索结果",
+      "serves": "搜索结果列表、城市与机场信息",
+      "sourceArchive": "003城市搜索结果.zip",
+      "sourceEntry": "组_17294.html",
+      "html": "components/location/city-search-results/index.html",
+      "preview": "components/location/city-search-results/reference.png",
+      "svgCount": 5
+    },
+    {
+      "id": "ceair.city-picker",
+      "category": "location",
+      "name": "国内国际城市选择",
+      "serves": "国内与国际切换、热门城市和机场入口",
+      "sourceArchive": "004国内国际城市选择控件.zip",
+      "sourceEntry": "组_17312.html",
+      "html": "components/location/city-picker/index.html",
+      "preview": "components/location/city-picker/reference.png",
+      "svgCount": 6
+    },
+    {
+      "id": "ceair.low-fare-calendar",
+      "category": "date",
+      "name": "七天低价日历",
+      "serves": "邻近出行日期及价格对比",
+      "sourceArchive": "005七天低价日历.zip",
+      "sourceEntry": "组_2909.html",
+      "html": "components/date/low-fare-calendar/index.html",
+      "preview": "components/date/low-fare-calendar/reference.png",
+      "svgCount": 7,
+      "sharedStyle": "components/date/calendar-visual.css"
+    },
+    {
+      "id": "ceair.step-progress",
+      "category": "workflow",
+      "name": "步骤条",
+      "serves": "当前、已完成与后续步骤的色彩和连线",
+      "sourceArchive": "006步骤条.zip",
+      "sourceEntry": "组件_94.html",
+      "html": "components/workflow/step-progress/index.html",
+      "preview": "components/workflow/step-progress/reference.png",
+      "svgCount": 9
+    },
+    {
+      "id": "ceair.fare-conditions",
+      "category": "fare",
+      "name": "价格条件",
+      "serves": "票价属性、退改规则与行李额说明",
+      "sourceArchive": "007价格条件.zip",
+      "sourceEntry": "组_2128.html",
+      "html": "components/fare/fare-conditions/index.html",
+      "preview": "components/fare/fare-conditions/reference.png",
+      "svgCount": 17
+    },
+    {
+      "id": "ceair.premium-product-picker",
+      "category": "fare",
+      "name": "优享产品选择",
+      "serves": "产品卡、票价权益和选购状态",
+      "sourceArchive": "008优享产品选择.zip",
+      "sourceEntry": "组_17319.html",
+      "html": "components/fare/premium-product-picker/index.html",
+      "preview": "components/fare/premium-product-picker/reference.png",
+      "svgCount": 17
+    },
+    {
+      "id": "ceair.cabin-product-picker",
+      "category": "fare",
+      "name": "舱选产品",
+      "serves": "舱位、可购买权益和选购入口",
+      "sourceArchive": "009舱选产品.zip",
+      "sourceEntry": "组_17321.html",
+      "html": "components/fare/cabin-product-picker/index.html",
+      "preview": "components/fare/cabin-product-picker/reference.png",
+      "svgCount": 11
+    }
+  ]
+}

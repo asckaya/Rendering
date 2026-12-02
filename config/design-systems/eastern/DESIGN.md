@@ -32,3 +32,9 @@ tokens.json 的标准红蓝来自第 5 页。其余正文色、状态色、深�
 本库提供燕形标志、中英文横向/上下/竖向组合、红底反白横向组合和受限英文组合。附件中未找到可独立复用的寰燕 IP 图库、业务图标集或飞机摄影素材。页中展示的制服、机体和卡片是应用案例。不得用局部截图片段充当官方业务图标。
 
 详细规则、36 页索引、原稿与示例在 knowledge/、references/、source/ 和 preview.html。遇到手册范围外的品牌决定，记录到交付说明并向用户确认。
+
+## 官网组件参考
+
+组件目录为 `components/catalog.json`。日历、城市选择、价格权益与流程状态可优先查阅对应的 HTML 与效果图。源码属于静态视觉导出，页面实现应按当前需求生成响应式布局、状态与交互。图标按原设计语义使用，交付时连同页面一起打包。
+
+客票退改与旅客服务缺少东航自有图标时，可使用 `assets/icons/iconfont/ticket.svg` 和 `assets/icons/iconfont/headset.svg`。两项由 Iconfont 图集选型，使用 IconPark 的 Apache-2.0 上游 SVG，包内交付请同时携带 `assets/icons/iconfont/LICENSE.txt`。

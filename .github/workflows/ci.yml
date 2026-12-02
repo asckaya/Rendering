@@ -38,6 +38,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check types, lint, tests and unused code
         run: pnpm check
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Check workbench preview in Chromium
+        run: pnpm test:e2e
 
   build:
     name: Build
