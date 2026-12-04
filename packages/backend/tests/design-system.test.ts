@@ -56,6 +56,8 @@ describe("design-system package", () => {
 		expect(system?.catalog?.map((entry) => entry.path)).toEqual([
 			"components/index.json",
 			"components/tokens.json",
+			"references/official-home/README.md",
+			"components/catalog.json",
 		]);
 
 		const context = system ? designSystemContext(system, "page-designer") : "";

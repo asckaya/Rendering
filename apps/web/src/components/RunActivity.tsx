@@ -15,6 +15,40 @@ import { cn } from '../lib/utils';
 import type { RunView } from '../types';
 import { MarkdownContent } from './MarkdownContent';
 
+function ExecutingTool({
+  name,
+  target,
+  startedAt,
+}: {
+  name: string;
+  target?: string;
+  startedAt?: number;
+}) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = startedAt === undefined ? undefined : Math.max(0, now - startedAt);
+  return (
+    <div className="mt-3 rounded-lg border border-hairline bg-workspace p-3 text-caption">
+      <p className="text-foreground">
+        {t('activity.toolExecuting', { name })}
+        {elapsed === undefined ? '' : ` · ${duration(elapsed, t)}`}
+      </p>
+      {target ? (
+        <code className="mt-1 block whitespace-pre-wrap break-all text-micro text-muted">
+          {target}
+        </code>
+      ) : null}
+      {elapsed !== undefined && elapsed >= 60000 ? (
+        <p className="mt-2 text-warning">{t('activity.toolWaiting')}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export function RunActivity({
   view,
   showTech,
@@ -238,6 +272,18 @@ export function RunActivity({
                         </div>
                       </details>
                     ) : null}
+                    {running
+                      ? item.tools
+                          .filter((tool) => tool.phase === 'started')
+                          .map((tool) => (
+                            <ExecutingTool
+                              key={tool.callId}
+                              name={tool.name}
+                              target={tool.target}
+                              startedAt={tool.startedAt}
+                            />
+                          ))
+                      : null}
                   </div>
                 </details>
               </li>

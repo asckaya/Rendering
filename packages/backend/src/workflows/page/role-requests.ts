@@ -20,10 +20,10 @@ import type { Stage } from "./prompts.ts";
 
 /** Soft stage contracts; scheduler budgets and durable human gates are separate concerns. */
 const HANDOFF_GUIDANCE: Readonly<Record<string, string>> = {
-	ux: "输出简洁的设计交接，重点写模块、导航、关键流程与必要状态，目标不超过 1200 字；不重复粘贴需求或品牌资料，不擅自删减已确认功能。完成交接后结束本阶段，不编写实现代码或反复搭建测试环境。",
-	ui: "输出简洁的视觉交接，重点写令牌、组件状态、品牌素材及未决冲突，目标不超过 1200 字；直接引用 UX 决策，不重写全部结构与需求。不要反复扫描整个仓库。",
+	ux: "用文字线框或区域表表达主任务、各区块关系、控件与窄屏取舍。引用已有资料，保留已确认功能。交接完成后结束本阶段，不编写实现代码。",
+	ui: "沿用 UX 决策，集中交接视觉重点、资产引用、组件状态和桌面手机的验收要点。检索限于本轮提供的素材和参考，不重复抄录完整结构或规范。",
 	implement:
-		"按已确认需求与设计交接实现。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
+		"按已确认需求与设计交接实现。已确认的品牌条款和项目组件规范优先于通用审美建议。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
 	review:
 		"先读取存在的自动检查结果，补充需求覆盖与设计判断；只报告最重要的三到五项，标明严重程度、证据、负责人和验收方式，不重复实现专家已验证且没有变化的检查，不修改页面。",
 	refine:
@@ -113,6 +113,19 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			expert(configured.role);
 	}
 
+	function stageSkills(stepId: string, role: string) {
+		const configured = step(stepId);
+		return skillNames([
+			...(experts.get(configured?.role ?? role)?.skills ?? []),
+			...(configured?.skills ?? []),
+			...(options.matchedSkills?.(stepId) ?? []),
+		]).filter((name) => {
+			const skill = skills.get(name);
+			if (!skill) throw new ExpertConfigurationError(`技能不存在：${name}`);
+			return skillAppliesTo(skill, options.designSystem);
+		});
+	}
+
 	/** Role contract, then skills, then tools, then the stage task. Stage config wins over expert defaults. */
 	function prepare(
 		stepId: string,
@@ -125,19 +138,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		// The router is a plain call: no expert, no skills, no persona.
 		const member =
 			role === "router" && !experts.has(role) ? undefined : expert(role);
-		// Three sources, one list: expert defaults, stage overrides, then what the router matched.
-		// A design-system-scoped skill is offered only for that system, so another brand cannot
-		// inherit East's component or business language by being listed on the same expert.
-		const candidates = skillNames([
-			...(member?.skills ?? []),
-			...(configured?.skills ?? []),
-			...(options.matchedSkills?.(stepId) ?? []),
-		]);
-		const names = candidates.filter((name) => {
-			const skill = skills.get(name);
-			if (!skill) throw new ExpertConfigurationError(`技能不存在：${name}`);
-			return skillAppliesTo(skill, options.designSystem);
-		});
+		const names = stageSkills(stepId, role);
 		// A saved derivative inherits its source's contract even when it is the only selected skill.
 		const contractNames = new Set(names);
 		for (const name of names) {
@@ -253,6 +254,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		design,
 		enabled,
 		expert,
+		stageSkills,
 		prepare,
 		repairRole,
 		runtime(
@@ -265,6 +267,27 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		): AgentRuntime {
 			return {
 				id: runtime.id,
+				...(runtime.canReadImages
+					? {
+							canReadImages: (alias?: string) => {
+								const configured = step(stepId);
+								const member = experts.get(
+									configured?.role ??
+										roleFor(
+											stepId,
+											stepId === "review" || stepId === "refine"
+												? reviewer
+												: stepId,
+										),
+								);
+								return (
+									runtime.canReadImages?.(
+										alias ?? configured?.model ?? member?.model,
+									) ?? Promise.resolve(false)
+								);
+							},
+						}
+					: {}),
 				async *run(request) {
 					// The expert works in the run's workspace: relative paths in its prompt, its shell
 					// and its writes must all land there, not in whatever directory started the app.
@@ -279,11 +302,20 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 						),
 						cwd: request.cwd ?? workspace,
 					};
+					prepared.prompt = `当前任务工作目录（所有相对路径均基于此目录）：${prepared.cwd}\n需求文件：${prepared.cwd}/brief.md；设计文件：${prepared.cwd}/design/ux.md、${prepared.cwd}/design/ui.md（仅在对应阶段已产出时存在）。文件缺失请报告，不要从服务器根目录搜索任务文件。\n\n${prepared.prompt}`;
 					for await (const event of runtime.run(prepared)) {
 						if (event.type === "tool")
 							publish({
 								type: "agent:tool",
 								name: event.name,
+								...(event.callId === undefined ? {} : { callId: event.callId }),
+								...(event.phase === undefined ? {} : { phase: event.phase }),
+								...(event.startedAt === undefined
+									? {}
+									: { startedAt: event.startedAt }),
+								...(event.durationMs === undefined
+									? {}
+									: { durationMs: event.durationMs }),
 								...(event.target === undefined ? {} : { target: event.target }),
 								...(event.ok === undefined ? {} : { ok: event.ok }),
 							});

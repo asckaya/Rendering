@@ -32,6 +32,14 @@ function QuestionForm({
 }) {
   const { t } = useTranslation();
   const formId = useId();
+  const approval = question.formId.startsWith('design-approval-')
+    ? 'design'
+    : question.formId.startsWith('delivery-approval-')
+      ? 'delivery'
+      : undefined;
+  const fields = approval
+    ? question.questions.filter((item) => item.id !== 'decision')
+    : question.questions;
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       question.questions
@@ -64,9 +72,20 @@ function QuestionForm({
   const [later, setLater] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const valid = question.questions.every(
-    (item) => !item.required || submittedAnswers[item.id]?.trim(),
-  );
+  const valid = fields.every((item) => !item.required || submittedAnswers[item.id]?.trim());
+
+  async function submit(decision?: string) {
+    if (!valid || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onAnswer(decision ? { ...submittedAnswers, decision } : submittedAnswers);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (later)
     return (
@@ -84,18 +103,9 @@ function QuestionForm({
   return (
     <form
       className="mt-5 rounded-xl border border-hairline bg-surface p-4"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        if (!valid || saving) return;
-        setSaving(true);
-        setError('');
-        try {
-          await onAnswer(submittedAnswers);
-        } catch (reason) {
-          setError(reason instanceof Error ? reason.message : String(reason));
-        } finally {
-          setSaving(false);
-        }
+        if (!approval) void submit();
       }}
     >
       <div className="flex items-start gap-2.5">
@@ -105,12 +115,22 @@ function QuestionForm({
         <div className="min-w-0">
           <strong className="block text-label font-medium text-foreground">{question.title}</strong>
           <small className="mt-0.5 block text-micro leading-relaxed text-muted">
-            {t('conversation.answeringHelp')}
+            {t(approval ? 'conversation.approvalHelp' : 'conversation.answeringHelp')}
           </small>
         </div>
       </div>
 
-      {question.questions.map((item, index) => (
+      {approval === 'design' ? (
+        <details className="mt-3 text-caption text-muted">
+          <summary className="cursor-pointer">{t('conversation.approvalSummary')}</summary>
+          <p className="mt-2 whitespace-pre-wrap leading-relaxed">
+            {(question.questions.find((item) => item.id === 'decision')?.label ?? '')
+              .split('当前方案摘要：')
+              .at(-1)}
+          </p>
+        </details>
+      ) : null}
+      {fields.map((item, index) => (
         <fieldset className="mt-4 border-0 p-0" key={item.id}>
           <legend className="text-caption font-medium text-foreground">
             {question.questions.length > 1 ? `${index + 1}. ` : ''}
@@ -121,6 +141,7 @@ function QuestionForm({
           </legend>
           {item.type === 'text' && item.options.length === 0 ? (
             <Textarea
+              aria-label={item.label}
               className="mt-2"
               maxLength={500}
               rows={3}
@@ -180,20 +201,66 @@ function QuestionForm({
           {error}
         </p>
       ) : null}
-      <div className="mt-4 flex items-center justify-end gap-2">
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onPress={() => setLater(true)}>
           {t('conversation.answerLater')}
         </Button>
-        <Button type="submit" variant="ink" size="sm" isDisabled={!valid || saving}>
-          {saving ? t('conversation.submitting') : t('conversation.submitAndContinue')}
-          <ArrowUpRight size={14} />
-        </Button>
+        {approval ? (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              isDisabled={saving}
+              onPress={() => void submit('停止')}
+            >
+              {t('conversation.stopApproval')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              isDisabled={
+                !valid || saving || (approval === 'design' && !submittedAnswers.notes?.trim())
+              }
+              onPress={() => void submit(approval === 'design' ? '修改方案' : '继续修复')}
+            >
+              {t(
+                approval === 'design'
+                  ? 'conversation.reviseApproval'
+                  : 'conversation.repairApproval',
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="ink"
+              size="sm"
+              isDisabled={!valid || saving}
+              onPress={() => void submit(approval === 'design' ? '确认' : '确认交付')}
+            >
+              {saving
+                ? t('conversation.submitting')
+                : t(
+                    approval === 'design'
+                      ? 'conversation.confirmDesign'
+                      : 'conversation.confirmDelivery',
+                  )}
+              <ArrowUpRight size={14} />
+            </Button>
+          </>
+        ) : (
+          <Button type="submit" variant="ink" size="sm" isDisabled={!valid || saving}>
+            {saving ? t('conversation.submitting') : t('conversation.submitAndContinue')}
+            <ArrowUpRight size={14} />
+          </Button>
+        )}
       </div>
     </form>
   );
 }
 
 interface Props {
+  onSelectTurn?: (id: string) => void;
   artifacts: Artifact[];
   view: RunView;
   onArtifact: (name: string) => void;
@@ -205,6 +272,7 @@ interface Props {
 }
 
 export function Conversation({
+  onSelectTurn,
   view,
   artifacts,
   onArtifact,
@@ -218,7 +286,7 @@ export function Conversation({
   const [copyError, setCopyError] = useState('');
   // A finished run opens at its beginning; a live one keeps the latest step in view.
   const [following, setFollowing] = useState(
-    view.record.status === 'running' || view.record.status === 'queued',
+    ['running', 'queued', 'paused'].includes(view.record.status),
   );
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -238,8 +306,8 @@ export function Conversation({
     question &&
     !answered &&
     controllable &&
-    (record.status === 'running' || record.status === 'queued');
-  const busy = controllable && (record.status === 'running' || record.status === 'queued');
+    ['running', 'queued', 'paused'].includes(record.status);
+  const busy = controllable && ['running', 'queued', 'paused'].includes(record.status);
   const detached = !controllable && (record.status === 'running' || record.status === 'queued');
   const delivered = events.findLast((event) => event.type === 'run:done');
   const deliveredNames =
@@ -328,6 +396,37 @@ export function Conversation({
             </div>
           ) : null}
 
+          {view.conversation?.turns
+            .filter((turn) => turn.id !== record.id)
+            .map((turn, index) => (
+              <details
+                key={turn.id}
+                className="mb-4 rounded-xl border border-hairline bg-surface-secondary px-5 py-4"
+              >
+                <summary className="cursor-pointer text-caption text-muted">
+                  {t('conversation.previousTurn', { count: index + 1 })} · {turn.input.slice(0, 60)}
+                </summary>
+                <p className="mt-3 whitespace-pre-wrap text-body">{turn.input}</p>
+                {onSelectTurn ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => onSelectTurn(turn.id)}
+                  >
+                    {t('conversation.viewTurn')}
+                  </Button>
+                ) : null}
+                {turn.answers.map((answer, answerIndex) => (
+                  <p
+                    key={`${turn.id}-${answerIndex}`}
+                    className="mt-2 whitespace-pre-wrap text-caption text-muted"
+                  >
+                    {answer}
+                  </p>
+                ))}
+              </details>
+            ))}
           <div className="mb-8 rounded-xl border border-hairline bg-surface-secondary px-5 py-4">
             <p className="whitespace-pre-wrap text-body text-foreground">
               {record.id === 'demo-airline'
@@ -338,6 +437,13 @@ export function Conversation({
             </p>
           </div>
 
+          {view.conversation?.task?.attachmentIds?.length ? (
+            <p className="mb-4 text-caption text-muted">
+              {t('conversation.attachmentsSubmitted', {
+                count: view.conversation.task.attachmentIds.length,
+              })}
+            </p>
+          ) : null}
           <article>
             <div className="mb-5 flex items-center gap-2.5">
               <Mark size={20} />

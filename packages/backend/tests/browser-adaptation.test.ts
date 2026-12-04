@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -69,6 +69,7 @@ describe("browser adaptation checks", () => {
 			],
 		};
 		const findings = await runBrowserChecks({
+			screenshotDir: join(dir, "screenshots"),
 			root: dir,
 			entry: "index.html",
 			primaryColor: "#0b318f",
@@ -87,6 +88,13 @@ describe("browser adaptation checks", () => {
 		if (byCheck("浏览器 · 可打开").length > 0) {
 			expect(byCheck("浏览器 · 可打开")[0]?.message).toContain("没能跑完");
 			return;
+		}
+
+		for (const view of ["desktop", "mobile"]) {
+			const image = await readFile(join(dir, "screenshots", view + ".png"));
+			expect([...image.subarray(0, 8)]).toEqual([
+				137, 80, 78, 71, 13, 10, 26, 10,
+			]);
 		}
 
 		expect(byCheck("浏览器 · 隐藏状态")[0]?.level).toBe("fail");

@@ -45,6 +45,8 @@ export interface UiKit {
 	readonly dependencies: Readonly<Record<string, string>>;
 	/** Global styles or entry code to inject. */
 	readonly bootstrap?: string;
+	/** Source components to seed before implementation. */
+	readonly files?: Readonly<Record<string, string>>;
 	/** Vite plugins and their imports, for targets that use Vite. */
 	readonly vite?: {
 		readonly imports?: readonly string[];

@@ -1,9 +1,15 @@
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { z } from "zod";
 import type { UiKit } from "./integrations/types.ts";
 import type { Target } from "./target.ts";
 
+const dependencies = z.record(z.string(), z.string());
+const manifest = z.looseObject({
+	dependencies: dependencies.optional(),
+	devDependencies: dependencies.optional(),
+});
 const REACT_VERSION = "^19.3.1";
 const VITE_VERSION = "^8.4.1";
 const REACT_PLUGIN_VERSION = "^6.3.1";
@@ -54,7 +60,7 @@ export async function scaffold(
 		];
 		const vitePlugins = reactKit?.vite?.plugins ?? ["react()"];
 		files["vite.config.js"] =
-			`${viteImports.join("\n")}\n\nexport default defineConfig({ plugins: [${vitePlugins.join(", ")}] });\n`;
+			`${viteImports.join("\n")}\n\nexport default defineConfig({ base: './', plugins: [${vitePlugins.join(", ")}] });\n`;
 		files["index.html"] =
 			'<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>页面</title>\n</head>\n<body>\n<div id="root"></div>\n<script type="module" src="/src/main.jsx"></script>\n</body>\n</html>\n';
 		const bootstrap = reactKit?.bootstrap;
@@ -70,12 +76,37 @@ export async function scaffold(
 		// No file partition: App and components both belong to the agent, and order avoids conflicts.
 		files["src/App.jsx"] =
 			"export default function App() {\n  return <main><h1>待生成</h1></main>;\n}\n";
+		if (kit?.targets.includes(target.id)) Object.assign(files, kit.files);
 	}
 
 	const written: string[] = [];
 	for (const [relative, contents] of Object.entries(files)) {
 		const path = join(dir, relative);
-		if (existsSync(path)) continue;
+		if (existsSync(path)) {
+			if (relative === "package.json" && kit?.targets.includes(target.id)) {
+				const current = manifest.parse(
+					JSON.parse(await readFile(path, "utf8")),
+				);
+				const missing = Object.entries(kit.dependencies).filter(
+					([name]) =>
+						!(name in (current.dependencies ?? {})) &&
+						!(name in (current.devDependencies ?? {})),
+				);
+				if (missing.length > 0) {
+					current.dependencies = {
+						...current.dependencies,
+						...Object.fromEntries(missing),
+					};
+					await writeFile(
+						path,
+						`${JSON.stringify(current, null, 2)}\n`,
+						"utf8",
+					);
+					written.push(relative);
+				}
+			}
+			continue;
+		}
 		await mkdir(join(path, ".."), { recursive: true });
 		await writeFile(path, contents, "utf8");
 		written.push(relative);

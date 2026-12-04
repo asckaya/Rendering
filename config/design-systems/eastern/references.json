@@ -12,6 +12,18 @@
       "summary": "组件颜色、字阶、间距与尺寸",
       "usage": "只读当前组件需要的颜色、字阶、间距或尺寸片段，不要整份复制进页面。",
       "audience": ["ui", "page-designer", "page-checker"]
+    },
+    {
+      "path": "references/official-home/README.md",
+      "summary": "用户提供的官网静态参考及摄影资源索引",
+      "usage": "先读 README 和 manifest.json，按本轮需求选择图片与 CSS；原 HTML 已移除脚本，不能当成交互实现或整页交付。",
+      "audience": ["ui", "page-designer", "page-checker"]
+    },
+    {
+      "path": "components/catalog.json",
+      "summary": "企业原始组件导出与素材来源索引",
+      "usage": "仅用于查证原稿和提取获准品牌素材；可运行组件优先使用 components/index.json。",
+      "audience": ["ui", "page-designer", "page-checker"]
     }
   ]
 }

@@ -93,6 +93,7 @@ export async function request<T>(
   const response = await fetch(`/api${path}`, {
     method: method_,
     headers,
+    ...(path.startsWith('/attachments') ? { cache: 'no-store' as const } : {}),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal:
       signal ??
@@ -109,7 +110,31 @@ export async function request<T>(
       : response.text()
   ) as Promise<T>;
 }
+async function attachmentRequest(
+  path: string,
+  body?: { name: string; content: string },
+  signal?: AbortSignal,
+) {
+  const result = await request<import('@rendering/backend/contracts').TaskAttachment>(
+    path,
+    body,
+    undefined,
+    undefined,
+    signal,
+  );
+  if (
+    !result ||
+    typeof result.id !== 'string' ||
+    typeof result.name !== 'string' ||
+    typeof result.characters !== 'number'
+  )
+    throw new Error(i18n.t('composer.attachmentInvalidResponse'));
+  return result;
+}
 export const api = {
+  attachment: (id: string) => attachmentRequest(`/attachments/${encodeURIComponent(id)}`),
+  uploadAttachment: (name: string, content: string, signal?: AbortSignal) =>
+    attachmentRequest('/attachments', { name, content }, signal),
   health: () => request<{ ok: boolean; skills: number }>('/health'),
   runs: async (limit = 100) => (await request<{ runs: RunRecord[] }>(`/runs?limit=${limit}`)).runs,
   active: async () => (await request<{ runs: ActiveRun[] }>('/runs/active')).runs,

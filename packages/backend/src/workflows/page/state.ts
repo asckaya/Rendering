@@ -31,6 +31,8 @@ export interface PageState extends RunState {
 	manualRepair?: boolean;
 	repairRevision?: number;
 	html: string;
+	/** Advisory scan made at expert review, before any subsequent repair. */
+	visualReview?: string;
 	/** Source version covered by the current checks; absent in old checkpoints. */
 	checkedSourceFingerprint?: string;
 	/** Conflicts and how they were handled during repair. */

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { basename, dirname, join, normalize } from "node:path";
@@ -36,6 +36,7 @@ export interface BrowserCheckInput {
 	readonly browserExecutable?: string;
 	/** Static asset root (usually the project directory). */
 	readonly root: string;
+	readonly screenshotDir?: string;
 	/** Entry relative to root, e.g. `dist/index.html`. */
 	readonly entry: string;
 	/** Expected primary colour, used to verify it really reached the screen. */
@@ -121,12 +122,37 @@ export async function runBrowserChecks(
 						},
 			);
 			const audits: ProfileAudit[] = [];
+			const captured = new Set<string>();
 			const rotations: string[] = [];
 			const rotationFailures: string[] = [];
 
 			for (const profile of input.devices) {
 				const audit = await auditProfile(session, profile);
 				audits.push(audit);
+				const label =
+					profile.kind === "desktop"
+						? "desktop"
+						: profile.kind === "phone" && profile.height > profile.width
+							? "mobile"
+							: undefined;
+				if (input.screenshotDir && label && !captured.has(label)) {
+					await mkdir(input.screenshotDir, { recursive: true });
+					await session.send("Runtime.evaluate", {
+						expression: "document.fonts.ready",
+						awaitPromise: true,
+					});
+					const screenshot = await session.send<{ data: string }>(
+						"Page.captureScreenshot",
+						{ format: "png", captureBeyondViewport: false },
+					);
+					if (typeof screenshot.data !== "string")
+						throw new Error("浏览器未返回截图");
+					await writeFile(
+						join(input.screenshotDir, label + ".png"),
+						Buffer.from(screenshot.data, "base64"),
+					);
+					captured.add(label);
+				}
 
 				// Rotation is a real device event, so test it as one: same device, swapped axes.
 				if (profile.kind !== "desktop") {

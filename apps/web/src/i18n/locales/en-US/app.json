@@ -78,7 +78,23 @@
     "inputLabel": "Design brief",
     "newProject": "New project…",
     "teamTitle": "Choose the team for this design",
-    "dismissError": "Dismiss"
+    "dismissError": "Dismiss",
+    "attachFile": "Attach files",
+    "attachmentUploading": "Uploading and parsing…",
+    "attachmentHint": "Drop PDF, HTML, TXT, MD, JSON, CSS, CSV · ≤16 MiB each",
+    "attachmentLimit": "At most 6 attachments per turn",
+    "attachmentSize": "Files must be at most 16 MiB",
+    "attachmentReadError": "Could not read file",
+    "removeAttachment": "Remove attachment {{name}}",
+    "attachmentDefaultPrompt": "Use the attached reference files for this request.",
+    "attachmentInvalidResponse": "The attachment server returned invalid data. Refresh and try again.",
+    "cancelUpload": "Cancel upload",
+    "attachmentCancelled": "Upload cancelled; not added to this request",
+    "attachmentParsed": "Parsed {{count}} characters",
+    "attachmentPreview": "View extracted text",
+    "attachmentMetadataPending": "Attachment {{count}} (details unavailable; removable)",
+    "attachmentFileInput": "Choose attachment files",
+    "retryAttachmentRead": "Reload attachment details"
   },
   "conversation": {
     "designPartner": "Ideas, made tangible",
@@ -173,7 +189,17 @@
       "repair": "Submit and repair again",
       "retry": "Confirm retry",
       "resume": "Confirm and continue"
-    }
+    },
+    "approvalSummary": "View plan and check details",
+    "approvalHelp": "Choose an action below. You can add revision notes first.",
+    "stopApproval": "Stop task",
+    "reviseApproval": "Revise plan",
+    "repairApproval": "Continue repair",
+    "confirmDesign": "Approve and generate",
+    "confirmDelivery": "Accept and deliver",
+    "previousTurn": "Turn {{count}} request and notes",
+    "viewTurn": "View this turn",
+    "attachmentsSubmitted": "{{count}} attachments submitted; extracted text is included in this request."
   },
   "preview": {
     "preview": "Page Preview",
@@ -279,7 +305,9 @@
     "demoLive": "Live collaboration demo",
     "demoLiveHint": "Example event replay. No model calls.",
     "replay": "Replay collaboration",
-    "notCompleted": "Nothing completed"
+    "notCompleted": "Nothing completed",
+    "toolExecuting": "Executing: {{name}}",
+    "toolWaiting": "The tool has not returned; this does not indicate new page progress. You can stop the task or keep waiting."
   },
   "documents": {
     "designTitle": "Design language",

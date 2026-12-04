@@ -1,0 +1,15 @@
+/*
+ * Values from the Eastern component exports, scoped to the two date controls.
+ * 001 round-trip-calendar: range and start/end selection gradient.
+ * 005 low-fare-calendar: panel radius/shadow, price ink, and table separators.
+ */
+.fare-dialog {
+  --ceair-calendar-text: #223b61;
+  --ceair-calendar-blue: #1f5cb6;
+  --ceair-calendar-price: #29538e;
+  --ceair-calendar-divider: #dbe2ed;
+  --ceair-calendar-range: rgb(31 92 182 / 8%);
+  --ceair-calendar-selected: linear-gradient(90deg, #1f5cb6 0%, #2f91f5 100%);
+  --ceair-calendar-panel-radius: 8px;
+  --ceair-calendar-panel-shadow: 0 0 20px rgb(41 83 142 / 20%);
+}

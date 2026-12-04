@@ -122,6 +122,10 @@ export type RenderingEvent =
 			readonly step: string;
 			readonly attempt?: number;
 			readonly name: string;
+			readonly callId?: string;
+			readonly phase?: "started" | "completed";
+			readonly startedAt?: number;
+			readonly durationMs?: number;
 			/** Path or command the call touched; absent when the tool reports no target. */
 			readonly target?: string;
 			/** False when the tool call itself failed. */
@@ -165,6 +169,10 @@ export type StepEvent =
 	| {
 			readonly type: "agent:tool";
 			readonly name: string;
+			readonly callId?: string;
+			readonly phase?: "started" | "completed";
+			readonly startedAt?: number;
+			readonly durationMs?: number;
 			readonly target?: string;
 			readonly ok?: boolean;
 	  }

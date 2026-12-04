@@ -220,9 +220,18 @@ export function App() {
     setPreview(true);
   }
   async function send() {
-    if ((!draft.trim() && !feedback.length) || rendering.busyId || demo || skillAssistant.busy)
+    if (
+      (!draft.trim() && !feedback.length && !taskDraft.options.attachmentIds?.length) ||
+      rendering.busyId ||
+      demo ||
+      skillAssistant.busy
+    )
       return;
-    const input = draft.trim() || t('composer.defaultFeedbackPrompt');
+    const input =
+      draft.trim() ||
+      (taskDraft.options.attachmentIds?.length
+        ? t('composer.attachmentDefaultPrompt')
+        : t('composer.defaultFeedbackPrompt'));
     if (rendering.connected && (await skillAssistant.intercept(input, () => sendPage(input, true))))
       return;
     sendPage(input);
@@ -251,12 +260,9 @@ export function App() {
               ],
             }
           : {}),
-        ...(taskDraft.options.conversation !== 'new' &&
-        rendering.view &&
-        rendering.view.record.project === project &&
-        !demo
-          ? { parentRunId: rendering.view.record.id }
-          : {}),
+        ...(rendering.view && rendering.view.record.project === project && !demo
+          ? { conversation: 'continue', parentRunId: rendering.view.record.id }
+          : { conversation: 'new' }),
       },
     );
   }
@@ -294,6 +300,11 @@ export function App() {
 
   const composer = (
     <Composer
+      key={`${rendering.selectedId ?? 'new'}:${project}`}
+      attachmentIds={taskDraft.options.attachmentIds}
+      onAttachmentsChange={(ids) =>
+        taskDraft.setOptions({ ...taskDraft.options, attachmentIds: ids })
+      }
       value={draft}
       onChange={setDraft}
       onSend={send}
@@ -629,6 +640,7 @@ export function App() {
                     <PaneState label={t('workspace.opening')} loading />
                   ) : view ? (
                     <Conversation
+                      onSelectTurn={select}
                       key={view.record.id}
                       view={view}
                       artifacts={artifacts.files}

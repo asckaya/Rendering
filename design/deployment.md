@@ -29,6 +29,18 @@ pnpm serve                       # node packages/backend/dist/modes/http/main.mj
 
 日志只记运行生命周期与失败原因，不记 prompt、模型输出和令牌；网关错误、超时、取消分别记 `run interrupted` / `run failed`。
 
+## PDF 附件解析
+
+PDF 文字提取和对应的集成测试依赖服务端 Poppler 的 `pdftotext`，它不由 `pnpm install` 安装。Ubuntu / Debian 部署前执行：
+
+```bash
+sudo apt-get update
+sudo apt-get install --yes --no-install-recommends poppler-utils
+pdftotext -v
+```
+
+其他系统同样需要安装 Poppler 并将 `pdftotext` 放入服务进程的 `PATH`。GitHub CI 在运行质量检查前安装此系统依赖；测试使用真实 PDF 解析，不跳过该检查。扫描件尚不支持 OCR。
+
 ## 浏览器
 
 浏览器检查只需要 Blink 的渲染、布局和 CDP，不需要完整 Chrome 的界面。优先安装 `chrome-headless-shell`，用 `CHROME_HEADLESS_SHELL_PATH` 指向它；没有时回退到本机 Chrome：
@@ -48,6 +60,7 @@ npx @puppeteer/browsers install chrome-headless-shell@stable
 | `RENDERING_WORKERS` | worker 数量，默认 `min(4, 核数/2)`；`--workers` 优先 |
 | `RENDERING_WORKER_ID` | 单个 worker 的稳定标识，cluster 自动分配；手动多进程部署时自行指定且不可重复 |
 | `RENDERING_RUNS` | 每个 worker 的并发运行上限（`maxConcurrentRuns`） |
+| `RENDERING_IMPECCABLE_BINARY` | 可选，预装的 Impeccable 4.13.0 检测器可执行文件的绝对路径。专家复核前扫描本轮构建的 HTML，把发现交给质量专家核实。未配置或执行失败时，任务记录会说明原因并继续专家复核。 |
 | `RENDERING_BROWSERS` | 每个 worker 的浏览器池上限（`browserConcurrency`） |
 | `CHROME_PATH` / `CHROME_HEADLESS_SHELL_PATH` | 浏览器可执行文件；优先用 `chrome-headless-shell`，没有时回退到本机 Chrome |
 | `RENDERING_DB` / `RENDERING_OUT` | 数据库与工作区位置 |

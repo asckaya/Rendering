@@ -171,7 +171,7 @@ export function pageWorkflow(
 											{
 												id: "decision",
 												label: [
-													"输入“确认”继续；“修改方案”按下方影响范围重排；“停止”结束任务。当前方案摘要：",
+													"请使用确认卡片下方的按钮继续、修改方案或停止任务。当前方案摘要：",
 													`累计补充：${state.clarifications.join("；").slice(-1200)}`,
 													...agents.design
 														.map((member) =>
@@ -387,7 +387,7 @@ export function pageWorkflow(
 										{
 											id: "decision",
 											label:
-												"输入“确认交付”接受当前检查结果；“继续修复”授权再执行一轮定向修复；“停止”取消。通过情况不会因确认而变绿。",
+												"请使用下方按钮接受当前结果并交付、继续修复或停止任务。接受交付不会改变检查结果。",
 											type: "text",
 											options: [],
 											required: true,

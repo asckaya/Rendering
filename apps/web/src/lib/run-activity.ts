@@ -1,10 +1,9 @@
 import type { RenderingEvent } from '../types';
 
-interface ActivityTool {
-  name: string;
-  target?: string;
-  ok?: boolean;
-}
+type ActivityTool = Omit<
+  Extract<RenderingEvent, { type: 'agent:tool' }>,
+  'type' | 'step' | 'attempt'
+>;
 
 interface Activity {
   id: string;
@@ -58,13 +57,16 @@ export function activityFromEvents(events: readonly RenderingEvent[]) {
       const activity = current.get(event.step);
       if (!activity) continue;
       if (event.type === 'agent:delta') activity.text += event.text;
-      else if (event.type === 'agent:tool')
-        activity.tools.push({
-          name: event.name,
-          ...(event.target === undefined ? {} : { target: event.target }),
-          ...(event.ok === undefined ? {} : { ok: event.ok }),
-        });
-      else if (event.type === 'step:done' || event.type === 'step:fail') activity.terminal = event;
+      else if (event.type === 'agent:tool') {
+        const { type: _type, step: _step, attempt: _attempt, ...tool } = event;
+        const index =
+          event.callId === undefined
+            ? -1
+            : activity.tools.findIndex((tool) => tool.callId === event.callId);
+        if (index < 0) activity.tools.push(tool);
+        else activity.tools[index] = tool;
+      } else if (event.type === 'step:done' || event.type === 'step:fail')
+        activity.terminal = event;
     }
   }
   return activities;

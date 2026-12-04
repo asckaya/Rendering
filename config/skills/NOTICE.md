@@ -72,6 +72,13 @@ Nothing yet. Write one only when no upstream skill covers the job: first-party s
 this product does a job, not general design advice. Put them under `local/` so they can be replaced
 without touching vendored ones.
 
+### UI UX Pro Max adaptation
+
+`local/ui-ux-pro-max` uses the upstream [UI UX Pro Max Skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
+search core and three unchanged datasets from revision `a242a3ed43da69dd0bcf265f54a6082111ec1988`.
+The original MIT licence is included. Rendering's wrapper exposes targeted visual advice.
+Enable it as an additional skill for a task that needs it.
+
 ## Installed at run time
 
 The in-app skill library installs from skills.sh into `.agents/skills/`, the directory the skills SDK

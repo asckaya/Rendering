@@ -8,6 +8,8 @@ import type { Skill } from "../../core/skills/skill-registry.ts";
 
 /** Workflow options: experts, theme, target and design source all come from configuration, not code. */
 export interface PageWorkflowOptions {
+	/** Employee request, separate from quoted documents and accumulated reference text. */
+	readonly requestText?: string;
 	readonly contracts?: ContractRegistry;
 	readonly browserExecutable?: string;
 	readonly experts: readonly ExpertConfig[];

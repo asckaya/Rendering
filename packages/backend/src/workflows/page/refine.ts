@@ -60,6 +60,9 @@ export async function refine(
 			tokens,
 			target,
 			maxRounds,
+			!!options.continuationSource &&
+				ctx.state.route?.mode !== "create" &&
+				!ctx.state.manualRepair,
 			agents,
 			runBrowser,
 			reviewAgain,
@@ -106,6 +109,7 @@ async function refineRounds(
 	tokens: Tokens,
 	target: Target,
 	maxRounds: number,
+	targetedModification: boolean,
 	agents: RoleRequests,
 	runBrowser: (
 		state: PageState,
@@ -120,7 +124,10 @@ async function refineRounds(
 	for (let round = 1; round <= maxRounds; round += 1) {
 		ctx.signal.throwIfAborted();
 		const failing = ctx.state.findings.filter(
-			(finding) => finding.level !== "pass" && !finding.requiresHuman,
+			(finding) =>
+				finding.level !== "pass" &&
+				!finding.requiresHuman &&
+				(!targetedModification || finding.level === "fail"),
 		);
 		if (failing.length === 0) return;
 

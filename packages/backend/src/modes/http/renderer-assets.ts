@@ -15,6 +15,8 @@ const API_ROOTS = new Set([
 	"library",
 	"runs",
 	"projects",
+	"attachments",
+	"import",
 ]);
 
 /** Below this, the encoding header costs more than the saved bytes. */

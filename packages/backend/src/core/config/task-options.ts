@@ -9,6 +9,7 @@ import { fileConfigSchema } from "./config-schema.ts";
 /** Missing task fields inherit preferences; they must never inject schema defaults. */
 export const taskOptionsSchema = z
 	.object({
+		attachmentIds: z.array(z.string().uuid()).max(6).optional(),
 		conversation: z.enum(["continue", "new"]).optional(),
 		parentRunId: z
 			.string()

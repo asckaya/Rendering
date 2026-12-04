@@ -80,7 +80,11 @@ export function planSkills(
 
 const KINDS = ["page", "prototype", "review", "research"] as const;
 
-export function routePrompt(input: string, skills: readonly Skill[]): string {
+export function routePrompt(
+	input: string,
+	skills: readonly Skill[],
+	continuationSource?: string,
+): string {
 	const catalog = skills
 		.map((skill) => `- ${skill.meta.name}：${skill.meta.description}`)
 		.join("\n");
@@ -92,6 +96,12 @@ export function routePrompt(input: string, skills: readonly Skill[]): string {
 		`stages 只能取这些值，按需取子集：${STAGES.join(" / ")}`,
 		"",
 		"mode 必须输出 create / modify / inspect / research：创建新页面、接着已有页面修改、只读检查、资料研究。",
+		...(continuationSource
+			? [
+					`当前已有页面和可编辑源码，已从本会话交付 ${continuationSource} 恢复；默认 mode=modify。只有本轮明确要求重新创建、推翻现有页面才选 create。`,
+					"局部样式、文字、控件或交互修改，通常只需要 implement、review、refine；只有本轮需要重新决策布局或视觉方案才加入 ux/ui。不要因历史页面模块多而重跑全部专家，不重复询问已经确认或与本轮无关的事项。",
+				]
+			: []),
 		"存在会话记忆时，只依据最后的本轮用户指令选择本轮模式，历史需求用来保留约束。完整新任务选择业务和品牌准备；局部修改只选择受影响的设计阶段及 implement、review、refine，不重复整页规划。只读检查不选择 implement 或 refine。",
 		"各阶段在做什么：",
 		"- business：业务模块、字段、计算口径和模拟数据准备（不确定口径标注待确认）",

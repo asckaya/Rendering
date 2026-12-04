@@ -52,8 +52,15 @@ export function useRendering() {
     [demoQuestion.record.id]: demoQuestion,
   });
   const [selectedId, setSelectedId] = useState<string | null>(() =>
-    new URLSearchParams(location.search).get('demo') === '1' ? demoRun.record.id : null,
+    new URLSearchParams(location.search).get('demo') === '1'
+      ? demoRun.record.id
+      : localStorage.getItem('rendering.v1.selectedRunId'),
   );
+  useEffect(() => {
+    if (selectedId?.startsWith('demo-')) return;
+    if (selectedId) localStorage.setItem('rendering.v1.selectedRunId', selectedId);
+    else localStorage.removeItem('rendering.v1.selectedRunId');
+  }, [selectedId]);
   const selected = useRef(selectedId);
   const [connected, setConnected] = useState(false);
   const [connectionError, setConnectionError] = useState('');
@@ -213,6 +220,18 @@ export function useRendering() {
     const startedAt = Date.now();
     const record: RunRecord = {
       id,
+
+      ...(options.parentRunId
+        ? {
+            threadId:
+              views[options.parentRunId]?.conversation?.turns[0]?.id ??
+              views[options.parentRunId]?.record.threadId ??
+              options.parentRunId,
+            threadInput:
+              views[options.parentRunId]?.conversation?.turns[0]?.input ??
+              views[options.parentRunId]?.record.input,
+          }
+        : {}),
       input,
       project,
       userId: 'default',

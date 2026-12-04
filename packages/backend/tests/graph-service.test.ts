@@ -10,6 +10,7 @@ import type { RenderingEvent } from "../src/core/run/event-bus.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { createRendering } from "../src/services/rendering-service.ts";
 import { readJournal, saveJournal } from "../src/services/run-journal.ts";
+import { saveTaskAttachment } from "../src/services/task-attachments.ts";
 import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -103,8 +104,13 @@ describe("graph through the application service", () => {
 				];
 			});
 		const { app, root, store, calls } = await application();
+		const reference = await saveTaskAttachment(root, "default", {
+			name: "requirements.html",
+			content: Buffer.from("<h1>保留预算和审批记录</h1>").toString("base64"),
+		});
 		const original = app.run("财务工作台，保留审批记录", {
 			project: "manual-revision",
+			task: { attachmentIds: [reference.id] },
 		});
 		const consume = (async () => {
 			for await (const event of original.events) {
@@ -180,6 +186,30 @@ describe("graph through the application service", () => {
 			3,
 		);
 		expect(calls()).toBe(2);
+		expect(
+			(await app.load(continuation.id))?.conversation?.task?.attachmentIds,
+		).toEqual([reference.id]);
+		expect(
+			app
+				.history()
+				.filter((run) =>
+					[original.id, revision.id, continuation.id].includes(run.id),
+				)
+				.every((run) => run.threadId === original.id),
+		).toBe(true);
+		expect(
+			await readFile(
+				join(
+					root,
+					"projects/users/default/manual-revision/.runs",
+					continuation.id,
+					"attachments",
+					reference.id,
+					"text.txt",
+				),
+				"utf8",
+			),
+		).toContain("保留预算和审批记录");
 		expect(
 			await readFile(
 				join(root, ".rendering/runs", revision.id, "artifacts/revision.json"),

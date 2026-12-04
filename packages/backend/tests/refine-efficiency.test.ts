@@ -210,3 +210,43 @@ it("rechecks changed source instead of reusing results from an older interrupted
 	expect(browser).toHaveBeenCalledTimes(1);
 	expect(reviewer).toHaveBeenCalledTimes(1);
 });
+it.each(["warn", "fail"] as const)(
+	"continuation keeps %s findings honest without automatically expanding cosmetic rework",
+	async (level) => {
+		let calls = 0;
+		const finding: Finding = {
+			check: "专家复核",
+			level,
+			message: "按钮样式",
+			owner: "page-designer",
+		};
+		const env = await setup(
+			{
+				id: "controlled",
+				async *run() {
+					calls++;
+					yield { type: "end", text: "无法修复，保留记录" };
+				},
+			},
+			[finding],
+		);
+		env.context.state.route = {
+			kind: "page",
+			mode: "modify",
+			stages: ["implement", "review", "refine"],
+			reason: "局部修改",
+			skills: {},
+		};
+		await refine(
+			env.context,
+			{ ...env.options, continuationSource: "original" },
+			[],
+			resolveTheme("brand-blue").tokens,
+			resolveTarget("static-html"),
+			env.agents,
+			async () => [],
+		);
+		expect(calls).toBe(level === "warn" ? 0 : 1);
+		expect(env.context.state.findings).toContainEqual(finding);
+	},
+);

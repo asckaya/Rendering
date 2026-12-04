@@ -354,7 +354,7 @@ async function executeBudgeted<S>(
 					id: runtime.id,
 					async *run(request: Parameters<typeof runtime.run>[0]) {
 						for await (const event of runtime.run({ ...request, signal })) {
-							if (event.type === "tool") tools++;
+							if (event.type === "tool" && event.phase !== "started") tools++;
 							if (event.type === "delta") chars += event.text.length;
 							if (
 								(budget?.maxTools !== undefined && tools > budget.maxTools) ||

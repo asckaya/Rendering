@@ -1,6 +1,7 @@
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, win32 } from "node:path";
 import { zip } from "fflate";
+import { z } from "zod";
 
 export type ArtifactKind = "html" | "json" | "markdown" | "asset" | "archive";
 
@@ -28,9 +29,20 @@ export function assertArtifactName(name: string): void {
 }
 
 export function artifactBytes(artifact: Artifact): Uint8Array {
-	return typeof artifact.contents === "string"
-		? Buffer.from(artifact.contents)
-		: artifact.contents;
+	if (typeof artifact.contents === "string")
+		return Buffer.from(artifact.contents);
+	if (artifact.contents instanceof Uint8Array) return artifact.contents;
+	// Buffer.toJSON runs before the checkpoint serializer sees a Buffer. Validate
+	// that persisted representation before passing bytes into the ZIP encoder.
+	const saved = z
+		.object({
+			type: z.literal("Buffer"),
+			data: z.array(z.number().int().min(0).max(255)),
+		})
+		.strict()
+		.safeParse(artifact.contents);
+	if (saved.success) return Uint8Array.from(saved.data.data);
+	throw new Error(`交付文件内容不是有效字节：${artifact.name}`);
 }
 
 /** Bundle files keep their relative layout and never follow filesystem links. */
@@ -100,7 +112,7 @@ export async function writeArtifacts(
 	for (const artifact of artifacts) {
 		const path = join(dir, artifact.name);
 		await mkdir(dirname(path), { recursive: true });
-		await writeFile(path, artifact.contents, { flag: "wx" });
+		await writeFile(path, artifactBytes(artifact), { flag: "wx" });
 		files.push(path);
 	}
 

@@ -7,10 +7,14 @@ import {
 import { TARGETS } from "../src/core/design/target.ts";
 
 describe("UI-kit adapter", () => {
-	it("four kits exist with unique ids", () => {
+	it("registered kits have unique ids", () => {
 		expect(UI_KITS.map((kit) => kit.id)).toEqual([
 			"react-base",
 			"antd",
+			"radix-lucide",
+			"radix-phosphor",
+			"shadcn",
+			"shadcn-recharts",
 			"element-plus",
 			"vant",
 			"arkui",
@@ -33,15 +37,15 @@ describe("UI-kit adapter", () => {
 		expect(resolveUiKit("arkui")?.targets).toEqual(["arkts"]);
 	});
 
-	it("deps are non-empty, and arkui ships with the system SDK", () => {
-		for (const kit of UI_KITS) {
-			const names = Object.keys(kit.dependencies);
-			if (kit.id === "arkui") {
-				expect(names).toEqual([]);
-			} else {
-				expect(names.length).toBeGreaterThan(0);
-			}
-		}
+	it("declares dependencies only where needed", () => {
+		expect(resolveUiKit("arkui")?.dependencies).toEqual({});
+		expect(resolveUiKit("shadcn")?.dependencies).toEqual({});
+		expect(resolveUiKit("shadcn-recharts")?.dependencies).toHaveProperty(
+			"recharts",
+		);
+		expect(resolveUiKit("shadcn-recharts")?.files).toBe(
+			resolveUiKit("shadcn")?.files,
+		);
 
 		expect(resolveUiKit("react-base")?.dependencies).toEqual({
 			tailwindcss: "^4.3.5",
@@ -55,7 +59,7 @@ describe("UI-kit adapter", () => {
 		expect(resolveUiKit("vant")?.dependencies).toEqual({ vant: "^4.10.2" });
 	});
 
-	it("every kit declares constraints, and only arkui needs no entry injection", () => {
+	it("declares guidance and bootstrap for kits that need entry injection", () => {
 		for (const kit of UI_KITS) {
 			expect(kit.guidance.length).toBeGreaterThanOrEqual(3);
 			for (const line of kit.guidance) expect(line.length).toBeGreaterThan(0);

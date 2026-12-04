@@ -24,6 +24,8 @@ interface WorkflowFeedback {
  */
 export interface WorkflowBuildContext {
 	readonly id: string;
+	/** Current user instruction, excluding prior turns and quoted attachments. */
+	readonly requestText?: string;
 	readonly spec: WorkflowSpec | undefined;
 	readonly config: RenderingConfig;
 	readonly experts: readonly ExpertConfig[];

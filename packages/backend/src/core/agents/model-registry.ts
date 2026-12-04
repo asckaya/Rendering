@@ -26,6 +26,7 @@ export interface ModelConfig {
 	readonly contextWindow?: number | undefined;
 	readonly maxTokens?: number | undefined;
 	readonly reasoning?: boolean | undefined;
+	readonly input?: readonly ("text" | "image")[] | undefined;
 }
 
 /**
@@ -54,6 +55,7 @@ export function materializeModels(
 		provider.models.push({
 			id: model.modelId,
 			name: model.alias,
+			...(model.input === undefined ? {} : { input: [...model.input] }),
 			...(model.reasoning === undefined ? {} : { reasoning: model.reasoning }),
 			...(model.contextWindow === undefined
 				? {}

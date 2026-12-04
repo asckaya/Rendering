@@ -20,6 +20,8 @@ export interface RunSummary {
 
 export interface RunRecord {
 	readonly id: string;
+	readonly threadId?: string;
+	readonly threadInput?: string;
 	readonly project: string;
 	/** Owner id: one user's runs and projects are invisible to the others. */
 	readonly userId: string;

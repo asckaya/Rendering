@@ -132,7 +132,7 @@ function RunEntry({
 }
 
 export function Sidebar({
-  runs,
+  runs: allRuns,
   needsInput,
   selectedId,
   projects,
@@ -149,9 +149,20 @@ export function Sidebar({
   onExitDemo,
   onLibrary,
 }: Props) {
+  const runs = allRuns
+    .filter(
+      (run, index) =>
+        allRuns.findIndex(
+          (other) =>
+            (other.threadId ?? other.id) === (run.threadId ?? run.id) &&
+            other.project === run.project,
+        ) === index,
+    )
+    .map((run) => ({ ...run, input: run.threadInput ?? run.input }));
   const { t } = useTranslation();
   const [openProject, setOpenProject] = useState<string | null>(null);
-  const selectedProject = runs.find((run) => run.id === selectedId)?.project;
+  const selectedProject = allRuns.find((run) => run.id === selectedId)?.project;
+  const selectedThread = allRuns.find((run) => run.id === selectedId)?.threadId ?? selectedId;
   const recent = runs.filter((run) => run.project !== openProject).slice(0, 16);
   const waiting = recent.filter((run) => needsInput.includes(run.id));
   const rest = recent.filter((run) => !needsInput.includes(run.id));
@@ -322,7 +333,7 @@ export function Sidebar({
                           <RunEntry
                             key={run.id}
                             run={run}
-                            selected={selectedId === run.id}
+                            selected={selectedThread === (run.threadId ?? run.id)}
                             needsInput={needsInput.includes(run.id)}
                             nested
                             onSelect={onSelect}
@@ -358,7 +369,7 @@ export function Sidebar({
                   <RunEntry
                     key={run.id}
                     run={run}
-                    selected={selectedId === run.id}
+                    selected={selectedThread === (run.threadId ?? run.id)}
                     needsInput={needsInput.includes(run.id)}
                     onSelect={onSelect}
                   />

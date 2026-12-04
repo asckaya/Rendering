@@ -78,11 +78,12 @@ export function previewHeaders(
 	return {
 		"content-type": mimeOf(name),
 		"access-control-allow-origin": allowOrigin,
+		vary: "Origin",
 		"x-content-type-options": "nosniff",
 		"cache-control": immutable
 			? "private, max-age=31536000, immutable"
 			: "no-store",
-		"content-security-policy": `default-src 'none'; style-src 'unsafe-inline' 'self' ${origin} https:; script-src 'unsafe-inline' 'self' ${origin} https:; img-src 'self' ${origin} data: https:; font-src 'self' ${origin} data: https:; connect-src 'self' ${origin} https:; media-src 'self' ${origin} data: https:; base-uri 'self'; object-src 'none'`,
+		"content-security-policy": `sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline' 'self' ${origin} https:; script-src 'unsafe-inline' 'self' ${origin} https:; img-src 'self' ${origin} data: https:; font-src 'self' ${origin} data: https:; connect-src 'self' ${origin} https:; media-src 'self' ${origin} data: https:; base-uri 'self'; object-src 'none'`,
 	};
 }
 function missing(error: unknown) {

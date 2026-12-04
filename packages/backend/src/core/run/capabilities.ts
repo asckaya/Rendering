@@ -248,8 +248,9 @@ export const CAPABILITIES: readonly Capability[] = [
 		id: "attachments",
 		name: "对话框上传附件",
 		category: "PORTAL",
-		status: "planned",
-		gap: "输入框没有附件入口与文件解析",
+		status: "implemented",
+		entry: "services/task-attachments.ts + POST /attachments + Composer",
+		gap: "支持 PDF 文字、HTML 和文本附件及会话继承；扫描件 OCR、图片理解和 ZIP 尚未实现",
 	},
 	{
 		id: "delivery-center",

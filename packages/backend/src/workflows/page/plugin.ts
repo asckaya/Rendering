@@ -15,6 +15,9 @@ export const pagePlugin = defineWorkflowPlugin<PageState>({
 	create(context) {
 		const config = context.config;
 		return pageWorkflow({
+			...(context.requestText === undefined
+				? {}
+				: { requestText: context.requestText }),
 			...(context.contracts ? { contracts: context.contracts } : {}),
 			...(config.browserExecutable
 				? { browserExecutable: config.browserExecutable }
