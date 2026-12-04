@@ -9,6 +9,8 @@ export interface Target {
 	readonly title: string;
 	/** Install command, run once before implementation. Empty when dependencies are not needed. */
 	readonly install?: string;
+	/** Lockfile written by the install command, when the package manager supports one. */
+	readonly lockfile?: string;
 	/** Build command, run inside the project directory. Empty when not needed. */
 	readonly build?: string;
 	/** Source location the implementer edits. Defaults to the first artifact. */
@@ -42,6 +44,7 @@ export const TARGETS: readonly Target[] = [
 		id: "react-vite",
 		title: "React + Vite",
 		install: "pnpm install --prefer-offline",
+		lockfile: "pnpm-lock.yaml",
 		build: "pnpm build",
 		source: "src",
 		artifacts: ["dist"],
@@ -59,6 +62,7 @@ export const TARGETS: readonly Target[] = [
 		id: "vue-vite",
 		title: "Vue + Vite",
 		install: "pnpm install --prefer-offline",
+		lockfile: "pnpm-lock.yaml",
 		build: "pnpm build",
 		source: "src",
 		artifacts: ["dist"],

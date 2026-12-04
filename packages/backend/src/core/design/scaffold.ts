@@ -63,36 +63,9 @@ export async function scaffold(
 				? "createRoot(document.getElementById('root')).render(<App />);"
 				: bootstrap;
 		files["src/main.jsx"] =
-			`import { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './styles.css';\nimport './ui-anchor-runtime.js';\n\n${mount}\n`;
+			`import { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './styles.css';\n\n${mount}\n`;
 		files["src/styles.css"] =
 			reactKit?.styles ?? ":root {\n  color-scheme: light;\n}\n";
-		files["src/ui-anchor-runtime.js"] = `const normalize = () => {
-  const used = new Set();
-  for (const element of document.querySelectorAll('[data-ui-id]')) {
-    const base = element.getAttribute('data-ui-id');
-    if (!base) continue;
-    let id = base;
-    let index = 1;
-    while (used.has(id)) {
-      index += 1;
-      id = base + '-' + index;
-    }
-    used.add(id);
-    if (element.getAttribute('data-ui-id') !== id) {
-      element.setAttribute('data-ui-id', id);
-    }
-  }
-};
-
-const observer = new MutationObserver(() => queueMicrotask(normalize));
-observer.observe(document.documentElement, {
-  childList: true,
-  subtree: true,
-  attributes: true,
-  attributeFilter: ['data-ui-id'],
-});
-normalize();
-`;
 
 		// No file partition: App and components both belong to the agent, and order avoids conflicts.
 		files["src/App.jsx"] =

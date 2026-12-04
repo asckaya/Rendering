@@ -1,5 +1,13 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+	cp,
+	mkdir,
+	readdir,
+	readFile,
+	rm,
+	stat,
+	writeFile,
+} from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import {
 	drift,
@@ -32,6 +40,7 @@ import {
 	scaleFonts,
 } from "../../core/design/type-scale.ts";
 import { annotateHtmlAnchors } from "../../core/design/ui-anchor.ts";
+import { injectAnchorRuntime } from "../../core/design/ui-anchor-runtime.ts";
 import { annotateSourceDirectory } from "../../core/design/ui-anchor-source.ts";
 import { anchorChecks } from "../../core/design/ui-map.ts";
 import { runBrowserChecks } from "../../core/infra/browser-checks.ts";
@@ -744,11 +753,44 @@ export function createPageSteps(deps: PageStepDeps) {
 			"安装依赖",
 			async ({ workspace, signal }) => {
 				if (target.install === undefined) return;
-				await run(target.install, {
-					cwd: workspace,
-					timeoutMs: 600_000,
-					signal,
-				});
+				const lockfile =
+					target.lockfile === undefined
+						? undefined
+						: join(workspace, target.lockfile);
+				const packageFile = join(workspace, "package.json");
+				const modules = join(workspace, "node_modules/.modules.yaml");
+				try {
+					const pkg = await stat(packageFile);
+					const installed = await stat(modules);
+					const lock =
+						lockfile === undefined ? undefined : await stat(lockfile);
+					const lockReady =
+						lockfile === undefined
+							? true
+							: lock !== undefined && lock.mtimeMs >= pkg.mtimeMs;
+					if (lockReady && installed.mtimeMs >= pkg.mtimeMs) return;
+				} catch {
+					// First install or a removed node_modules: fall through.
+				}
+				const frozen = lockfile !== undefined && existsSync(lockfile);
+				const command = frozen
+					? `${target.install} --frozen-lockfile`
+					: target.install;
+				try {
+					await run(command, {
+						cwd: workspace,
+						timeoutMs: 600_000,
+						signal,
+					});
+				} catch (error) {
+					if (!frozen) throw error;
+					// The manifest changed after the lockfile was written; resolve once, then reuse it.
+					await run(target.install, {
+						cwd: workspace,
+						timeoutMs: 600_000,
+						signal,
+					});
+				}
 			},
 			{
 				when: () =>
@@ -930,6 +972,15 @@ export function createPageSteps(deps: PageStepDeps) {
 					timeoutMs: 300_000,
 					signal,
 				});
+				const entry = previewEntryOf(target);
+				if (entry !== undefined) {
+					const path = join(workspace, entry);
+					if (existsSync(path)) {
+						const html = await readFile(path, "utf8");
+						const injected = injectAnchorRuntime(html);
+						if (injected !== html) await writeFile(path, injected, "utf8");
+					}
+				}
 			},
 			{
 				// A static page needs no build command; saying "done" would claim a build that never ran.

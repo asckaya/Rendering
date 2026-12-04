@@ -24,6 +24,7 @@ describe("delivery targets", () => {
 			expect(previewEntryOf(target)).toBe("dist/index.html");
 			expect(sourceOf(target)).toBe("src");
 			expect(target.install).toBe("pnpm install --prefer-offline");
+			expect(target.lockfile).toBe("pnpm-lock.yaml");
 		}
 	});
 

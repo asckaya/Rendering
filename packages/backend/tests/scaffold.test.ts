@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 describe("React scaffold", () => {
-	it("uses current React, Vite, Tailwind 4 and Base UI", async () => {
+	it("uses the configured React, Vite, Tailwind and Base UI versions", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "react-scaffold-"));
 		dirs.push(dir);
 		const target = resolveTarget("react-vite");
@@ -40,11 +40,9 @@ describe("React scaffold", () => {
 		expect(styles).toContain('@import "tailwindcss"');
 		expect(sourceOf(target)).toBe("src");
 		const main = await readFile(join(dir, "src/main.jsx"), "utf8");
-		expect(main).toContain("./ui-anchor-runtime.js");
-		const runtime = await readFile(
-			join(dir, "src/ui-anchor-runtime.js"),
-			"utf8",
-		);
-		expect(runtime).toContain("MutationObserver");
+		expect(main).not.toContain("ui-anchor-runtime");
+		await expect(
+			readFile(join(dir, "src/ui-anchor-runtime.js"), "utf8"),
+		).rejects.toThrow();
 	});
 });
