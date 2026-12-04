@@ -48,20 +48,20 @@ function DesignSketch({ kind }: { kind: 'website' | 'dashboard' | 'mobile' }) {
           ) : (
             <div className="grid grid-cols-[28px_1fr] gap-2 p-2">
               <div className="space-y-2 border-r border-hairline pr-2">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="h-1 w-full rounded-full bg-hairline-strong" />
+                {['a', 'b', 'c', 'd'].map((key) => (
+                  <div key={key} className="h-1 w-full rounded-full bg-hairline-strong" />
                 ))}
               </div>
               <div>
                 <div className="flex gap-1.5">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-5 flex-1 rounded-sm bg-surface-secondary" />
+                  {['a', 'b', 'c'].map((key) => (
+                    <div key={key} className="h-5 flex-1 rounded-sm bg-surface-secondary" />
                   ))}
                 </div>
                 <div className="mt-2 flex h-10 items-end gap-1.5 rounded-sm bg-accent-soft px-2 pt-2">
-                  {[35, 65, 45, 85, 60, 100, 75].map((height, i) => (
+                  {[35, 65, 45, 85, 60, 100, 75].map((height) => (
                     <div
-                      key={i}
+                      key={height}
                       style={{ height: `${height}%` }}
                       className="flex-1 rounded-t-xs bg-accent/45"
                     />

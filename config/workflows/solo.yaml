@@ -3,6 +3,7 @@
 # 一个专家自己走完结构、视觉与实现，再用检查驱动返工。
 # 适合多轮打磨：每轮输入更小，上下文更连贯；代价是没有第二位专家独立挑毛病。
 
+plugin: page
 id: solo
 title: 单专家全流程
 description: 一位专家从需求直接做到可交付页面，检查驱动返工。
@@ -32,6 +33,14 @@ steps:
     title: 写任务说明
     kind: internal
 
+  - id: scaffold
+    title: 准备工程
+    kind: internal
+
+  - id: install
+    title: 安装依赖
+    kind: internal
+
   - id: implement
     title: 结构、视觉与实现
     kind: agent
@@ -45,15 +54,11 @@ steps:
       - layout-grid
     tools: [read, write, edit, bash]
     read: [ledger/task.md, ledger/plan.md]
-    write: [dist/index.html]
+    write: [dist, src]
     instructions:
       - 自己定信息架构与区块顺序，再定视觉，最后写代码。
       - 有局部修改意见时只改对应区块，保留其余部分与 data-ui-id。
       - 文件较长时分段写，不要试图一次写完。
-
-  - id: scaffold
-    title: 准备工程
-    kind: internal
 
   - id: build
     title: 构建

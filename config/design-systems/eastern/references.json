@@ -1,0 +1,17 @@
+{
+  "inject": ["assets/manifest.json", "knowledge/rules.json"],
+  "catalog": [
+    {
+      "path": "components/index.json",
+      "summary": "十二个组件与一个组合示例的结构、状态、键盘和文件索引",
+      "usage": "先读 usage 和对应组件条目，再读该条目指向的 demo；实现时只复制 demo 中 .ui-demo__stage 内的结构，不复制 .ui-demo 外壳或页面头；按需取 ui.js 的初始化函数。",
+      "audience": ["ui", "page-designer", "page-checker"]
+    },
+    {
+      "path": "components/tokens.json",
+      "summary": "组件颜色、字阶、间距与尺寸",
+      "usage": "只读当前组件需要的颜色、字阶、间距或尺寸片段，不要整份复制进页面。",
+      "audience": ["ui", "page-designer", "page-checker"]
+    }
+  ]
+}

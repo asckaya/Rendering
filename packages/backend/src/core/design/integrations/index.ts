@@ -2,7 +2,7 @@ import { figmaProvider } from "./figma.ts";
 import { openDesignProvider } from "./opendesign.ts";
 import { penpotProvider } from "./penpot.ts";
 import type { DesignProvider } from "./types.ts";
-import { resolveUiKit, UI_KITS } from "./ui-kits.ts";
+import { resolveUiKit, resolveUiKitFor, UI_KITS } from "./ui-kits.ts";
 
 /**
  * External tool registry.
@@ -21,4 +21,4 @@ export function resolveDesignProvider(id: string): DesignProvider | undefined {
 }
 
 export type { DesignProvider, UiKit } from "./types.ts";
-export { resolveUiKit, UI_KITS };
+export { resolveUiKit, resolveUiKitFor, UI_KITS };

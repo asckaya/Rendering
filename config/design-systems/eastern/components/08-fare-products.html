@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>008 优享产品选择 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">008 · Fare family</p>
+    <h1>运价产品选择</h1>
+    <p class="ui-demo__lead">整卡是 label + radio，只能选一个；选中后总价同步。金色只属于臻享类标签。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-fare-products cw-fare-products--cards" data-fare-products>
+                  <fieldset class="cw-fare-list">
+                    <legend class="cw-sr">选择运价产品</legend>
+                    <label class="cw-fare-card">
+                      <input type="radio" name="fare-product" value="student" data-price="943" checked>
+                      <span class="cw-fare-card__check" aria-hidden="true">✓</span>
+                      <span class="cw-fare-card__head"><strong>学生惠</strong><span class="cw-fare-card__price">¥943<small>起</small></span></span>
+                      <span class="cw-fare-card__meta">退票 ¥180 起 · 改升 ¥180 起 · 行李额 20 公斤</span>
+                      <span class="cw-fare-card__note">须通过学生认证 · 购票返 20 元券</span>
+                    </label>
+                    <label class="cw-fare-card">
+                      <input type="radio" name="fare-product" value="senior" data-price="1010">
+                      <span class="cw-fare-card__check" aria-hidden="true">✓</span>
+                      <span class="cw-fare-card__head"><strong>长者特惠</strong><span class="cw-fare-card__price">¥1,010<small>起</small></span></span>
+                      <span class="cw-fare-card__meta">退票 ¥180 起 · 改升 ¥180 起 · 行李额 20 公斤</span>
+                      <span class="cw-fare-card__note">限 60 周岁及以上 · 演示产品</span>
+                    </label>
+                    <label class="cw-fare-card">
+                      <input type="radio" name="fare-product" value="medical" data-price="1080">
+                      <span class="cw-fare-card__check" aria-hidden="true">✓</span>
+                      <span class="cw-fare-card__head"><strong>医护专享</strong><span class="cw-fare-card__price">¥1,080<small>起</small></span></span>
+                      <span class="cw-fare-card__meta">退票 ¥180 起 · 改升 ¥180 起 · 行李额 20 公斤</span>
+                      <span class="cw-fare-card__note">须通过医护认证 · 演示产品</span>
+                    </label>
+                  </fieldset>
+                  <p class="cw-fare-products__total">已选：<strong data-fare-name>学生惠</strong> · 含税 <strong data-fare-total>¥943</strong></p>
+                </div>
+
+
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

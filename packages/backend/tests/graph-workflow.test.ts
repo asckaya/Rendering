@@ -6,7 +6,6 @@ import type {
 	AgentRequest,
 	AgentRuntime,
 } from "../src/core/agents/agent-runtime.ts";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import {
 	createEventBus,
 	type RenderingEvent,
@@ -19,6 +18,7 @@ import { step } from "../src/core/run/workflow-step.ts";
 import { loadSkills } from "../src/core/skills/skill-registry.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const directories: string[] = [];
@@ -225,7 +225,7 @@ describe("page graph integration", () => {
 		);
 		const workflow = pageWorkflow({
 			spec,
-			experts: DEFAULT_EXPERTS,
+			experts: TEST_EXPERTS,
 			skills: await loadSkills(join(workspaceRoot(), "config/skills")),
 			feedback: [
 				{ file: "page.html", uiId: "budget", comment: "调整预算卡片" },
@@ -284,7 +284,7 @@ describe("page graph integration", () => {
 		let approvals = 0;
 		const options = {
 			spec,
-			experts: DEFAULT_EXPERTS,
+			experts: TEST_EXPERTS,
 			skills: await loadSkills(join(workspaceRoot(), "config/skills")),
 			designSystemRoot: join(workspaceRoot(), "config/design-systems"),
 			templateRoot: join(workspaceRoot(), "config/design-templates"),

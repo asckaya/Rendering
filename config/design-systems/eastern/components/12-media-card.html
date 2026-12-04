@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>012 内容媒体卡 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">Content · Media card</p>
+    <h1>内容媒体卡</h1>
+    <p class="ui-demo__lead">目的地、酒店与商城共用的内容卡。媒体必须铺满，文字压在遮罩上或放在卡内；没有照片时用插画/图形，不用空 16:9 加图标。</p>
+  </header>
+
+  <main class="ui-demo__stage">
+    <div class="cw-media-grid" data-component="media-card">
+      <article class="cw-media-card cw-media-card--overlay" data-ui-id="media-card-destination">
+        <div class="cw-media-card__media">
+          <svg class="cw-media-card__art" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="art-destination-title">
+            <title id="art-destination-title">黄昏时分的城市天际线与江面</title>
+            <defs>
+              <linearGradient id="destination-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#dce9f7" />
+                <stop offset="0.58" stop-color="#f5dfcb" />
+                <stop offset="1" stop-color="#e7b68f" />
+              </linearGradient>
+              <linearGradient id="destination-river" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#2a5f8f" />
+                <stop offset="1" stop-color="#123b63" />
+              </linearGradient>
+            </defs>
+            <rect width="800" height="480" fill="url(#destination-sky)" />
+            <circle cx="648" cy="128" r="46" fill="#f7c98f" opacity="0.9" />
+            <path d="M0 338h800v142H0z" fill="url(#destination-river)" />
+            <g fill="#244b75" opacity="0.86">
+              <path d="M34 338V208h36v130zM78 338V176h26v162zM112 338V232h48v106zM170 338V148h34v190zM212 338V196h54v142zM276 338V124h28v214z" />
+              <path d="M312 338V214h40v124zM360 338V166h30v172zM398 338V238h50v100zM456 338V184h34v154z" />
+            </g>
+            <g fill="#1a3b60">
+              <path d="M506 338V150h42v188zM556 338V204h30v134zM594 338V120h48v218zM650 338V188h36v150zM694 338V230h52v108zM754 338V164h32v174z" />
+            </g>
+            <path d="M118 338V112h8v226z" fill="#17395e" />
+            <path d="M122 112l18 10-18 10z" fill="#17395e" />
+            <g stroke="#f5dfcb" stroke-width="3" opacity="0.45">
+              <path d="M0 386c140-18 260 12 400-4s250-24 400-6" />
+              <path d="M0 416c150-16 270 10 410-6s244-20 390-4" />
+            </g>
+            <path d="M560 76l30-12 12 22-30 12z" fill="#fff" opacity="0.9" />
+            <path d="M574 80l54 16" stroke="#fff" stroke-width="2" opacity="0.55" />
+          </svg>
+          <span class="cw-media-card__scrim" aria-hidden="true"></span>
+          <span class="cw-media-card__badge">限时特价</span>
+          <div class="cw-media-card__body">
+            <p class="cw-media-card__eyebrow">上海 → 北京</p>
+            <h2 class="cw-media-card__title">周末去看故宫的雪</h2>
+            <p class="cw-media-card__meta">12 月出发 · 含税往返</p>
+            <p class="cw-media-card__price"><strong>¥301</strong><span>起</span></p>
+          </div>
+        </div>
+      </article>
+
+      <article class="cw-media-card cw-media-card--split" data-ui-id="media-card-hotel">
+        <div class="cw-media-card__media">
+          <svg class="cw-media-card__art" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="art-hotel-title">
+            <title id="art-hotel-title">面向江景的酒店房间</title>
+            <defs>
+              <linearGradient id="hotel-wall" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#efe5d7" />
+                <stop offset="1" stop-color="#d8bea1" />
+              </linearGradient>
+              <linearGradient id="hotel-window" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#c9dff0" />
+                <stop offset="0.62" stop-color="#93b9d5" />
+                <stop offset="1" stop-color="#6f93b0" />
+              </linearGradient>
+              <linearGradient id="hotel-duvet" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fffdf8" />
+                <stop offset="1" stop-color="#e9dfd2" />
+              </linearGradient>
+            </defs>
+            <rect width="640" height="480" fill="url(#hotel-wall)" />
+            <rect y="392" width="640" height="88" fill="#8a674c" />
+            <rect x="372" y="46" width="220" height="236" rx="6" fill="url(#hotel-window)" />
+            <path d="M388 264V206h22v58zM418 264V176h30v88zM456 264V220h20v44zM484 264V188h36v76zM528 264V230h24v34zM560 264V198h24v66z" fill="#527695" opacity="0.62" />
+            <path d="M372 250h220v24H372zM480 46h4v236h-4zM372 170h220v4H372z" fill="#f6ecdf" opacity="0.9" />
+            <path d="M352 40h18v250h-18zM594 40h18v250h-18z" fill="#b99777" opacity="0.8" />
+            <path d="M82 204h338v126H82z" fill="#b58a68" />
+            <path d="M96 212h310v110H96z" fill="#c9a17f" opacity="0.75" />
+            <path d="M92 322h348v98H92z" fill="#7b5942" />
+            <path d="M74 310h366v28H74z" fill="#a97d5b" />
+            <path d="M86 330h342v86H86z" fill="#f8f2e8" />
+            <path d="M86 366c58-18 110 14 172-2s110-10 170-20v72H86z" fill="url(#hotel-duvet)" />
+            <path d="M118 302c20-22 54-26 82-8l14 30-98 2z" fill="#fffdf8" />
+            <path d="M250 302c22-22 58-24 84-4l12 26-98 2z" fill="#fffdf8" />
+            <path d="M118 324c20-12 50-12 72 2l-4 12h-68z" fill="#efe4d5" />
+            <path d="M250 324c22-12 52-12 74 2l-4 12h-70z" fill="#efe4d5" />
+            <path d="M86 386h342v22H86z" fill="#d8b17e" opacity="0.65" />
+            <path d="M110 408h20v34h-20zM382 408h20v34h-20z" fill="#6c4e39" />
+            <path d="M470 318h94v74h-94z" fill="#8d674d" />
+            <path d="M482 330h70v50h-70z" fill="#b68d68" />
+            <path d="M514 252v52h6v24h-22v-24h6v-52z" fill="#f2d49d" />
+            <path d="M492 252h58l-10 32h-38z" fill="#f7dfb0" />
+            <path d="M510 246h20v10h-20z" fill="#8d6c4f" />
+            <ellipse cx="320" cy="430" rx="230" ry="22" fill="#6d513e" opacity="0.28" />
+            <path d="M560 356c12-30 30-38 44-22 14 16 8 42-10 58-18-2-30-16-34-36z" fill="#6c8a69" />
+            <path d="M576 330c-4-24 8-38 22-42 8 16 2 34-10 48z" fill="#7d9a75" />
+          </svg>
+          <span class="cw-media-card__badge cw-media-card__badge--blue">含双早</span>
+        </div>
+        <div class="cw-media-card__body">
+          <p class="cw-media-card__eyebrow">上海 · 外滩</p>
+          <h2 class="cw-media-card__title">看得见江景的周末</h2>
+          <p class="cw-media-card__meta">步行 8 分钟到南京东路</p>
+          <div class="cw-media-card__footer">
+            <p class="cw-media-card__price"><strong>¥688</strong><span>/ 晚</span></p>
+            <a class="cw-media-card__link" href="#hotel-detail">查看酒店</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="cw-media-card cw-media-card--compact" data-ui-id="media-card-product">
+        <div class="cw-media-card__media">
+          <svg class="cw-media-card__art" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="art-product-title">
+            <title id="art-product-title">蓝色背景上的客机模型</title>
+            <defs>
+              <linearGradient id="product-sky" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#eef4fc" />
+                <stop offset="1" stop-color="#c6dbf4" />
+              </linearGradient>
+            </defs>
+            <rect width="640" height="480" fill="url(#product-sky)" />
+            <circle cx="320" cy="240" r="180" fill="none" stroke="#9ab9dc" stroke-width="2" stroke-dasharray="4 12" opacity="0.6" />
+            <path d="M126 276l186-44 106-92 34 20-54 96 80 28-8 28-106-16-72 68-30-6 34-74-142 24z" fill="#1f5cb6" />
+            <path d="M312 232l74-64 18 10-52 66z" fill="#fff" opacity="0.7" />
+            <path d="M238 316l30-36 16 4-22 40z" fill="#11408a" />
+            <path d="M84 108c58 22 92 52 112 96M556 108c-58 22-92 52-112 96" stroke="#9ab9dc" stroke-width="3" fill="none" opacity="0.7" />
+          </svg>
+          <span class="cw-media-card__badge">里程好物</span>
+        </div>
+        <div class="cw-media-card__body">
+          <p class="cw-media-card__eyebrow">东航商城 · 收藏</p>
+          <h2 class="cw-media-card__title">1:200 客机模型</h2>
+          <p class="cw-media-card__meta">合金机身 · 含展示底座</p>
+          <div class="cw-media-card__footer">
+            <p class="cw-media-card__price"><strong>¥299</strong><span>起</span></p>
+            <a class="cw-media-card__link" href="#product-detail">查看商品</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AgentRuntime } from "../src/core/agents/agent-runtime.ts";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import { resolveRules } from "../src/core/config/rule-resolver.ts";
 import { resolveTheme } from "../src/core/design/design-tokens.ts";
 import { resolveTarget } from "../src/core/design/target.ts";
@@ -13,6 +12,7 @@ import { refine } from "../src/workflows/page/refine.ts";
 import { repairFingerprint } from "../src/workflows/page/repair-fingerprint.ts";
 import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
 import { initialPageState } from "../src/workflows/page/state.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -33,7 +33,7 @@ async function setup(runtime: AgentRuntime, findings: Finding[]) {
 		"# 视觉\n原有规范\n保留模块",
 	);
 	const options = {
-		experts: DEFAULT_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
+		experts: TEST_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
 		skills: [],
 		maxRepairRounds: 1,
 	};

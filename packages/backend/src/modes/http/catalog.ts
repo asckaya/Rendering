@@ -1,6 +1,9 @@
 import type { ExpertConfig } from "../../core/config/expert-config.ts";
 import type { ThemeDefinition } from "../../core/design/design-tokens.ts";
-import type { Skill } from "../../core/skills/skill-registry.ts";
+import {
+	type Skill,
+	skillDesignSystems,
+} from "../../core/skills/skill-registry.ts";
 
 /**
  * Catalog DTOs.
@@ -26,6 +29,8 @@ export interface ExpertInfo {
 export interface SkillInfo {
 	readonly name: string;
 	readonly description: string;
+	/** Design-system ids this skill is scoped to; empty means every system. */
+	readonly designSystems: readonly string[];
 }
 
 export interface ThemeInfo {
@@ -46,6 +51,7 @@ export const expertInfo = (expert: ExpertConfig): ExpertInfo => ({
 export const skillInfo = (skill: Skill): SkillInfo => ({
 	name: skill.meta.name,
 	description: skill.meta.description,
+	designSystems: skillDesignSystems(skill),
 });
 
 export const themeInfo = (theme: ThemeDefinition): ThemeInfo => ({

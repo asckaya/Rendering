@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import * as browserChecks from "../src/core/infra/browser-checks.ts";
 import { openDatabase } from "../src/core/run/database.ts";
@@ -11,6 +10,7 @@ import type { RenderingEvent } from "../src/core/run/event-bus.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { createRendering } from "../src/services/rendering-service.ts";
 import { readJournal, saveJournal } from "../src/services/run-journal.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -40,8 +40,13 @@ async function application(toolEvents = 0, delayMs = 0, timeoutMs = 10_000) {
 		workflowDir: join(root, "workflows"),
 		workflow: "adaptive-page",
 		skillRoots: [],
+		skillPolicy: {
+			namespace: "ceair",
+			publisher: "rendering-ceair",
+			ontologyFile: "ceair.yaml",
+		},
 		models: [],
-		experts: DEFAULT_EXPERTS.map((expert) => ({
+		experts: TEST_EXPERTS.map((expert) => ({
 			...expert,
 			skills: [],
 			model: "controlled",
@@ -145,7 +150,7 @@ describe("graph through the application service", () => {
 		).toBe("真实资源");
 		expect(
 			Buffer.from(
-				await app.artifacts.readRun(revision.id, "source/index.html"),
+				await app.artifacts.readRun(revision.id, "page.html"),
 			).toString(),
 		).toContain("预算修订");
 		expect(await app.artifacts.readRun(original.id, "page.html")).toEqual(

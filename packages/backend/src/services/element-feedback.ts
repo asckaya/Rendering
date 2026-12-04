@@ -45,7 +45,10 @@ export async function prepareElementFeedback(input: {
 		const anchors = collectAnchors(source);
 		for (const id of [item.uiId, item.region]) {
 			if (id === undefined) continue;
-			const anchor = anchors.find((entry) => entry.id === id);
+			const base = id.replace(/-\d+$/u, "");
+			const anchor =
+				anchors.find((entry) => entry.id === id) ??
+				anchors.find((entry) => entry.id === base);
 			if (anchor?.count !== 1) throw new Error(`无法唯一定位区块：${id}`);
 		}
 		// An element address is verified against the same snapshot: the tag it names has to exist,

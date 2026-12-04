@@ -3,8 +3,6 @@ import { createPiRuntime } from "../core/agents/pi-adapter.ts";
 import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
 import { loadDeviceProfiles } from "../core/design/devices.ts";
-import { resolveDesignProvider } from "../core/design/integrations/index.ts";
-import { readAuth } from "../core/infra/auth-storage.ts";
 import type { Artifact } from "../core/run/artifacts.ts";
 import {
 	describeError,
@@ -31,8 +29,8 @@ import { loadContractRelease } from "../core/skills/contract-release.ts";
 import type { Skill } from "../core/skills/skill-registry.ts";
 import type { createLogger } from "../utils/log.ts";
 import { redact } from "../utils/redact.ts";
-import { codeRevisionWorkflow } from "../workflows/code-revision.ts";
-import { type PageState, pageWorkflow } from "../workflows/page/index.ts";
+import type { PageState } from "../workflows/page/index.ts";
+import { workflows } from "../workflows/registry.ts";
 import type { createArtifactService } from "./artifact-service.ts";
 import {
 	completeConversation,
@@ -228,8 +226,12 @@ export async function executeRun(
 				...config,
 				runtime: createPiRuntime({
 					agentDir: config.agentDir,
-					models: config.models,
-					modelsPath: join(journal.assetRoot, "models/models.json"),
+					...(config.models === undefined
+						? {}
+						: {
+								models: config.models,
+								modelsPath: join(journal.assetRoot, "models/models.json"),
+							}),
 					...(config.thinkingLevel
 						? { thinkingLevel: config.thinkingLevel }
 						: {}),
@@ -242,80 +244,45 @@ export async function executeRun(
 			? journal.contracts
 			: await loadContractRelease(config.rootDir);
 
-		const workflow = revision
-			? codeRevisionWorkflow({
-					...revision,
-					...(config.browserExecutable
-						? { browserExecutable: config.browserExecutable }
-						: {}),
-					parentTokens: await artifacts.readRun(
-						revision.parentRunId,
-						"tokens.json",
-					),
-				})
-			: pageWorkflow({
-					...(contracts ? { contracts } : {}),
-					...(config.browserExecutable
-						? { browserExecutable: config.browserExecutable }
-						: {}),
-					...(spec === undefined ? {} : { spec }),
-					experts: config.experts,
-					skills: [...(journal?.skills ?? skills)],
-					target: config.target,
-					...(config.designSource === undefined
-						? {}
-						: { designSource: config.designSource }),
-					outputDir: project.artifactsDir,
-					...(conversation.memory.sourceRunId
-						? {
-								continuationSource: conversation.memory.sourceRunId,
-								continuationReference: join(workspacePath, ".conversation", id),
-							}
-						: {}),
-					theme: config.theme,
-					answerer: (form) =>
-						questions.ask({
-							runId: id,
-							form,
-							bus,
-							signal,
-							fallback: config.answerer,
-						}),
-					designSystem: config.designSystem,
-					themeMode: config.themeMode,
-					...(task.feedback === undefined
-						? {}
-						: {
-								feedback: task.feedback.map((item) => ({
-									file: item.file,
-									...(item.uiId === undefined ? {} : { uiId: item.uiId }),
-									...(item.region === undefined ? {} : { region: item.region }),
-									...(item.tag === undefined ? {} : { tag: item.tag }),
-									...(item.path === undefined ? {} : { path: item.path }),
-									...(item.text === undefined ? {} : { text: item.text }),
-									comment: item.comment,
-								})),
-							}),
-					...(config.template === undefined
-						? {}
-						: { template: config.template }),
-					designSystemRoot: join(resourceRoot, PRODUCT_DIRS.designSystems),
-					templateRoot: join(resourceRoot, PRODUCT_DIRS.templates),
-					standardsRoot: join(resourceRoot, PRODUCT_DIRS.standards),
-					policiesRoot: join(resourceRoot, PRODUCT_DIRS.policies),
-					devices,
-					fontScale: config.fontScale,
-					maxRepairRounds: config.maxRepairRounds,
-					...(config.designProvider === undefined
-						? {}
-						: {
-								designProvider: withDesignToken(
-									config.designProvider,
-									config.agentDir,
-								),
-							}),
-					...(config.uiKit === undefined ? {} : { uiKit: config.uiKit }),
-				});
+		const parentTokens = revision
+			? await artifacts.readRun(revision.parentRunId, "tokens.json")
+			: undefined;
+		const workflow = workflows.create(
+			revision ? "code-revision" : spec.plugin,
+			{
+				id,
+				spec,
+				config,
+				experts: config.experts,
+				skills: [...(journal?.skills ?? skills)],
+				contracts: contracts ?? undefined,
+				devices,
+				resourceRoot,
+				workspace: workspacePath,
+				projectDir: project.dir,
+				artifactsDir: project.artifactsDir,
+				continuationSource: conversation.memory.sourceRunId,
+				feedback: task.feedback?.map((item) => ({
+					file: item.file,
+					...(item.uiId === undefined ? {} : { uiId: item.uiId }),
+					...(item.region === undefined ? {} : { region: item.region }),
+					...(item.tag === undefined ? {} : { tag: item.tag }),
+					...(item.path === undefined ? {} : { path: item.path }),
+					...(item.text === undefined ? {} : { text: item.text }),
+					comment: item.comment,
+				})),
+				answerer: (form: QuestionForm) =>
+					questions.ask({
+						runId: id,
+						form,
+						bus,
+						signal,
+						fallback: config.answerer,
+					}),
+				revision,
+				parentTokens,
+			},
+		);
 
 		const checkpointer =
 			workflow.engine === "langgraph"
@@ -471,26 +438,4 @@ export async function executeRun(
 			bus.emit({ type: "run:fail", error: message });
 		throw error;
 	}
-}
-
-/** Config carries only { id, ref }; the token comes from auth storage or the provider's env var. */
-function withDesignToken(
-	provider: {
-		id: string;
-		ref: string;
-		baseUrl?: string | undefined;
-		token?: string | undefined;
-	},
-	agentDir: string,
-) {
-	if (provider.token !== undefined && provider.token.length > 0)
-		return provider;
-	const saved = readAuth(agentDir)[`design:${provider.id}`]?.key;
-	if (saved) return { ...provider, token: saved };
-	const definition = resolveDesignProvider(provider.id);
-	const envName = definition?.credentials[0];
-	const fromEnv = envName === undefined ? undefined : process.env[envName];
-	return fromEnv === undefined || fromEnv.length === 0
-		? provider
-		: { ...provider, token: fromEnv };
 }

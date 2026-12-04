@@ -220,9 +220,9 @@ export function RunActivity({
                           <ChevronDown size={11} />
                         </summary>
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          {item.tools.map((tool, index) => (
+                          {item.tools.map((tool) => (
                             <code
-                              key={`${tool.name}-${index}`}
+                              key={`${tool.name}-${tool.target}-${tool.ok}`}
                               className={cn(
                                 'rounded-md border border-hairline bg-workspace px-2 py-1 font-mono text-micro',
                                 tool.ok === false ? 'text-danger' : 'text-muted',

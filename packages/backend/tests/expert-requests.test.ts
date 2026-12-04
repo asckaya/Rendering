@@ -148,6 +148,10 @@ describe("real expert configuration reaches execution requests", () => {
 		await writeFile(join(brand, "DESIGN.md"), "CUSTOM-BRAND-DOCUMENT");
 		await writeFile(join(brand, "tokens.json"), '{"name":"测试品牌"}');
 		await writeFile(
+			join(brand, "references.json"),
+			'{"inject":["assets/manifest.json","knowledge/rules.json"]}',
+		);
+		await writeFile(
 			join(brand, "assets/manifest.json"),
 			'{"assets":[{"id":"original-mark","path":"assets/mark.png"}]}',
 		);

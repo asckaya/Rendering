@@ -75,19 +75,14 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 					? {}
 					: { baseUrls: request.designToolBaseUrls }),
 			});
+			if (options.models !== undefined && options.models.length === 0)
+				throw new Error("没有配置可用模型");
 			const target =
 				options.models === undefined
 					? undefined
 					: resolveModel(options.models, request.model);
-			if (
-				(request.model !== undefined || options.models !== undefined) &&
-				target === undefined
-			)
-				throw new Error(
-					request.model === undefined
-						? "没有配置可用模型"
-						: `未配置模型别名：${request.model}`,
-				);
+			if (request.model !== undefined && target === undefined)
+				throw new Error(`未配置模型别名：${request.model}`);
 			const models = await runtime();
 			request.signal?.throwIfAborted();
 			const model = target

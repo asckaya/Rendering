@@ -14,6 +14,7 @@ import {
 } from "../../core/design/tools/design-tools.ts";
 import type { StepEvent } from "../../core/run/event-bus.ts";
 import { skillContractContext } from "../../core/skills/skill-contracts.ts";
+import { skillAppliesTo } from "../../core/skills/skill-registry.ts";
 import type { PageWorkflowOptions } from "./options.ts";
 import type { Stage } from "./prompts.ts";
 
@@ -125,11 +126,18 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		const member =
 			role === "router" && !experts.has(role) ? undefined : expert(role);
 		// Three sources, one list: expert defaults, stage overrides, then what the router matched.
-		const names = skillNames([
+		// A design-system-scoped skill is offered only for that system, so another brand cannot
+		// inherit East's component or business language by being listed on the same expert.
+		const candidates = skillNames([
 			...(member?.skills ?? []),
 			...(configured?.skills ?? []),
 			...(options.matchedSkills?.(stepId) ?? []),
 		]);
+		const names = candidates.filter((name) => {
+			const skill = skills.get(name);
+			if (!skill) throw new ExpertConfigurationError(`技能不存在：${name}`);
+			return skillAppliesTo(skill, options.designSystem);
+		});
 		// A saved derivative inherits its source's contract even when it is the only selected skill.
 		const contractNames = new Set(names);
 		for (const name of names) {
@@ -146,7 +154,9 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			}
 		}
 		const brandContext =
-			member && designSystem ? designSystemContext(designSystem) : undefined;
+			member && designSystem
+				? designSystemContext(designSystem, member.id)
+				: undefined;
 		const sections = [
 			...(options.contracts
 				? [skillContractContext(options.contracts, [...contractNames])]

@@ -81,7 +81,7 @@ export function Composer({
               {feedback.map((item, index) => (
                 <li
                   className="flex items-start gap-2.5 rounded-lg border border-hairline bg-surface-secondary px-3 py-2"
-                  key={`${item.sourceRunId}/${item.file}/${item.path ?? item.uiId}/${index}`}
+                  key={`${item.sourceRunId}/${item.file}/${item.path ?? item.uiId}/${item.text}`}
                 >
                   <MessageSquare size={13} className="mt-0.5 shrink-0 text-accent" />
                   <div className="min-w-0 flex-1">

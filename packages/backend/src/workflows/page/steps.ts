@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import {
 	drift,
@@ -17,12 +17,12 @@ import type {
 import type { DeviceProfile } from "../../core/design/devices.ts";
 import {
 	resolveDesignProvider,
-	resolveUiKit,
+	resolveUiKitFor,
 } from "../../core/design/integrations/index.ts";
 import { loadItSpec } from "../../core/design/it-spec.ts";
 import { scaffold } from "../../core/design/scaffold.ts";
 import type { Target } from "../../core/design/target.ts";
-import { entryOf } from "../../core/design/target.ts";
+import { entryOf, previewEntryOf, sourceOf } from "../../core/design/target.ts";
 import type { DesignTemplate } from "../../core/design/templates.ts";
 import { materializeExample } from "../../core/design/templates.ts";
 import {
@@ -31,6 +31,8 @@ import {
 	rampPixels,
 	scaleFonts,
 } from "../../core/design/type-scale.ts";
+import { annotateHtmlAnchors } from "../../core/design/ui-anchor.ts";
+import { annotateSourceDirectory } from "../../core/design/ui-anchor-source.ts";
 import { anchorChecks } from "../../core/design/ui-map.ts";
 import { runBrowserChecks } from "../../core/infra/browser-checks.ts";
 import { run } from "../../core/infra/exec.ts";
@@ -121,6 +123,22 @@ export interface PageStepDeps {
  * Order and enablement are decided by the composition in `pageWorkflow`; here a step only knows how
  * to do its own work, and `tokens` is a local because `assemble` replaces the whole set mid-run.
  */
+async function readSourceAnchors(
+	workspace: string,
+	target: Target,
+): Promise<string> {
+	const source = sourceOf(target);
+	if (source === undefined) return "";
+	const root = join(workspace, source);
+	const files = await readdir(root, { recursive: true });
+	const texts: string[] = [];
+	for (const file of files) {
+		if (!/\.[jt]sx$/u.test(file) || file.includes("node_modules")) continue;
+		texts.push(await readFile(join(root, file), "utf8"));
+	}
+	return texts.join("\n");
+}
+
 export function createPageSteps(deps: PageStepDeps) {
 	const {
 		options,
@@ -709,6 +727,36 @@ export function createPageSteps(deps: PageStepDeps) {
 
 		// Implementation stage: code is written from the design source only.
 		step(
+			"scaffold",
+			"准备工程",
+			async ({ workspace }) => {
+				const kit = resolveUiKitFor(target.id, options.uiKit);
+				await scaffold(target, workspace, kit);
+			},
+			{
+				when: () =>
+					target.build === undefined ? "静态页面没有需要准备的工程" : undefined,
+			},
+		),
+
+		step(
+			"install",
+			"安装依赖",
+			async ({ workspace, signal }) => {
+				if (target.install === undefined) return;
+				await run(target.install, {
+					cwd: workspace,
+					timeoutMs: 600_000,
+					signal,
+				});
+			},
+			{
+				when: () =>
+					target.install === undefined ? "没有需要安装的依赖" : undefined,
+			},
+		),
+
+		step(
 			"implement",
 			"生成页面代码",
 			async (ctx) => {
@@ -718,15 +766,14 @@ export function createPageSteps(deps: PageStepDeps) {
 					template === undefined
 						? undefined
 						: await materializeExample(template, ctx.workspace);
-				const kit =
-					options.uiKit === undefined ? undefined : resolveUiKit(options.uiKit);
-
+				const kit = resolveUiKitFor(target.id, options.uiKit);
 				// Design documents stay in files: the implementer reads them with its own tools.
 				const structure = existsSync(join(ctx.workspace, "design/ux.md"));
 				const visual = existsSync(join(ctx.workspace, "design/ui.md"));
 				// Prefix fingerprint: prompt caching needs a stable prefix; when it changes, name the section.
 				const promptText = composeDesignerPrompt({
 					designSystem,
+					designSystemAudience: designerRole,
 					template,
 					brief: ctx.input,
 					notes: ctx.state.consultation,
@@ -747,6 +794,7 @@ export function createPageSteps(deps: PageStepDeps) {
 						// Three layers: designer persona + full design system + template workflow.
 						prompt: composeDesignerPrompt({
 							designSystem,
+							designSystemAudience: designerRole,
 							template,
 							brief: ctx.input,
 							notes: ctx.state.consultation,
@@ -758,7 +806,7 @@ export function createPageSteps(deps: PageStepDeps) {
 								...(kit === undefined
 									? []
 									: [`组件库：${kit.title}`, ...kit.guidance]),
-								`交付位置：${entryOf(target) ?? target.artifacts[0] ?? "src/"}`,
+								`交付位置：${sourceOf(target)}`,
 								"动手顺序：第一件事就是用 write 写出可运行的完整页面，再回头补细节；不要把这一轮花在读文件上。",
 								...(ctx.state.consultation.length === 0
 									? []
@@ -870,24 +918,13 @@ export function createPageSteps(deps: PageStepDeps) {
 		),
 
 		step(
-			"scaffold",
-			"准备工程",
-			async ({ workspace }) => {
-				const kit =
-					options.uiKit === undefined ? undefined : resolveUiKit(options.uiKit);
-				await scaffold(target, workspace, kit);
-			},
-			{
-				when: () =>
-					target.build === undefined ? "静态页面没有需要准备的工程" : undefined,
-			},
-		),
-
-		step(
 			"build",
 			"构建",
 			async ({ workspace, signal }) => {
 				if (target.build === undefined) return;
+				if (target.source !== undefined) {
+					await annotateSourceDirectory(workspace, target.source);
+				}
 				await run(target.build, {
 					cwd: workspace,
 					timeoutMs: 300_000,
@@ -903,13 +940,27 @@ export function createPageSteps(deps: PageStepDeps) {
 
 		step("compose", "合成页面", async (ctx) => {
 			await composePage(ctx.state, ctx.workspace, tokens, target, designerRole);
+			if (target.build === undefined && ctx.state.experts.built !== undefined) {
+				ctx.state.html = annotateHtmlAnchors(ctx.state.html);
+				if (ctx.state.experts.built !== "reply") {
+					await writeFile(
+						join(ctx.workspace, ctx.state.experts.built),
+						ctx.state.html,
+						"utf8",
+					);
+				}
+			}
 		}),
 
 		step("verify", "规范校验", async ({ state, workspace }) => {
+			const anchorSource =
+				target.build === undefined
+					? state.html
+					: await readSourceAnchors(workspace, target);
 			state.findings = [
 				...(await runChecks(checks, state)),
 				// Anchor check: later comments depend on locating regions, so verify the map.
-				...anchorChecks(state.html),
+				...anchorChecks(anchorSource),
 			];
 			state.report = buildReport(state.findings);
 
@@ -957,7 +1008,7 @@ export function createPageSteps(deps: PageStepDeps) {
 						prompt: pointerPrompt({
 							role: agents.expert(reviewerRole).title,
 							read: [
-								entryOf(target) ?? target.artifacts[0] ?? "",
+								previewEntryOf(target) ?? target.artifacts[0] ?? "",
 								FILES.brief,
 								...["design/ux.md", "design/ui.md"].filter((file) =>
 									existsSync(join(ctx.workspace, file)),
@@ -1069,7 +1120,7 @@ export function createPageSteps(deps: PageStepDeps) {
 
 		// Failed checks go back to the responsible expert until they pass or the round limit is reached.
 		step("refine", "按检查返工", async (ctx) => {
-			if (!wants(ctx.state, "refine")) return;
+			if (!ctx.state.manualRepair && !wants(ctx.state, "refine")) return;
 			await refine(
 				ctx,
 				ctx.state.manualRepair ? { ...options, maxRepairRounds: 1 } : options,
@@ -1086,7 +1137,7 @@ export function createPageSteps(deps: PageStepDeps) {
 									role: reviewerRole,
 									cwd: ctx.workspace,
 									readOnly: true,
-									prompt: `重新读取 ${entryOf(target) ?? "dist/index.html"} 和 brief.md，仅复核以下问题及相邻区域的回归，不重做整页设计评审：${JSON.stringify(targets.map(({ check, message, evidence }) => ({ check, message, evidence })))}。未修改的内容沿用已确认结论。只输出 JSON {"findings":[{"level":"warn|fail","message":"问题及验收方式","evidence":"具体证据","owner":"${designerRole}"}]}，无问题时 findings: []。不得凭上轮意见直接宣布已修好。`,
+									prompt: `重新读取 ${previewEntryOf(target) ?? "dist/index.html"} 和 brief.md，仅复核以下问题及相邻区域的回归，不重做整页设计评审：${JSON.stringify(targets.map(({ check, message, evidence }) => ({ check, message, evidence })))}。未修改的内容沿用已确认结论。只输出 JSON {"findings":[{"level":"warn|fail","message":"问题及验收方式","evidence":"具体证据","owner":"${designerRole}"}]}，无问题时 findings: []。不得凭上轮意见直接宣布已修好。`,
 								},
 								ctx.emit,
 								ctx.signal,

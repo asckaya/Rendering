@@ -3,6 +3,7 @@ import {
 	entryOf,
 	previewEntryOf,
 	resolveTarget,
+	sourceOf,
 	TARGETS,
 } from "../src/core/design/target.ts";
 
@@ -21,6 +22,8 @@ describe("delivery targets", () => {
 			expect(target.artifacts).toContain("dist");
 			// Only the preview entry needs index.html
 			expect(previewEntryOf(target)).toBe("dist/index.html");
+			expect(sourceOf(target)).toBe("src");
+			expect(target.install).toBe("pnpm install --prefer-offline");
 		}
 	});
 

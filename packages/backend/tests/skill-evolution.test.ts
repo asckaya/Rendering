@@ -11,7 +11,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import {
 	bindSkillOntology,
@@ -27,6 +26,7 @@ import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
 import type { Rendering } from "../src/services/rendering-service.ts";
 import { createSkillEvolutionService } from "../src/services/skill-evolution-service.ts";
 import { createSkillLibraryService } from "../src/services/skill-library-service.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -49,10 +49,16 @@ async function fixture() {
 	const config = {
 		rootDir: root,
 		skillRoots: [join(root, "config/skills")],
+		skillPolicy: {
+			namespace: "ceair",
+			publisher: "rendering-ceair",
+			ontologyFile: "ceair.yaml",
+		},
 	} as unknown as RenderingConfig;
 	let skills = await snapshotEnterpriseSkills(
 		root,
 		await loadSkillRoots(config.skillRoots),
+		"rendering-ceair",
 	);
 	let failRefresh = false;
 	const rendering = {
@@ -65,6 +71,7 @@ async function fixture() {
 			skills = await snapshotEnterpriseSkills(
 				root,
 				await loadSkillRoots(config.skillRoots),
+				"rendering-ceair",
 			);
 		},
 	} as unknown as Rendering;
@@ -96,7 +103,10 @@ async function editFixture() {
 }
 describe("semantic concept matching", () => {
 	it("uses canonical semantic concepts even when aliases do not appear, without adding unrelated relatedTo concepts", async () => {
-		const graph = await loadOntology(resolve("../../config/ontology"));
+		const graph = await loadOntology(
+			resolve("../../config/ontology"),
+			"ceair.yaml",
+		);
 		const text = "帮我做个东航界面，对比各单位今年能花的钱和已花出去的钱";
 		expect(matchOntology(graph, text, true).byStage.business).toBeUndefined();
 		const matched = matchOntology(graph, text, true, [
@@ -132,13 +142,15 @@ describe("semantic concept matching", () => {
 		const graph = parseYaml(await readFile(path, "utf8"));
 		graph.concepts[0].parents = [graph.concepts[0].id];
 		await writeFile(path, JSON.stringify(graph));
-		await expect(loadOntology(join(root, "config/ontology"))).rejects.toThrow(
-			"循环",
-		);
+		await expect(
+			loadOntology(join(root, "config/ontology"), "ceair.yaml"),
+		).rejects.toThrow("循环");
 		graph.concepts[0].parents = [];
 		delete graph.concepts[0].definition;
 		await writeFile(path, JSON.stringify(graph));
-		await expect(loadOntology(join(root, "config/ontology"))).rejects.toThrow();
+		await expect(
+			loadOntology(join(root, "config/ontology"), "ceair.yaml"),
+		).rejects.toThrow();
 	});
 });
 describe("save CEAir skills", () => {
@@ -163,8 +175,9 @@ describe("save CEAir skills", () => {
 		).toContain("预算");
 		await expect(service.save(input)).rejects.toMatchObject({ status: 409 });
 		const graph = bindSkillOntology(
-			await loadOntology(join(root, "config/ontology")),
+			await loadOntology(join(root, "config/ontology"), "ceair.yaml"),
 			rendering.skills,
+			"rendering-ceair",
 		);
 		expect(matchOntology(graph, "预算", true).byStage.business).toContain(
 			base.name,
@@ -188,8 +201,9 @@ describe("save CEAir skills", () => {
 			),
 		).toBe(before);
 		const graph = bindSkillOntology(
-			await loadOntology(join(root, "config/ontology")),
+			await loadOntology(join(root, "config/ontology"), "ceair.yaml"),
 			rendering.skills,
+			"rendering-ceair",
 		);
 		expect(matchOntology(graph, "预算页面", true).byStage.business).toContain(
 			"ceair-budget-analysis",
@@ -256,7 +270,7 @@ it("routes ordinary pages from the full skill catalog without loading or interpr
 		"invalid update ontology",
 	);
 	const workflow = pageWorkflow({
-		experts: DEFAULT_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
+		experts: TEST_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
 		skills: rendering.skills,
 		designSystem: "eastern",
 	});

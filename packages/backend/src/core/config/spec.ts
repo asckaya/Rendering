@@ -10,12 +10,19 @@ import type { RuleLayer } from "./rule-resolver.ts";
  * It is the single application-layer input; the CLI and the HTTP adapter
  * each resolve their own configuration into this shape.
  */
+interface SkillPolicy {
+	readonly namespace: string;
+	readonly publisher: string;
+	readonly ontologyFile: string;
+}
+
 export interface RenderingConfig {
 	/** Runtime browser installation; discovered from the repository root, not task content. */
 	readonly browserExecutable?: string;
 	readonly thinkingLevel?: import("./expert-config.ts").ThinkLevel;
 	readonly tools?: readonly string[];
 	readonly skillRoots: readonly string[];
+	readonly skillPolicy: SkillPolicy;
 	readonly outDir: string;
 	readonly databasePath: string;
 	readonly agentDir: string;
@@ -52,7 +59,7 @@ export interface RenderingConfig {
 		| undefined;
 	readonly uiKit?: string | undefined;
 	readonly experts: readonly ExpertConfig[];
-	readonly models: readonly ModelConfig[];
+	readonly models?: readonly ModelConfig[] | undefined;
 	readonly rules: readonly RuleLayer[];
 	readonly runtime: AgentRuntime;
 	/** 0 means no total execution deadline. */

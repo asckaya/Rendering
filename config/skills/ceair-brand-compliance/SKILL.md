@@ -2,6 +2,7 @@
 name: ceair-brand-compliance
 description: 东航品牌应用与校验：依据企业提供的 VIS 和原始素材，选择标识、核对比例、安全区与用途限制；适用于东航页面设计和品牌检查。
 metadata:
+  design-systems: "eastern"
   version: "1.0.0"
   publisher: "rendering-ceair"
   authority: "开发团队实施规范；VIS 引用以企业原文为准"

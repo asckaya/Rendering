@@ -33,6 +33,7 @@
 		"build": "tsdown"
 	},
 	"dependencies": {
+		"@babel/parser": "8.1.5",
 		"@earendil-works/pi-coding-agent": "^1.7.0",
 		"@langchain/langgraph": "^1.7.5",
 		"@langchain/langgraph-checkpoint": "^1.2.3",
@@ -42,8 +43,9 @@
 		"jira.js": "6.4.0",
 		"p-limit": "^7.3.3",
 		"p-queue": "^10.0.0",
+		"parse5": "^8.1.1",
 		"sirv": "^3.0.2",
-		"skills": "1.9.1",
+		"skills": "1.10.1",
 		"yaml": "^2.9.1",
 		"zod": "^4.6.7"
 	},

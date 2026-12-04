@@ -63,10 +63,12 @@ export async function savePackage(
 export async function snapshotEnterpriseSkills(
 	root: string,
 	skills: readonly Skill[],
+	publisher: string,
 ): Promise<readonly Skill[]> {
 	return Promise.all(
 		skills.map(async (skill) => {
-			if (skill.meta.metadata?.publisher !== "rendering-ceair") return skill;
+			if (!publisher || skill.meta.metadata?.publisher !== publisher)
+				return skill;
 			const files = await packageFiles(skill.dir);
 			const hash = packageHash(files);
 			const cache = statePaths(root).skillCache;

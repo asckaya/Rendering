@@ -118,7 +118,7 @@ const demoExperts: ExpertInfo[] = [
     title: '品牌视觉专家',
     brief: '把品牌语言转化成统一的色彩、字体与视觉规范。',
     instructions: null,
-    model: 'qwen',
+    model: 'deepseek',
     skills: ['extract-design-system', 'frontend-design'],
     mcp: [],
   },
@@ -127,7 +127,7 @@ const demoExperts: ExpertInfo[] = [
     title: '界面设计专家',
     brief: '从信息架构到页面实现，让想法成为可以使用的界面。',
     instructions: null,
-    model: 'qwen',
+    model: 'deepseek',
     skills: ['frontend-design', 'web-artifacts-builder'],
     mcp: [],
   },
@@ -136,7 +136,7 @@ const demoExperts: ExpertInfo[] = [
     title: '设计评审专家',
     brief: '检查视觉一致性、响应式布局与可访问性。',
     instructions: null,
-    model: 'qwen',
+    model: 'deepseek',
     skills: ['webapp-testing'],
     mcp: [],
   },
@@ -144,14 +144,31 @@ const demoExperts: ExpertInfo[] = [
 export const demoMetadata: Metadata = {
   experts: demoExperts,
   skills: [
-    { name: 'extract-design-system', description: '从品牌与参考资料中提取可复用的视觉规范。' },
-    { name: 'frontend-design', description: '建立有辨识度的视觉语言与清晰的信息层级。' },
-    { name: 'web-artifacts-builder', description: '把设计转化为可预览、可交付的页面。' },
-    { name: 'webapp-testing', description: '检查页面交互、响应式布局与可访问性。' },
+    {
+      name: 'extract-design-system',
+      description: '从品牌与参考资料中提取可复用的视觉规范。',
+      designSystems: [],
+    },
+    {
+      name: 'frontend-design',
+      description: '建立有辨识度的视觉语言与清晰的信息层级。',
+      designSystems: [],
+    },
+    {
+      name: 'web-artifacts-builder',
+      description: '把设计转化为可预览、可交付的页面。',
+      designSystems: [],
+    },
+    {
+      name: 'webapp-testing',
+      description: '检查页面交互、响应式布局与可访问性。',
+      designSystems: [],
+    },
   ],
   workflows: [
     {
       id: 'page',
+      plugin: 'page',
       title: '界面设计专家团',
       description: '演示：从需求分析到页面交付的一次完整协作。',
       steps: steps.map(([id, title]) => ({

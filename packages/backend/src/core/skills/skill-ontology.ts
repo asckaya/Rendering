@@ -132,10 +132,12 @@ function indexOntology(graph: SkillOntology): Index {
 }
 export async function loadOntology(
 	root: string,
+	file: string,
 ): Promise<SkillOntology | undefined> {
+	if (!file) return undefined;
 	let text: string;
 	try {
-		text = await readFile(join(root, "ceair.yaml"), "utf8");
+		text = await readFile(join(root, file), "utf8");
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
 		throw error;
@@ -148,12 +150,13 @@ export async function loadOntology(
 export function bindSkillOntology(
 	graph: SkillOntology | undefined,
 	skills: readonly Skill[],
+	publisher: string,
 ): SkillOntology | undefined {
 	if (!graph) return;
 	let bindings = [...graph.bindings];
 	for (const skill of skills) {
 		const meta = skill.meta.metadata;
-		if (meta?.publisher !== "rendering-ceair" || !meta.concepts) continue;
+		if (!publisher || meta?.publisher !== publisher || !meta.concepts) continue;
 		const concepts = meta.concepts
 			.split(",")
 			.map((c) => c.trim())
@@ -205,7 +208,7 @@ export function ontologyPrompt(graph: SkillOntology | undefined): string {
 export function matchOntology(
 	graph: SkillOntology | undefined,
 	input: string,
-	eastern: boolean,
+	includeBrand: boolean,
 	semanticConcepts: readonly string[] = [],
 ) {
 	const byStage: Record<string, string[]> = {};
@@ -235,8 +238,11 @@ export function matchOntology(
 		(id) => !index.concepts.has(id),
 	);
 	for (const id of semantic) found.add(id);
-	const enabled = eastern || found.has("brand.ceair");
-	if (enabled) found.add("brand.ceair");
+	const brand = graph.concepts.find((concept) =>
+		concept.id.startsWith("brand."),
+	)?.id;
+	const enabled = includeBrand || (brand ? found.has(brand) : false);
+	if (brand && enabled) found.add(brand);
 	const concepts = new Set<string>();
 	for (const id of found)
 		for (const c of index.closure.get(id) ?? []) concepts.add(c);

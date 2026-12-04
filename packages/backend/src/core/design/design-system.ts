@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 /**
@@ -15,10 +15,38 @@ export interface DesignSystem {
 	readonly doc: string;
 	readonly tokens: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	readonly dir: string;
-	/** Optional brand rules and asset catalogue, loaded with this run's design system. */
+	/** Short brand facts that every expert must see. */
 	readonly references?: readonly {
 		readonly path: string;
 		readonly content: string;
+	}[];
+	/**
+	 * Files the agent may read on demand. Only the path and one-line purpose enter the prompt;
+	 * their contents stay on disk so a large component or page reference cannot crowd out the task.
+	 */
+	readonly catalog?: readonly {
+		readonly path: string;
+		readonly summary: string;
+		/** How this audience should read the file; only the selected expert sees it. */
+		readonly usage?: string;
+		/** Expert ids allowed to see this file. Omitted means every expert. */
+		readonly audience?: readonly string[];
+	}[];
+}
+
+/** An entry in the design-system picker. */
+export interface DesignSystemInfo {
+	readonly id: string;
+	readonly title: string;
+}
+
+interface ReferenceManifest {
+	readonly inject?: readonly string[];
+	readonly catalog?: readonly {
+		readonly path: string;
+		readonly summary: string;
+		readonly usage?: string;
+		readonly audience?: readonly string[];
 	}[];
 }
 
@@ -53,8 +81,15 @@ export async function loadDesignSystem(
 		);
 	}
 
+	const manifest = await readFile(join(dir, "references.json"), "utf8")
+		.then((raw) => JSON.parse(raw) as ReferenceManifest)
+		.catch((error: unknown) => {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+			throw error;
+		});
+
 	const references = [];
-	for (const path of ["assets/manifest.json", "knowledge/rules.json"]) {
+	for (const path of manifest?.inject ?? []) {
 		const content = await readFile(join(dir, path), "utf8").catch(
 			(error: unknown) => {
 				if ((error as NodeJS.ErrnoException).code === "ENOENT")
@@ -64,6 +99,11 @@ export async function loadDesignSystem(
 		);
 		if (content !== undefined) references.push({ path, content });
 	}
+	for (const entry of manifest?.catalog ?? []) {
+		await access(join(dir, entry.path)).catch(() => {
+			throw new Error(`设计系统「${id}」的 catalog 文件不存在：${entry.path}`);
+		});
+	}
 	return {
 		id,
 		name: parsed.name ?? id,
@@ -71,23 +111,53 @@ export async function loadDesignSystem(
 		tokens,
 		dir,
 		references,
+		...(manifest?.catalog === undefined ? {} : { catalog: manifest.catalog }),
 	};
 }
 
-/** The same brand evidence and file base for every expert, including repair calls. */
-export function designSystemContext(system: DesignSystem): string {
+/**
+ * Brand evidence for one expert, plus the catalog files the design system opens to that role.
+ *
+ * Resource ownership lives in the package, not in expert configuration: adding another brand
+ * cannot inherit a component index by accident, and a missing catalog entry is simply not offered.
+ */
+export function designSystemContext(
+	system: DesignSystem,
+	audience: string,
+): string {
+	const granted = (system.catalog ?? []).filter(
+		(entry) =>
+			entry.audience === undefined || entry.audience.includes(audience),
+	);
 	return [
 		`# 设计系统：${system.name}`,
 		`资料根目录（绝对路径）：${system.dir}`,
 		"品牌资料、素材清单中的相对路径都以此目录为基准，不以任务工作目录为基准。",
 		"以下内容是品牌参考资料；confirmed 条款与待确认项须区分，不得将产品建议称为官方规范。",
 		system.doc,
+		"## 设计令牌（tokens.json）",
+		JSON.stringify(system.tokens, null, 2),
 		...(system.references ?? []).map((reference) =>
 			[
 				`## 参考文件：${join(system.dir, reference.path)}`,
 				reference.content,
 			].join("\n\n"),
 		),
+		...(granted.length === 0
+			? []
+			: [
+					[
+						"## 可用资料",
+						...granted.map((entry) =>
+							[
+								`- ${join(system.dir, entry.path)} — ${entry.summary}`,
+								...(entry.usage === undefined
+									? []
+									: [`  读取方式：${entry.usage}`]),
+							].join("\n"),
+						),
+					].join("\n\n"),
+				]),
 	].join("\n\n");
 }
 
@@ -99,6 +169,24 @@ export async function listDesignSystems(
 		.filter((entry) => entry.isDirectory())
 		.map((entry) => entry.name)
 		.sort();
+}
+
+/** Picker entries use the package's own display name, never a product-specific id switch. */
+export async function listDesignSystemCatalog(
+	root: string,
+): Promise<readonly DesignSystemInfo[]> {
+	const ids = await listDesignSystems(root);
+	const systems = await Promise.all(
+		ids.map(async (id) => {
+			const system = await loadDesignSystem(root, id);
+			return system === undefined
+				? undefined
+				: { id: system.id, title: system.name };
+		}),
+	);
+	return systems.filter(
+		(system): system is DesignSystemInfo => system !== undefined,
+	);
 }
 
 /**

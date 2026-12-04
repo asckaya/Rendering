@@ -2,6 +2,7 @@
 name: ceair-ui-quality-check
 description: 东航内部页面的证据式验收：检查品牌、需求保留、状态、资源和可操作性，按责任和范围提出可复测问题；适用于页面复核与返工验收。
 metadata:
+  design-systems: "eastern"
   version: "1.0.0"
   publisher: "rendering-ceair"
   authority: "开发团队实施规范；VIS 引用以企业原文为准"

@@ -51,9 +51,7 @@ describe("artifact listings separate this round from the last", () => {
 		const { createRendering } = await import(
 			"../src/services/rendering-service.ts"
 		);
-		const { DEFAULT_EXPERTS } = await import(
-			"../src/core/config/expert-config.ts"
-		);
+		const { TEST_EXPERTS } = await import("./fixtures/experts.ts");
 
 		const root = await mkdtemp(join(tmpdir(), "wb-gaps-"));
 		const store = new SqliteRunStore(openDatabase(join(root, "db.sqlite")));
@@ -68,6 +66,11 @@ describe("artifact listings separate this round from the last", () => {
 		const rendering = await createRendering({
 			config: {
 				skillRoots: [],
+				skillPolicy: {
+					namespace: "ceair",
+					publisher: "rendering-ceair",
+					ontologyFile: "ceair.yaml",
+				},
 				outDir: join(root, "out"),
 				databasePath: join(root, "db.sqlite"),
 				agentDir: root,
@@ -85,7 +88,7 @@ describe("artifact listings separate this round from the last", () => {
 				maxConcurrentRuns: 0,
 				designSystem: "eastern",
 				themeMode: "light",
-				experts: DEFAULT_EXPERTS,
+				experts: TEST_EXPERTS,
 				models: [],
 				rules: [],
 				runtime: { id: "noop", async *run() {} } as never,

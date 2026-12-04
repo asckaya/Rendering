@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import type { RuleLayer } from "../src/core/config/rule-resolver.ts";
 import { createEventBus } from "../src/core/run/event-bus.ts";
@@ -8,6 +7,7 @@ import { runWorkflow } from "../src/core/run/workflow.ts";
 import { loadSkills } from "../src/core/skills/skill-registry.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const ROOT = workspaceRoot();
@@ -28,7 +28,7 @@ async function runWith(input: string) {
 
 	const result = await runWorkflow(
 		pageWorkflow({
-			experts: DEFAULT_EXPERTS,
+			experts: TEST_EXPERTS,
 			skills,
 			policiesRoot: join(ROOT, PRODUCT_DIRS.policies),
 			standardsRoot: join(ROOT, PRODUCT_DIRS.standards),

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { AmendmentPolicy } from "../core/run/amendment.ts";
 import { RunCancelled } from "../core/run/errors.ts";
 import type { EventBus } from "../core/run/event-bus.ts";
 import type { Answers, QuestionForm } from "../core/run/questions.ts";
@@ -32,25 +33,26 @@ export function formIdFor(runId: string, form: QuestionForm): string {
 export function amendmentFor(
 	formId: string,
 	answers: Answers,
+	policy: AmendmentPolicy,
 ): { id: string; nodes: string[]; answers: Answers } | undefined {
 	const action = answers.decision?.trim();
-	if (action !== "修改方案" && action !== "继续修复") return undefined;
-	const scope: Record<string, string> = {
-		业务: "business",
-		品牌: "brand",
-		结构: "ux",
-		视觉: "ui",
-		页面代码: "implement",
-	};
+	const repairing =
+		action !== undefined && policy.repairActions.includes(action);
+	const modifying =
+		action !== undefined && policy.modifyActions.includes(action);
+	if (!repairing && !modifying) return undefined;
 	const selected = (answers.scope ?? "")
 		.split("\n")
-		.flatMap((name) => (scope[name] ? [scope[name]] : []));
+		.flatMap((name) => (policy.scope[name] ? [policy.scope[name]] : []));
 	return {
 		id: createHash("sha256")
 			.update(formId + JSON.stringify(answers))
 			.digest("hex"),
-		nodes:
-			action === "继续修复" ? ["refine"] : selected.length ? selected : ["ux"],
+		nodes: repairing
+			? [...policy.refine]
+			: selected.length
+				? selected
+				: [...policy.fallback],
 		answers,
 	};
 }

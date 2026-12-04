@@ -42,6 +42,7 @@ import {
 
 export type { RunOutcome } from "./run-execution.ts";
 
+import { PAGE_AMENDMENT_POLICY } from "../workflows/page/policy.ts";
 import { conversationView } from "./conversation-memory.ts";
 import { resetWorkspace } from "./run-delivery.ts";
 import {
@@ -197,6 +198,7 @@ export async function createRendering(input: {
 	const skills = await snapshotEnterpriseSkills(
 		config.rootDir,
 		await loadSkillRoots(config.skillRoots),
+		config.skillPolicy.publisher,
 	);
 	const current = { config, skills };
 	const workerId = workerIdentity();
@@ -289,7 +291,7 @@ export async function createRendering(input: {
 					};
 		const amendment =
 			accepted?.type === "question:answered"
-				? amendmentFor(accepted.formId, accepted.answers)
+				? amendmentFor(accepted.formId, accepted.answers, PAGE_AMENDMENT_POLICY)
 				: undefined;
 		const next = {
 			...journal,
@@ -377,8 +379,15 @@ export async function createRendering(input: {
 							? createPiRuntime({
 									cwd: restored.config.rootDir,
 									agentDir: restored.config.agentDir,
-									models: restored.config.models,
-									modelsPath: join(restored.assetRoot, "models/models.json"),
+									...(restored.config.models === undefined
+										? {}
+										: {
+												models: restored.config.models,
+												modelsPath: join(
+													restored.assetRoot,
+													"models/models.json",
+												),
+											}),
 									...(restored.config.thinkingLevel
 										? { thinkingLevel: restored.config.thinkingLevel }
 										: {}),
@@ -580,6 +589,7 @@ export async function createRendering(input: {
 					const amendment = amendmentFor(
 						formIdFor(id, outcome.paused),
 						answers,
+						PAGE_AMENDMENT_POLICY,
 					);
 					if (journal && amendment) journal = { ...journal, amendment };
 					if (journal) {
@@ -703,7 +713,7 @@ export async function createRendering(input: {
 			});
 			return;
 		}
-		const amendment = amendmentFor(formId, answers);
+		const amendment = amendmentFor(formId, answers, PAGE_AMENDMENT_POLICY);
 		const resumed = start(
 			journal.text,
 			{ project: journal.project, userId: record.userId },
@@ -728,19 +738,22 @@ export async function createRendering(input: {
 				throw new Error("代码修订必须基于已交付的版本");
 			if (!input.text.trim()) throw new Error("代码修订需要说明修改内容");
 			const names = new Set<string>();
+			let entry: string | undefined;
 			for (const file of input.files) {
 				assertArtifactName(file.name);
 				if (names.has(file.name)) throw new Error("修订文件名重复");
 				names.add(file.name);
-				if (file.name !== "page.html" && !file.name.startsWith("assets/"))
-					throw new Error("代码修订只接受页面与 assets 资源");
-				if (
-					file.name === "page.html" &&
-					(file.kind !== "html" || typeof file.contents !== "string")
-				)
-					throw new Error("页面必须提供 HTML 文本");
+				if (file.name.includes("/") && !file.name.startsWith("assets/"))
+					throw new Error("代码修订只接受根目录页面与 assets 资源");
+				if (!file.name.includes("/") && file.kind === "html") {
+					if (entry !== undefined)
+						throw new Error("代码修订只能提供一个根目录 HTML 页面");
+					if (typeof file.contents !== "string")
+						throw new Error("页面必须提供 HTML 文本");
+					entry = file.name;
+				}
 			}
-			if (!names.has("page.html")) throw new Error("代码修订缺少 page.html");
+			if (entry === undefined) throw new Error("代码修订缺少根目录 HTML 页面");
 			return start(
 				input.text,
 				{ project: parent.project, task: { parentRunId } },
@@ -791,6 +804,7 @@ export async function createRendering(input: {
 			const nextSkills = await snapshotEnterpriseSkills(
 				next.rootDir,
 				await loadSkillRoots(next.skillRoots),
+				next.skillPolicy.publisher,
 			);
 			current.config = next;
 			current.skills = nextSkills;

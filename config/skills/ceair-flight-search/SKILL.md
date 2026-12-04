@@ -2,6 +2,7 @@
 name: ceair-flight-search
 description: 航班查询页面的示例交互与数据契约；采集出发地、目的地和出行日期，覆盖输入错误、加载、空结果与失败状态。企业实际航班业务规则需另行确认。
 metadata:
+  design-systems: "eastern"
   version: "1.0.0"
   publisher: "rendering-ceair"
   concepts: "flight.search"

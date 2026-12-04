@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>002 年份与月份选择 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">002 · Calendar</p>
+    <h1>年份与月份选择</h1>
+    <p class="ui-demo__lead">日历的二级视图，用于快速跳转到远月；本月标签只在当前月出现。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-cal-demo" data-calendar-demo data-view="months" data-start="2026-12-04" data-end="2026-12-08"></div>
+                <p class="cw-demo__note">直接进入年/月二级视图；选择月份回到该月，方向键移动，Enter 选择。</p>
+
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

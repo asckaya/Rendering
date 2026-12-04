@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>011 服务提示横幅 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">Home · Service notice</p>
+    <h1>服务提示横幅</h1>
+    <p class="ui-demo__lead">官网首页的蓝色提示条；用于防诈骗、系统维护等需要全宽强调的通知。</p>
+  </header>
+  <main class="ui-demo__stage">
+    <section class="cw-notice" aria-labelledby="notice-title" data-component="service-notice" data-ui-id="service-notice">
+      <div class="cw-notice__body">
+        <p class="cw-notice__eyebrow">出行提示</p>
+        <h2 class="cw-notice__title" id="notice-title">关于防范以“东航名义”进行诈骗的温馨提示</h2>
+        <p class="cw-notice__text">东航不会通过电话、短信或社交软件要求你转账到个人账户。涉及客票退改，请以官方渠道和 95530 客服为准。</p>
+        <a class="cw-notice__link" href="#notice-detail">查看详情 →</a>
+      </div>
+      <button type="button" class="cw-notice__close" data-notice-close aria-label="关闭提示">×</button>
+      <svg class="cw-notice__art" viewBox="0 0 320 160" fill="none" aria-hidden="true">
+        <path d="M18 118c58-26 99-35 147-37 39-2 72 3 111 14-40 10-75 18-113 21-52 4-91 7-145 2Z" fill="currentColor"/>
+        <path d="M198 42c15-10 28-7 36 2l35 39-17 6-25-20-22 8-12-10 19-15-14-10Z" fill="currentColor"/>
+      </svg>
+    </section>
+  </main>
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js"></script>
+</body>
+</html>

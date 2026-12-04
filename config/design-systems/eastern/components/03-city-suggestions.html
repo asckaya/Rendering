@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>003 城市搜索结果 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">003 · City</p>
+    <h1>城市搜索结果</h1>
+    <p class="ui-demo__lead">输入城市、机场或三字码时给出分组建议；结果行是按钮，距离与三字码同时可读。</p>
+  </header>
+  <main class="ui-demo__stage">
+    <div class="cw-suggest" data-city-suggestions>
+      <div class="cw-suggest__field">
+        <label for="suggest-input">城市、机场或三字码</label>
+        <input id="suggest-input" type="search" placeholder="例如 上海、虹桥 或 SHA" autocomplete="off" />
+      </div>
+      <div class="cw-suggest__meta">
+        <fieldset class="cw-seg">
+          <legend class="cw-sr">地区</legend>
+          <button type="button" aria-pressed="true" data-suggest-region="domestic">国内（含港澳台）</button>
+          <button type="button" aria-pressed="false" data-suggest-region="international">国际地区</button>
+        </fieldset>
+        <p class="cw-suggest__count" data-suggestion-count aria-live="polite"></p>
+      </div>
+      <div class="cw-suggest__list" data-suggestions></div>
+      <p class="ui-demo__note">演示数据；真实距离、机场与车站列表由接口返回。城市与机场按同一搜索词过滤。</p>
+    </div>
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

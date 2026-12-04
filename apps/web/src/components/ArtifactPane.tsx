@@ -16,7 +16,7 @@ import {
   Tablet,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { cn } from '../lib/utils';
@@ -76,12 +76,18 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const feedbackSource = scope.type === 'runs' ? scope.id : file?.runId;
   const canComment = page && ready && !!feedbackSource && !latest && view.record.status === 'done';
 
-  function configureFeedback(enabled = commenting) {
-    frame.current?.contentWindow?.postMessage(
-      { protocol: 'rendering-feedback-v1', type: 'configure', channel: channel.current, enabled },
-      '*',
-    );
-  }
+  const configureFeedback = useCallback(
+    (enabled = commenting) => {
+      frame.current?.contentWindow?.postMessage(
+        { protocol: 'rendering-feedback-v1', type: 'configure', channel: channel.current, enabled },
+        '*',
+      );
+    },
+    [commenting],
+  );
+  // The effect is keyed by the artifact identity and source mode; none of those values are read
+  // in the body, but changing either invalidates the selected element.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the artifact or source view changes
   useEffect(() => {
     setTarget(null);
     setFeedbackNotice('');
@@ -121,7 +127,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [commenting, canComment, target]);
+  }, [commenting, canComment, target, configureFeedback]);
   useEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -155,7 +161,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     return () => {
       disposed = true;
     };
-  }, [key, active, scope.type, scope.id, demo, !!file]);
+  }, [key, active, scope, demo, file]);
   function refresh() {
     setRevision((value) => value + 1);
     artifacts.refresh();
@@ -493,6 +499,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
         ) : (
           <div className="min-w-0 flex-1 py-3 font-mono text-micro leading-[1.75]">
             {content.split('\n').map((line, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a source line is keyed by its line number
               <div key={index} className="flex gap-4 px-3 hover:bg-surface-secondary">
                 <span className="w-9 shrink-0 select-none text-right text-muted/60 tabular-nums">
                   {index + 1}

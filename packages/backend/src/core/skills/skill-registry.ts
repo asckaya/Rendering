@@ -11,6 +11,28 @@ export interface Skill {
 
 export type SkillIndex = ReadonlyMap<string, Skill>;
 
+/** Scope declared by a skill, e.g. `design-systems: eastern`. Empty means every design system. */
+export function skillDesignSystems(skill: Skill): readonly string[] {
+	const scope = skill.meta.metadata?.["design-systems"];
+	if (scope === undefined) return [];
+	return scope
+		.split(",")
+		.map((id) => id.trim())
+		.filter((id) => id.length > 0);
+}
+
+/** A scoped skill is invisible when no design system is selected or another one is active. */
+export function skillAppliesTo(
+	skill: Skill,
+	designSystem: string | undefined,
+): boolean {
+	const scope = skillDesignSystems(skill);
+	return (
+		scope.length === 0 ||
+		(designSystem !== undefined && scope.includes(designSystem))
+	);
+}
+
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/u;
 
 /** Parse one SKILL.md. Invalid metadata throws: a broken skill must not quietly enter orchestration. */

@@ -8,17 +8,46 @@ import type { UiKit } from "./types.ts";
  */
 export const UI_KITS: readonly UiKit[] = [
 	{
-		id: "antd",
-		title: "Ant Design 5（React）",
+		id: "react-base",
+		title: "React + Tailwind CSS + Base UI",
 		targets: ["react-vite"],
 		dependencies: {
-			antd: "^5.0.0",
-			"@ant-design/icons": "^5.0.0",
+			tailwindcss: "^4.3.5",
+			"@tailwindcss/vite": "^4.3.5",
+			"@base-ui/react": "^1.9.0",
+		},
+		vite: {
+			imports: ["import tailwindcss from '@tailwindcss/vite';"],
+			plugins: ["react()", "tailwindcss()"],
+		},
+		styles: `@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+}
+`,
+		guidance: [
+			"技术栈：React + Vite + Tailwind CSS + Base UI；只写函数组件与 hooks，不用 class 组件、旧生命周期或 forwardRef。",
+			"Tailwind CSS 已通过 @tailwindcss/vite 接入；样式写在 className 与 src/styles.css，不手写重复的按钮/输入框 CSS。",
+			"优先用 Base UI 的 Dialog、Tabs、Select、Popover 等可访问原语；不要重新实现焦点陷阱、键盘导航和 aria 关系。",
+			"React 的 use、useOptimistic、useActionState 在合适时使用；状态与副作用按组件边界拆分，不把所有内容堆进 App。",
+		],
+	},
+	{
+		id: "antd",
+		title: "Ant Design（React）",
+		targets: ["react-vite"],
+		dependencies: {
+			antd: "^6.7.2",
+			"@ant-design/icons": "^6.3.4",
 		},
 		// The theme colour must be a literal colour: antd derives its palette from it and cannot consume CSS variables.
 		bootstrap: `import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import 'antd/dist/reset.css';
+
+// Replace with the design system's brand-primary when the scaffold supports it.
+const PRIMARY = '#1677ff';
 
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: PRIMARY } }}>
@@ -34,10 +63,10 @@ createRoot(document.getElementById('root')!).render(
 	},
 	{
 		id: "element-plus",
-		title: "Element Plus（Vue 3）",
+		title: "Element Plus（Vue）",
 		targets: ["vue-vite"],
 		dependencies: {
-			"element-plus": "^2.0.0",
+			"element-plus": "^2.14.9",
 		},
 		bootstrap: `import { createApp } from 'vue';
 import ElementPlus from 'element-plus';
@@ -53,10 +82,10 @@ createApp(App).use(ElementPlus, { locale: zhCn }).mount('#app');`,
 	},
 	{
 		id: "vant",
-		title: "Vant 4（Vue 3 移动端）",
+		title: "Vant（Vue 移动端）",
 		targets: ["vue-vite"],
 		dependencies: {
-			vant: "^4.0.0",
+			vant: "^4.10.2",
 		},
 		bootstrap: `import { createApp } from 'vue';
 import Vant from 'vant';
@@ -87,4 +116,17 @@ createApp(App).use(Vant).mount('#app');`,
 /** Look up a kit by id; unknown ids return undefined and the caller decides the fallback. */
 export function resolveUiKit(id: string): UiKit | undefined {
 	return UI_KITS.find((kit) => kit.id === id);
+}
+
+/**
+ * Default kit for a target. React projects get Tailwind + Base UI unless the caller
+ * explicitly selects another React kit; HTML/Vue/ArkTS keep their own defaults.
+ */
+export function resolveUiKitFor(
+	targetId: string,
+	id?: string,
+): UiKit | undefined {
+	const selected = id === undefined ? undefined : resolveUiKit(id);
+	if (selected?.targets.includes(targetId)) return selected;
+	return targetId === "react-vite" ? resolveUiKit("react-base") : undefined;
 }

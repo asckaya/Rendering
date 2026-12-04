@@ -36,8 +36,7 @@ craft: [state-coverage, accessibility-baseline, no-placeholder-copy]
 ## 结构要求
 
 - 用语义标签表达区块角色，例如 `<header>` `<main>` `<section>` `<footer>`。
-- 每个可被指认的区块加 `data-ui-id="kebab-case"`（如 `hero`、`feature-cards`），
-  便于后续按区块提反馈；卡片这类重复元素各自不同（`feature-card-pricing`）。
+- 用语义标签表达可指认区块；构建期会按规则补 `data-ui-id`，不要手写。
 - 标题层级清晰、不跳级；一页几个 h1 由内容决定，通常一个。
 
 ## 判断依据

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentRuntime } from "../src/core/agents/agent-runtime.ts";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import type { RuleLayer } from "../src/core/config/rule-resolver.ts";
 import * as browserChecks from "../src/core/infra/browser-checks.ts";
@@ -20,6 +19,7 @@ import { pageChecks } from "../src/workflows/page/checks.ts";
 import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index.ts";
 import { initialPageState } from "../src/workflows/page/state.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const ROOT = workspaceRoot();
@@ -62,7 +62,7 @@ async function run(
 	bus.subscribe((event) => events.push(event));
 
 	const result = await runWorkflow(
-		pageWorkflow({ experts: DEFAULT_EXPERTS, skills }),
+		pageWorkflow({ experts: TEST_EXPERTS, skills }),
 		{
 			input: "做一个航旅首页",
 			runtime: runtime ?? fakeRuntime({ ...REPLIES, ...overrides }),
@@ -88,7 +88,7 @@ describe("design document gate", () => {
 	it("a narrator expert fails the stage instead of marking it done", async () => {
 		const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
 		await expect(
-			runWorkflow(pageWorkflow({ experts: DEFAULT_EXPERTS, skills }), {
+			runWorkflow(pageWorkflow({ experts: TEST_EXPERTS, skills }), {
 				input: "x",
 				runtime: fakeRuntime({
 					router: "page",
@@ -138,9 +138,10 @@ describe("pageWorkflow", () => {
 			"ux",
 			"ui",
 			"spec",
+			"scaffold",
+			"install",
 			"implement",
 			"rework",
-			"scaffold",
 			"build",
 			"compose",
 			"verify",
@@ -156,8 +157,9 @@ describe("pageWorkflow", () => {
 		const skipped = result.trace.filter((entry) => entry.status === "skipped");
 		expect(skipped.map((entry) => entry.step)).toEqual([
 			"discover",
-			"rework",
 			"scaffold",
+			"install",
+			"rework",
 			"build",
 		]);
 		expect(
@@ -190,7 +192,7 @@ describe("pageWorkflow", () => {
 		bus.subscribe((event) => events.push(event));
 
 		const result = await runWorkflow(
-			pageWorkflow({ experts: DEFAULT_EXPERTS, skills }),
+			pageWorkflow({ experts: TEST_EXPERTS, skills }),
 			{
 				input: "给这个落地页补一段价格区块",
 				runtime: fakeRuntime({
@@ -314,7 +316,7 @@ describe("pageWorkflow", () => {
 	it("a fragment is composed into a renderable document", async () => {
 		const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
 		const result = await runWorkflow(
-			pageWorkflow({ experts: DEFAULT_EXPERTS, skills }),
+			pageWorkflow({ experts: TEST_EXPERTS, skills }),
 			{
 				input: "x",
 				runtime: fakeRuntime({
@@ -364,7 +366,7 @@ describe("pageWorkflow", () => {
 		const bus = createEventBus();
 		const result = await runWorkflow(
 			pageWorkflow({
-				experts: DEFAULT_EXPERTS,
+				experts: TEST_EXPERTS,
 				skills,
 				theme: "midnight",
 				fontScale: "lg",

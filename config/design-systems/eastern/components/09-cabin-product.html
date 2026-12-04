@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>009 舱选产品 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">009 · Cabin</p>
+    <h1>舱选产品</h1>
+    <p class="ui-demo__lead">左栏是舱位摘要、权益、含税参考价与选购；选购只记录演示选择，不锁价、不出票。</p>
+  </header>
+  <main class="ui-demo__stage">
+    <div class="cw-fare-products cw-fare-products--cards">
+<section class="cw-cabin" data-cabin-product>
+                    <div class="cw-cabin__top">
+<div>
+<p class="cw-eyebrow">经济舱</p>
+<h4>悠享经济舱</h4>
+</div>
+<span class="cw-chip cw-chip--blue">有座</span>
+</div>
+                    <p class="cw-cabin__price"><span>¥</span>680<small>起</small></p>
+                    <p class="cw-cabin__note">含税参考价 · 演示</p>
+                    <span class="cw-tag cw-tag--gold">臻享权益礼包</span>
+                    <ul class="cw-cabin__benefits">
+                      <li>免费选座</li>
+<li>额外 10 公斤行李</li>
+<li>机上 Wi-Fi</li>
+<li>加赠积分</li>
+                    </ul>
+                    <button class="cw-btn cw-btn--outline" type="button" data-cabin-select>选购</button>
+                  </section>
+
+
+    </div>
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

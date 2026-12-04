@@ -2,22 +2,15 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import {
-	DEFAULT_MODELS,
-	materializeModels,
-} from "./core/agents/model-registry.ts";
+import { materializeModels } from "./core/agents/model-registry.ts";
 import { createRuntime } from "./core/agents/runtime-factory.ts";
 import {
 	type FileConfig,
 	fileConfigSchema,
 } from "./core/config/config-schema.ts";
-import {
-	DEFAULT_EXPERTS,
-	type ExpertConfig,
-} from "./core/config/expert-config.ts";
+import type { ExpertConfig } from "./core/config/expert-config.ts";
 import { loadExpertProfiles } from "./core/config/expert-profile.ts";
 import { PRODUCT_DIRS } from "./core/config/product-dirs.ts";
-import { DEFAULT_RULES } from "./core/config/rule-defaults.ts";
 import type { RenderingConfig } from "./core/config/spec.ts";
 import { defaultBrowserConcurrency } from "./core/infra/browser-pool.ts";
 import { defaultRunConcurrency } from "./core/run/run-scheduler.ts";
@@ -79,8 +72,9 @@ export async function loadConfig(
 	const merged = applyEnv({ ...file, ...saved, ...options.overrides });
 
 	const resolved = fileConfigSchema.parse(merged);
-	const models = resolved.models ?? DEFAULT_MODELS;
-	materializeModels(models, absolute(merged.configDir, resolved.agentDir));
+	const models = resolved.models;
+	if (models !== undefined)
+		materializeModels(models, absolute(merged.configDir, resolved.agentDir));
 	const base = merged.configDir;
 
 	const profiles = await loadExpertProfiles(
@@ -99,6 +93,7 @@ export async function loadConfig(
 				? { browserExecutable: managedBrowser }
 				: {}),
 		skillRoots,
+		skillPolicy: resolved.skillPolicy,
 		outDir: absolute(base, options.outOverride ?? resolved.outDir),
 		databasePath: absolute(base, resolved.database),
 		agentDir: absolute(base, resolved.agentDir),
@@ -114,11 +109,11 @@ export async function loadConfig(
 			: { designProvider: resolved.designProvider }),
 		...(resolved.uiKit === undefined ? {} : { uiKit: resolved.uiKit }),
 		experts: attachProfiles(
-			(resolved.experts ?? DEFAULT_EXPERTS).map(normalizeExpert),
+			(resolved.experts ?? []).map(normalizeExpert),
 			profiles,
 		),
-		models,
-		rules: (resolved.rules ?? DEFAULT_RULES).map((rule) => ({
+		...(models === undefined ? {} : { models }),
+		rules: (resolved.rules ?? []).map((rule) => ({
 			id: rule.id,
 			priority: rule.priority,
 			values: rule.values,
@@ -149,7 +144,7 @@ export async function loadConfig(
 				agentDir: absolute(base, resolved.agentDir),
 				thinkingLevel: resolved.thinkingLevel,
 				...(resolved.tools === undefined ? {} : { tools: resolved.tools }),
-				models,
+				...(models === undefined ? {} : { models }),
 			},
 			options.cwd,
 		),

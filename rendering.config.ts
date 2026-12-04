@@ -13,26 +13,33 @@ export default defineConfig({
   timeoutMs: 3_600_000,
   thinkingLevel: 'low',
   // 交付目标：static-html | react-vite | vue-vite | arkts
-  target: 'static-html',
+  target: 'react-vite',
+  uiKit: 'react-base',
   theme: 'brand-blue',
+  designSystem: 'eastern',
   fontScale: 'md',
+  skillPolicy: {
+    namespace: 'ceair',
+    publisher: 'rendering-ceair',
+    ontologyFile: 'ceair.yaml',
+  },
   agentDir: '.pi/agent',
   workspaceRoot: '.rendering/projects',
   keepWorkspace: true,
   maxRepairRounds: 2,
 
-  // 模型仓库：专家用 alias 选
+  // 模型仓库：专家用 alias 选。核心 registry 不内置任何厂商或网关默认值。
   models: [
     {
-      alias: 'qwen',
+      alias: 'deepseek',
       provider: 'llab',
       providerName: 'LLab Gateway',
       baseUrl: 'http://127.0.0.1:8084/v1',
       api: 'openai-completions',
-      modelId: 'luban/Qwen3.8-27B',
-      contextWindow: 262144,
+      modelId: 'llab-rl/DeepSeek-V4.1-Flash',
+      contextWindow: 1048576,
       // 整页 HTML 动辄上万 token；思考还会再占一份，8k 必然被截断
-      maxTokens: 32768,
+      maxTokens: 384000,
       reasoning: true,
     },
   ],
@@ -44,7 +51,7 @@ export default defineConfig({
       id: 'ux',
       title: 'UX 结构与流程专家',
       brief: '决定页面结构：目标用户与主任务、信息架构、关键流程与状态、区块顺序与断点取舍',
-      model: 'qwen',
+      model: 'deepseek',
       skills: ['information-architecture', 'user-flow-diagram', 'wireframe-spec'],
       // 设计稿里的页面结构优先读，不靠猜
       designTools: ['figma', 'penpot'],
@@ -55,9 +62,15 @@ export default defineConfig({
       id: 'ui',
       title: 'UI 视觉专家',
       brief: '把结构细化成视觉系统：颜色、字体、间距、组件规格、视觉层级与明暗两套取值',
-      model: 'qwen',
+      model: 'deepseek',
       // theme-factory 提供主题与令牌的组织方式，六个默认色系从这里取方法
-      skills: ['visual-design-foundations', 'layout-grid', 'frontend-design', 'theme-factory'],
+      skills: [
+        'visual-design-foundations',
+        'layout-grid',
+        'frontend-design',
+        'theme-factory',
+        'ceair-web-system',
+      ],
       designTools: ['figma', 'penpot'],
       mcp: [],
     },
@@ -65,17 +78,27 @@ export default defineConfig({
       id: 'page-designer',
       title: '页面实现专家',
       brief: '按设计源生成页面代码：语义结构、设计令牌、多端适配与真实状态',
-      model: 'qwen',
-      skills: ['web-artifacts-builder', 'frontend-design', 'web-component-design'],
+      model: 'deepseek',
+      skills: [
+        'web-artifacts-builder',
+        'frontend-design',
+        'web-component-design',
+        'ceair-web-system',
+      ],
       mcp: [],
     },
     {
       id: 'page-checker',
       title: '规范检查专家',
       brief: '对照结构与品牌规范检查交付物：覆盖度、可访问性、代码质量，逐条给出证据',
-      model: 'qwen',
+      model: 'deepseek',
       // 检查要能引用 WCAG 条款与设计系统约定，而不是凭感觉挑毛病
-      skills: ['webapp-testing', 'accessibility-compliance', 'design-system-patterns'],
+      skills: [
+        'webapp-testing',
+        'accessibility-compliance',
+        'design-system-patterns',
+        'ceair-web-system',
+      ],
       designTools: ['figma', 'penpot'],
       mcp: [],
     },

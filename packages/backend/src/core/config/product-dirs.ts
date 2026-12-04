@@ -13,7 +13,7 @@ export const PRODUCT_DIRS = {
 	designSystems: "config/design-systems",
 	/** Delivery templates: starting points with real structure, not blank files. */
 	templates: "config/design-templates",
-	/** Checkable standards, one JSON pack per standard (`eastern-it.json`). */
+	/** Checkable standards, one JSON pack per standard. */
 	standards: "config/standards",
 	/** Routing and matching policies: customer decisions kept out of the code. */
 	policies: "config/policies",

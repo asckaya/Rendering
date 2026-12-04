@@ -25,6 +25,7 @@ import type { StepContext } from "../../core/run/workflow-step.ts";
 import { renderRequirements } from "../../core/run/workspace-files.ts";
 import { buildArtifacts } from "./artifacts.ts";
 import { pageChecks } from "./checks.ts";
+import { PAGE_AMENDMENT_POLICY, PAGE_DEFAULT_SCOPE } from "./policy.ts";
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
 import type { Stage } from "./prompts.ts";
 import { createRoleRequests } from "./role-requests.ts";
@@ -69,9 +70,10 @@ export function pageWorkflow(
 	let designSystemPromise: Promise<DesignSystem | undefined> | undefined;
 	let designSystemCache: DesignSystem | undefined;
 	const designSystemOf = async (): Promise<DesignSystem | undefined> => {
+		if (!options.designSystem) return undefined;
 		designSystemPromise ??= loadDesignSystem(
 			designSystemRoot,
-			options.designSystem ?? "eastern",
+			options.designSystem,
 		);
 		designSystemCache = await designSystemPromise;
 		return designSystemCache;
@@ -124,6 +126,7 @@ export function pageWorkflow(
 				state.effectiveTokens ?? execution.getTokens(),
 			),
 			...(state.artifactDir ? { directory: state.artifactDir } : {}),
+			...(state.previewEntry ? { entry: state.previewEntry } : {}),
 		}),
 		...(options.spec?.concurrency === undefined
 			? {}
@@ -205,7 +208,10 @@ export function pageWorkflow(
 					},
 				}),
 		async amend(ctx, answers) {
-			if (answers.decision?.trim() === "继续修复") {
+			if (
+				answers.decision !== undefined &&
+				PAGE_AMENDMENT_POLICY.repairActions.includes(answers.decision.trim())
+			) {
 				ctx.state.manualRepair = true;
 				ctx.state.repairRevision = (ctx.state.repairRevision ?? 0) + 1;
 				return;
@@ -216,16 +222,12 @@ export function pageWorkflow(
 					`人工修改：${answers.notes.trim()}`,
 				];
 			if (ctx.state.route) {
-				const stages: Record<string, Stage> = {
-					业务: "business",
-					品牌: "brand",
-					结构: "ux",
-					视觉: "ui",
-					页面代码: "implement",
-				};
-				const selected = (answers.scope ?? "结构")
+				const selected = (answers.scope ?? PAGE_DEFAULT_SCOPE)
 					.split("\n")
-					.flatMap((name) => (stages[name] ? [stages[name]] : []));
+					.flatMap((name) => {
+						const stage = PAGE_AMENDMENT_POLICY.scope[name];
+						return stage ? [stage as Stage] : [];
+					});
 				ctx.state.route = {
 					...ctx.state.route,
 					mode: "modify",
@@ -338,6 +340,7 @@ export function pageWorkflow(
 							item.id === "review" &&
 							["inspect", "research"].includes(ctxMode(state))
 						) &&
+						!(item.id === "refine" && state.manualRepair) &&
 						!wants(state, item.id as Stage)
 					)
 						return "任务计划未选择此专家阶段";

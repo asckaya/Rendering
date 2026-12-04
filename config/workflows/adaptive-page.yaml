@@ -1,3 +1,4 @@
+plugin: page
 id: adaptive-page
 title: 自适应协作（人工确认）
 engine: langgraph
@@ -113,6 +114,16 @@ steps:
     kind: internal
     dependsOn:
       - ui
+  - id: scaffold
+    title: 准备工程
+    kind: internal
+    dependsOn:
+      - spec
+  - id: install
+    title: 安装依赖
+    kind: internal
+    dependsOn:
+      - scaffold
   - id: implement
     title: 生成页面代码
     kind: agent
@@ -129,28 +140,24 @@ steps:
       - design/ui.md
       - design/spec.json
     write:
-      - dist/index.html
+      - dist
+      - src
     instructions:
       - 先读设计文档，再动手。
       - 文件较长时分段写，不要试图一次写完。
     dependsOn:
-      - spec
+      - install
   - id: rework
     title: 按意见返工局部
     kind: agent
     role: page-designer
     dependsOn:
       - implement
-  - id: scaffold
-    title: 准备工程
-    kind: internal
-    dependsOn:
-      - rework
   - id: build
     title: 构建
     kind: internal
     dependsOn:
-      - scaffold
+      - rework
   - id: compose
     title: 合成页面
     kind: internal

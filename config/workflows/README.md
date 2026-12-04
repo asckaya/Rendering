@@ -6,6 +6,7 @@ One YAML file per expert team. Editing these files changes orchestration without
 
 | Field | Effect |
 | --- | --- |
+| `plugin` | registered executor, default `page`; an unknown id fails at run start |
 | `engine: langgraph` | use a checkpointed graph while keeping pi as the expert runtime |
 | `steps[].dependsOn` / `read` / `write` | prerequisite nodes and resource dependencies |
 | `steps[].retrySafe` | explicit idempotence eligibility for automatic retries |
@@ -90,3 +91,13 @@ flowchart TD
 ### 返工复用与定向复核
 
 返工按页面、源码和资源的内容指纹判断是否发生实际变化。只有设计交接或协作记录变更时不重复构建、浏览器检查和模型复核；保留上一轮真实检查结果并停止空转。设计与实现问题同时存在时，先修订对应设计文档，再由实现专家一次性落实，避免同轮重复调用。模型复核只检查本轮问题及相邻回归，未涉及且需人工确认的问题继续保留。修复结果按负责人分别记录。专家实际写入的完整设计文件不会被最终聊天摘要覆盖。
+
+
+## Runtime registration
+
+`plugin` names an executor in `packages/backend/src/workflows/registry.ts`. The registry only
+knows ids and a narrow build context; it does not import page, CEAir or artifact names. A new
+workflow adds a plugin and registers it, rather than adding another branch to `run-execution.ts`.
+The bundled `page` plugin still owns its page steps, roles and `page.html` contract; those names
+are not requirements of the engine or of the question service. `code-revision` is a second
+registered plugin and is selected by the runner instead of a `revision ? ... : ...` branch.

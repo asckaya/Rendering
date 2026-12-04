@@ -1,8 +1,20 @@
+import {
+	access,
+	mkdir,
+	mkdtemp,
+	readFile,
+	rm,
+	writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { composeDesignerPrompt } from "../src/core/agents/prompts/designer.ts";
+import type { ExpertConfig } from "../src/core/config/expert-config.ts";
 import {
+	designSystemContext,
 	designSystemCss,
+	listDesignSystemCatalog,
 	listDesignSystems,
 	loadDesignSystem,
 	mergeDesignTokens,
@@ -14,6 +26,9 @@ import {
 	parseTemplateSource,
 	pickTemplate,
 } from "../src/core/design/templates.ts";
+import { parseWorkflowSpec } from "../src/core/run/workflow-spec.ts";
+import { loadSkills } from "../src/core/skills/skill-registry.ts";
+import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
 
 const ROOT = workspaceRoot();
@@ -27,6 +42,235 @@ describe("design-system package", () => {
 		expect(system?.name).toContain("东航");
 		expect(system?.doc).toContain("禁用");
 		expect(system?.tokens.color?.["brand-primary"]).toBe("#0b318f");
+	});
+
+	it("keeps the component index on disk and lists it for on-demand reading", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "config/design-systems"),
+			"eastern",
+		);
+		expect(system?.references?.map((reference) => reference.path)).toEqual([
+			"assets/manifest.json",
+			"knowledge/rules.json",
+		]);
+		expect(system?.catalog?.map((entry) => entry.path)).toEqual([
+			"components/index.json",
+			"components/tokens.json",
+		]);
+
+		const context = system ? designSystemContext(system, "page-designer") : "";
+		// A one-line index is allowed; the component contracts must not be pasted into every prompt.
+		expect(context).toContain("可用资料");
+		expect(context).toContain("components/index.json");
+		expect(context).toContain(".ui-demo__stage");
+		expect(context).toContain('"brand-primary": "#0b318f"');
+		expect(context).not.toContain('"anatomy"');
+	});
+
+	it("only gives a role the catalog files the package opens to it", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "config/design-systems"),
+			"eastern",
+		);
+		expect(system).toBeDefined();
+		if (system === undefined) return;
+
+		const ux = designSystemContext(system, "ux");
+		expect(ux).not.toContain("components/index.json");
+		expect(ux).toContain("东航品牌");
+
+		const ui = designSystemContext(system, "ui");
+		expect(ui).toContain(join(system.dir, "components/index.json"));
+		expect(ui).toContain("读取方式：先读 usage");
+		expect(ui).toContain(join(system.dir, "components/tokens.json"));
+	});
+
+	it("gives the implementer the catalog path and the demo reuse rule", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "config/design-systems"),
+			"eastern",
+		);
+		expect(system).toBeDefined();
+		if (system === undefined) return;
+		const skills = await loadSkills(join(ROOT, "config/skills"));
+		const expert: ExpertConfig = {
+			id: "page-designer",
+			title: "页面实现专家",
+			brief: "实现页面",
+			model: "deepseek",
+			skills: ["ceair-web-system"],
+			mcp: [],
+			designTools: [],
+		};
+		const request = createRoleRequests({
+			spec: parseWorkflowSpec(
+				[
+					"id: component-catalog",
+					"title: 组件目录",
+					"steps:",
+					"  - { id: implement, title: 页面实现, kind: agent, role: page-designer }",
+				].join("\n"),
+			),
+			experts: [expert],
+			skills,
+			designSystem: "eastern",
+		}).prepare(
+			"implement",
+			{ role: "page-designer", prompt: "做一个东航首页" },
+			system,
+		);
+		expect(request.prompt).toContain(join(system.dir, "components/index.json"));
+		expect(request.prompt).toContain(".ui-demo__stage");
+		expect(request.prompt).not.toContain('"anatomy"');
+	});
+
+	it("hides a brand-scoped skill when another design system is active", async () => {
+		const skills = await loadSkills(join(ROOT, "config/skills"));
+		const expert: ExpertConfig = {
+			id: "page-designer",
+			title: "页面实现专家",
+			brief: "实现页面",
+			skills: ["ceair-web-system", "frontend-design"],
+			mcp: [],
+		};
+		const spec = parseWorkflowSpec(
+			[
+				"id: scoped-skill",
+				"title: 技能作用域",
+				"steps:",
+				"  - { id: implement, title: 页面实现, kind: agent, role: page-designer }",
+			].join("\n"),
+		);
+		const prompt = (designSystem?: string) =>
+			createRoleRequests({
+				spec,
+				experts: [expert],
+				skills,
+				...(designSystem === undefined ? {} : { designSystem }),
+			}).prepare("implement", {
+				role: "page-designer",
+				prompt: "做一个页面",
+			}).prompt;
+
+		const eastern = prompt("eastern");
+		expect(eastern).toContain("# 技能：ceair-web-system");
+		expect(eastern).toContain("# 技能：frontend-design");
+
+		const other = prompt("other");
+		expect(other).not.toContain("# 技能：ceair-web-system");
+		expect(other).toContain("# 技能：frontend-design");
+
+		const none = prompt();
+		expect(none).not.toContain("# 技能：ceair-web-system");
+	});
+
+	it("publishes runnable component demos", async () => {
+		const dir = join(ROOT, "config/design-systems/eastern/components");
+		const catalog = JSON.parse(
+			await readFile(join(dir, "index.json"), "utf8"),
+		) as {
+			usage: { entry: string; markup: string; reuse: string; visual: string };
+			components: {
+				id: string;
+				demo: string;
+				files: { markup: string; css: string; js?: string };
+			}[];
+			compositions: { id: string; demo: string }[];
+		};
+		expect(catalog.usage.entry).toContain("本文件");
+		expect(catalog.usage.markup).toContain(".ui-demo__stage");
+		expect(catalog.usage.reuse).toContain("media-card");
+		expect(catalog.usage.visual).toContain("VISUAL.md");
+		expect(catalog.components).toHaveLength(12);
+		expect(
+			new Set(catalog.components.map((component) => component.id)).size,
+		).toBe(12);
+		for (const component of catalog.components) {
+			for (const path of [
+				component.demo,
+				component.files.markup,
+				component.files.css,
+				...(component.files.js ? [component.files.js] : []),
+			]) {
+				await expect(access(join(dir, path))).resolves.toBeUndefined();
+			}
+		}
+		await expect(access(join(dir, "VISUAL.md"))).resolves.toBeUndefined();
+		const mediaCard = await readFile(join(dir, "12-media-card.html"), "utf8");
+		expect(mediaCard).toContain('data-component="media-card"');
+		const dateRange = await readFile(join(dir, "01-date-range.html"), "utf8");
+		expect(dateRange).toContain('class="ui-demo__stage"');
+		expect(catalog.compositions.map((composition) => composition.demo)).toEqual(
+			["search-panel.html"],
+		);
+		await expect(
+			access(join(dir, "search-panel.html")),
+		).resolves.toBeUndefined();
+	});
+
+	it("opens a package without a component catalog to every role", async () => {
+		const root = await mkdtemp(join(tmpdir(), "rendering-plain-system-"));
+		const dir = join(root, "plain");
+		try {
+			await mkdir(dir);
+			await writeFile(join(dir, "DESIGN.md"), "# 纯规范\n\n只用 token。\n");
+			await writeFile(
+				join(dir, "tokens.json"),
+				JSON.stringify({ name: "纯规范", color: { ink: "#111111" } }),
+			);
+			const system = await loadDesignSystem(root, "plain");
+			expect(system).toBeDefined();
+			if (!system) return;
+			expect(designSystemContext(system, "page-designer")).not.toContain(
+				"## 可用资料",
+			);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("honours a package manifest instead of injecting every reference", async () => {
+		const root = await mkdtemp(join(tmpdir(), "rendering-design-"));
+		try {
+			await writeFile(join(root, "DESIGN.md"), "# 测试设计系统");
+			await writeFile(join(root, "tokens.json"), "{}");
+			await writeFile(
+				join(root, "references.json"),
+				JSON.stringify({
+					inject: ["brand.md"],
+					catalog: [
+						{
+							path: "pages/spec.md",
+							summary: "只在需要时查",
+							audience: ["page-designer"],
+						},
+					],
+				}),
+			);
+			await mkdir(join(root, "pages"), { recursive: true });
+			await writeFile(join(root, "brand.md"), "品牌事实");
+			await writeFile(join(root, "pages/spec.md"), "页面细节正文");
+
+			const system = await loadDesignSystem(root, ".");
+			expect(system?.references).toEqual([
+				{ path: "brand.md", content: "品牌事实" },
+			]);
+			expect(system?.catalog).toEqual([
+				{
+					path: "pages/spec.md",
+					summary: "只在需要时查",
+					audience: ["page-designer"],
+				},
+			]);
+
+			const context = system
+				? designSystemContext(system, "page-designer")
+				: "";
+			expect(context).toContain("品牌事实");
+			expect(context).not.toContain("页面细节正文");
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
 	});
 
 	it("renders CSS variables", async () => {
@@ -69,6 +313,9 @@ describe("design-system package", () => {
 		expect(
 			await listDesignSystems(join(ROOT, "config/design-systems")),
 		).toContain("eastern");
+		expect(
+			await listDesignSystemCatalog(join(ROOT, "config/design-systems")),
+		).toContainEqual({ id: "eastern", title: "东航品牌" });
 	});
 });
 
@@ -107,6 +354,7 @@ describe("three-layer prompt assembly", () => {
 
 		const prompt = composeDesignerPrompt({
 			designSystem: system,
+			designSystemAudience: "page-designer",
 			template,
 			brief: "做一个航旅首页",
 		});
@@ -118,6 +366,8 @@ describe("three-layer prompt assembly", () => {
 		// The anti-slop discipline must really be there
 		expect(prompt).toContain("占位");
 		expect(prompt).toContain("data-ui-id");
+		expect(prompt).toContain("components/index.json");
+		expect(prompt).toContain(".ui-demo__stage");
 	});
 
 	it("a usable prompt exists even without a design system or template", () => {

@@ -11,6 +11,7 @@ import {
 } from "../core/config/expert-profile.ts";
 import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
+import { listDesignSystemCatalog } from "../core/design/design-system.ts";
 import { THEMES } from "../core/design/design-tokens.ts";
 import {
 	DESIGN_PROVIDERS,
@@ -24,13 +25,17 @@ import {
 	loadWorkflowSpecs,
 	type WorkflowSpec,
 } from "../core/run/workflow-spec.ts";
-import { loadSkillRoots } from "../core/skills/skill-registry.ts";
+import {
+	loadSkillRoots,
+	skillDesignSystems,
+} from "../core/skills/skill-registry.ts";
 import { pageWorkflow } from "../workflows/page/index.ts";
 import type { Rendering } from "./rendering-service.ts";
 
 const settingsSchema = fileConfigSchema
 	.omit({
 		database: true,
+		skillPolicy: true,
 		agentDir: true,
 		workspaceRoot: true,
 		outDir: true,
@@ -56,6 +61,7 @@ function fields(rendering: Rendering): EditableSettings {
 	const config = rendering.configuration();
 	const {
 		database: _database,
+		skillPolicy: _skillPolicy,
 		agentDir: _agentDir,
 		workspaceRoot: _workspaceRoot,
 		outDir: _outDir,
@@ -130,7 +136,7 @@ export function createSettingsService(rendering: Rendering) {
 		const config = rendering.configuration();
 		const settings = fields(rendering);
 		const [designSystems, templates, workflows] = await Promise.all([
-			directories(join(config.rootDir, PRODUCT_DIRS.designSystems)),
+			listDesignSystemCatalog(join(config.rootDir, PRODUCT_DIRS.designSystems)),
 			directories(join(config.rootDir, PRODUCT_DIRS.templates)),
 			loadWorkflowSpecs(config.workflowDir),
 		]);
@@ -150,7 +156,7 @@ export function createSettingsService(rendering: Rendering) {
 				.map(([key]) => key),
 			credentials: [
 				...new Set([
-					...config.models.map((model) => model.provider),
+					...(config.models ?? []).map((model) => model.provider),
 					...DESIGN_PROVIDERS.map((provider) => `design:${provider.id}`),
 				]),
 			].map((provider) => ({
@@ -162,6 +168,7 @@ export function createSettingsService(rendering: Rendering) {
 				skills: rendering.skills.map((skill) => ({
 					name: skill.meta.name,
 					description: skill.meta.description,
+					designSystems: skillDesignSystems(skill),
 				})),
 				builtinSkillRoot: join(config.rootDir, PRODUCT_DIRS.builtinSkills),
 				tools: [
@@ -260,7 +267,12 @@ export function createSettingsService(rendering: Rendering) {
 						);
 				if (!before.catalog.targets.some((item) => item.id === settings.target))
 					throw new SettingsError("未知的交付目标");
-				if (!before.catalog.designSystems.includes(settings.designSystem))
+				if (
+					settings.designSystem &&
+					!before.catalog.designSystems.some(
+						(item) => item.id === settings.designSystem,
+					)
+				)
 					throw new SettingsError("设计系统不存在");
 				if (
 					settings.template &&
@@ -432,7 +444,9 @@ export function createSettingsService(rendering: Rendering) {
 			const config = rendering.configuration();
 			if (
 				typeof body.provider !== "string" ||
-				(!config.models.some((model) => model.provider === body.provider) &&
+				(!(config.models ?? []).some(
+					(model) => model.provider === body.provider,
+				) &&
 					!DESIGN_PROVIDERS.some(
 						(provider) => `design:${provider.id}` === body.provider,
 					))

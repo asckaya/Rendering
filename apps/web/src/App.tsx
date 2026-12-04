@@ -81,7 +81,7 @@ export function App() {
   const [preview, setPreview] = useState(
     () => new URLSearchParams(location.search).get('demo') === '1',
   );
-  const [activeArtifact, setActiveArtifact] = useState('page.html');
+  const [activeArtifact, setActiveArtifact] = useState('');
   const surface = useSurface();
   const page = surface.page === 'run' ? null : surface.page;
   const [theme, setTheme] = useState<Theme>(() => readPreference('theme', 'dark'));
@@ -216,7 +216,7 @@ export function App() {
     setDemo(true);
     select(demoRun.record.id);
     setProject(demoRun.record.project);
-    setActiveArtifact('page.html');
+    setActiveArtifact('');
     setPreview(true);
   }
   async function send() {

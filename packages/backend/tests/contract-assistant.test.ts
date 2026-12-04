@@ -110,7 +110,15 @@ async function fixture() {
 		...(await loadConfig({
 			root,
 			cwd: root,
-			values: { skillRoots: ["config/skills"], experts: [] },
+			values: {
+				skillRoots: ["config/skills"],
+				experts: [],
+				skillPolicy: {
+					namespace: "ceair",
+					publisher: "rendering-ceair",
+					ontologyFile: "ceair.yaml",
+				},
+			},
 		})),
 		runtime,
 	};

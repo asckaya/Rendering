@@ -18,6 +18,15 @@ const modelSchema = z.object({
 	reasoning: z.boolean().optional(),
 });
 
+const skillPolicySchema = z.object({
+	/** Prefix for newly created product skills; empty disables the prefix rule. */
+	namespace: z.string().default(""),
+	/** Publisher marker written on product skills; empty means no product namespace. */
+	publisher: z.string().default(""),
+	/** Ontology file below config/ontology; empty disables ontology binding. */
+	ontologyFile: z.string().default(""),
+});
+
 const expertSchema = z.object({
 	id: z
 		.string()
@@ -82,7 +91,7 @@ export const fileConfigSchema = z.object({
 	/** Colour mode: light / dark / auto (follow the system). */
 	themeMode: z.enum(["light", "dark", "auto"]).default("light"),
 	/** Design-system package id (config/design-systems/<id>), which fixes the brand language. */
-	designSystem: z.string().default("eastern"),
+	designSystem: z.string().default(""),
 	/** Design template id (config/design-templates/<id>); empty picks one from request keywords. */
 	template: z.string().optional(),
 	/** Component library for the implementation stage (antd / element-plus / vant / arkui). */
@@ -92,7 +101,7 @@ export const fileConfigSchema = z.object({
 		.default("low"),
 	/** Theme id; see THEMES in core/design-tokens.ts. */
 	/** Delivery target: static-html | react-vite | vue-vite | arkts */
-	target: z.string().default("static-html"),
+	target: z.string().default("react-vite"),
 	/** Design source: imported Figma Variables / DTCG tokens override built-in theme entries. */
 	designSource: z
 		.object({ kind: z.literal("tokens-json"), path: z.string() })
@@ -101,6 +110,11 @@ export const fileConfigSchema = z.object({
 	/** Font scale step: sm | md | lg. */
 	fontScale: z.enum(["sm", "md", "lg"]).default("md"),
 	tools: z.array(z.string()).optional(),
+	skillPolicy: skillPolicySchema.default({
+		namespace: "",
+		publisher: "",
+		ontologyFile: "",
+	}),
 	models: z.array(modelSchema).optional(),
 	experts: z.array(expertSchema).optional(),
 	rules: z.array(ruleLayerSchema).optional(),
