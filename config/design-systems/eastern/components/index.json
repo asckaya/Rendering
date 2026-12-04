@@ -1,0 +1,368 @@
+{
+  "version": 2,
+  "name": "eastern-web-components",
+  "scope": "旅客端官网与预订流程的 12 个基础组件；每个组件都有可运行 demo、共享样式/行为与契约。",
+  "source": {
+    "package": "东方航空官网组件样式及代码包",
+    "note": "原始 HTML 为 Figma 绝对定位导出，只作测量证据；这里是语义化、响应式的重写。"
+  },
+  "runtime": {
+    "css": "ui.css",
+    "js": "ui.js",
+    "tokens": "tokens.json",
+    "note": "原生 HTML/CSS/JS，无构建步骤。单文件交付时把页面用到的 ui.css 规则与 ui.js 初始化内联；图标按语义重绘，不复制导出 SVG。"
+  },
+  "components": [
+    {
+      "id": "date-range",
+      "number": "02",
+      "name": "往返程日期区间",
+      "sourceNumber": "001",
+      "role": "选择出发与返回日期，并在日期格上展示当日最低价。",
+      "anatomy": [
+        "双月标题",
+        "星期行",
+        "日期格 + 价格",
+        "区间高亮",
+        "端点",
+        "今天",
+        "回到今天",
+        "单程切换",
+        "确认"
+      ],
+      "states": ["未选", "已选出发", "已选区间", "悬停预览", "不可用", "今天", "价格缺失"],
+      "keyboard": "方向键移动一天，PageUp/PageDown 换月，Home/End 周首周末，Enter/Space 选择，Esc 关闭。",
+      "rules": [
+        "第二次选择早于第一次时交换并提示。",
+        "区间用浅蓝底，端点用蓝底白字；不只靠颜色区分。",
+        "用 aria-live 播报已选区间与天数。"
+      ],
+      "demo": "01-date-range.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "01-date-range.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "year-month-picker",
+      "number": "03",
+      "name": "年份与月份选择",
+      "sourceNumber": "002",
+      "role": "日历的二级视图，快速跳转到远月。",
+      "anatomy": ["年份切换", "12 个月网格", "本月标签", "当前选择"],
+      "states": ["当前年", "其他年", "本月", "已选月", "禁用月"],
+      "keyboard": "方向键在月份网格移动，Enter/Space 选择，Esc 返回日历。",
+      "rules": [
+        "本月标签只在当前月出现。",
+        "切换年份不重置已选月份，除非该月不可用。",
+        "不是独立弹窗，不抢日历的焦点上下文。"
+      ],
+      "demo": "02-year-month-picker.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "02-year-month-picker.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "city-suggestions",
+      "number": "04",
+      "name": "城市搜索结果",
+      "sourceNumber": "003",
+      "role": "输入城市、机场或三字码时给出建议；结果行同时展示类型、距离与三字码。",
+      "anatomy": [
+        "搜索词",
+        "地区切换",
+        "城市行",
+        "机场行",
+        "距离",
+        "三字码",
+        "结果数量",
+        "无结果说明"
+      ],
+      "states": ["输入中", "有结果", "无结果", "国内", "国际地区"],
+      "keyboard": "Tab 进入输入框；结果行是按钮，Enter 选择；Esc 不清空输入，保持可继续修改。",
+      "rules": [
+        "结果按同一搜索词过滤城市与机场，不维护两套数据。",
+        "距离单位统一 km，保留一位小数。",
+        "无结果时给出可操作示例，不显示空白。"
+      ],
+      "demo": "03-city-suggestions.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "03-city-suggestions.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "city-picker",
+      "number": "05",
+      "name": "国内 / 国际城市选择",
+      "sourceNumber": "004",
+      "role": "完整的出发/到达城市选择面板。",
+      "anatomy": ["搜索", "国内/国际 tab", "热门城市", "字母索引", "城市网格", "当前选择"],
+      "states": ["国内", "国际", "热门", "字母筛选", "搜索过滤", "无结果"],
+      "keyboard": "Tab 进入搜索，方向键在网格移动，字母索引可用 Enter 跳转。",
+      "rules": [
+        "热门城市与字母列表是同一数据的两种入口，不维护两套。",
+        "国际地区按区域分组，不混用国内字母索引。",
+        "选中后焦点回到触发字段。"
+      ],
+      "demo": "04-city-picker.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "04-city-picker.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "low-fare-calendar",
+      "number": "06",
+      "name": "七天低价日历",
+      "sourceNumber": "005",
+      "role": "用 7 天价格矩阵帮助旅客改期。",
+      "anatomy": [
+        "航线",
+        "去程/回程",
+        "前 7 天/后 7 天",
+        "日期格 + 价格",
+        "选中格",
+        "价格免责声明"
+      ],
+      "states": ["默认", "选中", "最低价", "无价格", "不可选"],
+      "keyboard": "左右键在日期间移动，上下键切换去程/回程，Enter 选择。",
+      "rules": [
+        "同一视图只用一种价格强调色。",
+        "必须显示价格会变动的免责声明。",
+        "移动端保持 7 列可读，不压成 3 列。"
+      ],
+      "demo": "05-low-fare-calendar.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "05-low-fare-calendar.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "progress-steps",
+      "number": "07",
+      "name": "预订步骤条",
+      "sourceNumber": "006",
+      "role": "告知旅客在预订流程中的位置。",
+      "anatomy": ["四步节点", "连接线", "完成勾", "当前步", "步骤标签"],
+      "states": ["已完成", "当前", "未开始", "可回退"],
+      "keyboard": "只有已完成步骤可聚焦；当前步用 aria-current=step。",
+      "rules": [
+        "未来步骤不可点击。",
+        "移动端压缩为「第 2 步，共 4 步」+ 进度条，不换行。",
+        "完成态用勾 + 深蓝，不只变色。"
+      ],
+      "demo": "06-progress-steps.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "06-progress-steps.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "fare-conditions",
+      "number": "08",
+      "name": "价格条件",
+      "sourceNumber": "007",
+      "role": "解释运价的退改签、行李与里程规则。",
+      "anatomy": [
+        "运价标题",
+        "三个 tab",
+        "成人/婴儿切换",
+        "航线时间轴",
+        "收费矩阵",
+        "总价",
+        "确认"
+      ],
+      "states": ["价格条件", "行李标准", "里程累积", "成人", "婴儿"],
+      "keyboard": "tab 用方向键切换；表格可滚动并可聚焦；Esc 关闭。",
+      "rules": [
+        "收费矩阵用语义 table，不用 div 拼格子。",
+        "时间区间与收费必须成对出现。",
+        "确认前不伪造成功。"
+      ],
+      "demo": "07-fare-conditions.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "07-fare-conditions.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "fare-products",
+      "number": "09",
+      "name": "优享产品选择",
+      "sourceNumber": "008",
+      "role": "在基础舱位之外选择学生惠、长者特惠、医护专享等附加产品；整卡单选，总价同步。",
+      "anatomy": ["产品卡", "radio", "选中勾", "产品名", "价格", "退改摘要", "适用条件", "总价"],
+      "states": ["未选", "已选", "售罄", "认证限制"],
+      "keyboard": "整卡是 label + radio；方向键在组内切换，选购按钮独立。",
+      "rules": [
+        "整卡可点但只能选一个。",
+        "价格与退改摘要必须同时可见。",
+        "认证限制要说明，不伪装成人人可买。"
+      ],
+      "demo": "08-fare-products.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "08-fare-products.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    },
+    {
+      "id": "cabin-product",
+      "number": "09",
+      "name": "舱选产品",
+      "sourceNumber": "009",
+      "role": "展示舱位名称、余票状态、权益、含税参考价与选购入口。",
+      "anatomy": ["舱位名称", "余票状态", "含税价", "权益标签", "权益列表", "选购"],
+      "states": ["有座", "紧张", "售罄", "权益礼包"],
+      "keyboard": "选购是独立按钮；权益列表是普通列表，不需要额外键盘模式。",
+      "rules": [
+        "含税价必须注明“起”和“参考”。",
+        "金色只用于臻享类标签，面积不超过卡片 20%。",
+        "选购只记录演示选择，不锁价、不出票。"
+      ],
+      "demo": "09-cabin-product.html",
+      "files": {
+        "markup": "09-cabin-product.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"],
+      "status": "implemented-demo"
+    },
+    {
+      "id": "media-card",
+      "number": "012",
+      "name": "内容媒体卡",
+      "sourceNumber": "内容区通用",
+      "role": "目的地、酒店、商城共用的内容卡；媒体区必须由图片、插画或 CSS 图形填满，文字压在遮罩上或放在卡内。",
+      "anatomy": ["媒体区 4:3", "底部遮罩", "角标", "眉题", "标题", "辅助信息", "价格", "动作"],
+      "states": ["图片", "插画/CSS 图形", "白底信息区", "悬停/聚焦", "窄屏单列"],
+      "keyboard": "整卡只有一个主链接或按钮；不要在卡内再套一层可点击区域。",
+      "rules": [
+        "媒体必须是图片、插画或 CSS 图形；禁止 16:9 空矩形加单个线性图标。",
+        "同一区块的媒体比例一致；压字必须加底部渐变遮罩。",
+        "一卡只承担一个信息单元，价格与动作在同一条基线。",
+        "至少提供 overlay 与 split 两种变体，避免全页同一张卡。"
+      ],
+      "demo": "12-media-card.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "12-media-card.html",
+        "css": "ui.css"
+      },
+      "dependencies": ["ui.css"]
+    },
+    {
+      "id": "quick-links",
+      "number": "010",
+      "name": "首页快捷入口",
+      "sourceNumber": "官网首页",
+      "role": "搜索卡下方的八项常用服务入口，承接已购客票、值机、酒店和商城等第二任务。",
+      "anatomy": ["八项入口", "线性图标", "主标签", "辅助说明"],
+      "states": ["默认", "悬停/聚焦", "窄屏 4 列", "手机 2 列"],
+      "keyboard": "按 DOM 顺序 Tab 移动，Enter 激活；每项有独立可读名称。",
+      "rules": [
+        "入口名称用旅客语言，不用内部系统名。",
+        "图标只作辅助，文字必须保留。",
+        "没有真实链接时用演示锚点，不伪造外部跳转。"
+      ],
+      "demo": "10-quick-links.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "10-quick-links.html",
+        "css": "ui.css"
+      },
+      "dependencies": ["ui.css"]
+    },
+    {
+      "id": "service-notice",
+      "number": "011",
+      "name": "服务提示横幅",
+      "sourceNumber": "官网首页",
+      "role": "全宽蓝色提示条，用于防诈骗、系统维护等需要强提醒的服务通知。",
+      "anatomy": ["提示眉题", "标题", "说明", "详情链接", "关闭按钮", "装饰图形"],
+      "states": ["默认", "已关闭", "窄屏隐藏说明"],
+      "keyboard": "关闭按钮可 Tab 聚焦，Enter/Space 关闭；关闭后不抢焦点。",
+      "rules": [
+        "关闭只隐藏本条提示，不影响搜索和内容区。",
+        "文案必须说明官方渠道，不制造恐慌。",
+        "装饰图形 aria-hidden。"
+      ],
+      "demo": "11-service-notice.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "11-service-notice.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js"]
+    }
+  ],
+  "compositions": [
+    {
+      "id": "search-panel",
+      "number": "01+",
+      "name": "航班搜索面板",
+      "sourceNumber": "001 / 004 / 002",
+      "role": "由日期区间、城市选择与表单状态组合而成；不计入 001–011 的基础组件。",
+      "anatomy": [
+        "三 tab 切换",
+        "行程类型单选",
+        "出发地",
+        "交换按钮",
+        "目的地",
+        "日期",
+        "积分开关",
+        "主 CTA"
+      ],
+      "states": ["未提交", "校验失败", "加载", "已提交摘要", "积分模式"],
+      "keyboard": "Tab 顺序为 tab → 行程类型 → 出发 → 交换 → 到达 → 日期 → 积分 → 搜索；Esc 关闭浮层并回到触发字段。",
+      "rules": [
+        "城市与日期必须打开对应选择器，不用自由文本假装选择。",
+        "往返显示返回日期；单程隐藏但保持布局稳定。",
+        "错误聚焦第一个无效字段并说明原因。"
+      ],
+      "demo": "search-panel.html",
+      "status": "implemented-demo",
+      "files": {
+        "markup": "search-panel.html",
+        "css": "ui.css",
+        "js": "ui.js"
+      },
+      "dependencies": ["ui.css", "ui.js", "01-date-range.html", "04-city-picker.html"]
+    }
+  ],
+  "usage": {
+    "entry": "先读本文件；实现时再读所选组件的 demo。",
+    "markup": "复制 demo 中 .ui-demo__stage 内的组件结构；不要复制 .ui-demo 外壳或 header。",
+    "behavior": "按需读 ui.js 的 setup 函数；只保留页面用到的初始化。",
+    "contract": "anatomy / states / keyboard / rules 是验收条件；布局可以重排，状态语义不能删。",
+    "reuse": "有匹配组件或 composition 时必须复用其 markup 与行为，不得另写一套同名交互；首页搜索使用 search-panel，快捷入口使用 quick-links，服务提示使用 service-notice，目的地/酒店/商城内容卡使用 media-card。",
+    "visual": "内容卡与版式先读 VISUAL.md；它规定完成度，不是页面模板。"
+  }
+}

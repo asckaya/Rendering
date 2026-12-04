@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>001 往返程日期区间 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">001 · Calendar</p>
+    <h1>往返程日期区间</h1>
+    <p class="ui-demo__lead">双月并排，日期格带当日低价；第一次点出发，第二次点返回，第二次早于第一次时自动交换。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-cal-demo" data-calendar-demo data-start="2026-12-04" data-end="2026-12-08"></div>
+                <p class="cw-demo__note">演示日期与价格均为示意；方向键移动、PageUp/PageDown 换月、Enter 选择。</p>
+
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

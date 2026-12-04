@@ -2,6 +2,7 @@
 name: ceair-finance-demo
 description: 东航内部财务页面的模拟业务分析：预算收支、贷款试算、方案对比和历史口径；用于财务示例需求与 UX 交接，不代表企业正式财务制度。
 metadata:
+  design-systems: "eastern"
   version: "1.0.0"
   publisher: "rendering-ceair"
   authority: "开发团队实施规范；VIS 引用以企业原文为准"

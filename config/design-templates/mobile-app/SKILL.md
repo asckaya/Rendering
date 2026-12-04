@@ -32,4 +32,4 @@ craft: [state-coverage, accessibility-baseline, touch-targets]
 ## 结构要求
 
 - 用 `<header>` `<main>` `<nav>`；底部标签栏是 `<nav>` 里的列表
-- 每个区块与重复卡片带 `data-ui-id`
+- 区块与重复卡片用语义标签；构建期会按规则补 `data-ui-id`，不要手写。

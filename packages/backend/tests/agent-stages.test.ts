@@ -49,12 +49,20 @@ async function stageRun(stage: string, reply = "# 产出\n\n阶段内容") {
 	};
 	const workspace = await mkdtemp(join(tmpdir(), "rendering-stage-"));
 	folders.push(workspace);
-	await runWorkflow(pageWorkflow({ spec, experts: config.experts, skills }), {
-		input: "做一个航旅首页",
-		runtime,
-		rules: [],
-		workspace,
-	});
+	await runWorkflow(
+		pageWorkflow({
+			spec,
+			experts: config.experts,
+			skills,
+			designSystem: "eastern",
+		}),
+		{
+			input: "做一个航旅首页",
+			runtime,
+			rules: [],
+			workspace,
+		},
+	);
 	return { calls, config, workspace };
 }
 
@@ -124,12 +132,20 @@ describe("every expert runs on its own", () => {
 		const workspace = await mkdtemp(join(tmpdir(), "rendering-review-"));
 		folders.push(workspace);
 
-		await runWorkflow(pageWorkflow({ spec, experts: config.experts, skills }), {
-			input: "复核",
-			runtime,
-			rules: [],
-			workspace,
-		});
+		await runWorkflow(
+			pageWorkflow({
+				spec,
+				experts: config.experts,
+				skills,
+				designSystem: "eastern",
+			}),
+			{
+				input: "复核",
+				runtime,
+				rules: [],
+				workspace,
+			},
+		);
 
 		const review = calls.find((call) => call.role === "page-checker");
 		expect(review?.prompt).toContain("review/review.md");

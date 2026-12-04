@@ -28,7 +28,7 @@ const configSchema = fileConfigSchema
 	.extend({
 		rootDir: z.string(),
 		databasePath: z.string(),
-		models: fileConfigSchema.shape.models.unwrap(),
+		models: fileConfigSchema.shape.models,
 		experts: z.array(
 			fileConfigSchema.shape.experts
 				.unwrap()
@@ -214,7 +214,8 @@ export async function freezeExecution(input: {
 				}
 			: undefined,
 	});
-	materializeModels(frozen.models, join(assetRoot, "models"));
+	if (frozen.models !== undefined)
+		materializeModels(frozen.models, join(assetRoot, "models"));
 	const journal: RunJournal = {
 		version: 1,
 		id,

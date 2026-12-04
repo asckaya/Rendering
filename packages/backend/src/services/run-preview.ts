@@ -16,6 +16,7 @@ export async function stageRunPreview(input: {
 	workspace: string;
 	artifacts: readonly Artifact[];
 	directory?: string;
+	entry?: string;
 }) {
 	const artifacts = [
 		...input.artifacts,
@@ -27,6 +28,7 @@ export async function stageRunPreview(input: {
 		version: 1,
 		runId: input.id,
 		resourceRoot: input.directory ? "app" : "",
+		...(input.entry ? { previewEntry: input.entry } : {}),
 		files: artifacts.map((artifact) => ({
 			name: artifact.name,
 			kind: artifact.kind,

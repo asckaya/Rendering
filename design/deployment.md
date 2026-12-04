@@ -29,6 +29,17 @@ pnpm serve                       # node packages/backend/dist/modes/http/main.mj
 
 日志只记运行生命周期与失败原因，不记 prompt、模型输出和令牌；网关错误、超时、取消分别记 `run interrupted` / `run failed`。
 
+## 浏览器
+
+浏览器检查只需要 Blink 的渲染、布局和 CDP，不需要完整 Chrome 的界面。优先安装 `chrome-headless-shell`，用 `CHROME_HEADLESS_SHELL_PATH` 指向它；没有时回退到本机 Chrome：
+
+```bash
+npx @puppeteer/browsers install chrome-headless-shell@stable
+# 把输出目录里的 chrome-headless-shell 填到 CHROME_HEADLESS_SHELL_PATH
+```
+
+实测同一台机器、同一份浏览器检查：完整 Chrome 约占 893 MB RSS、测试 15.0 s；headless shell 约占 272 MB RSS、测试 3.1 s。折叠屏、横竖屏、截图与 axe 检查都仍由同一套 CDP 代码完成。
+
 ## 环境变量
 
 | 变量 | 作用 |
@@ -37,8 +48,9 @@ pnpm serve                       # node packages/backend/dist/modes/http/main.mj
 | `RENDERING_WORKERS` | worker 数量，默认 `min(4, 核数/2)`；`--workers` 优先 |
 | `RENDERING_WORKER_ID` | 单个 worker 的稳定标识，cluster 自动分配；手动多进程部署时自行指定且不可重复 |
 | `RENDERING_RUNS` | 每个 worker 的并发运行上限（`maxConcurrentRuns`） |
-| `RENDERING_BROWSERS` | 每个 worker 的 Chrome 池上限（`browserConcurrency`） |
 | `RENDERING_IMPECCABLE_BINARY` | 可选，预装的 Impeccable 4.13.0 检测器可执行文件的绝对路径。专家复核前扫描本轮构建的 HTML，把发现交给质量专家核实。未配置或执行失败时，任务记录会说明原因并继续专家复核。 |
+| `RENDERING_BROWSERS` | 每个 worker 的浏览器池上限（`browserConcurrency`） |
+| `CHROME_PATH` / `CHROME_HEADLESS_SHELL_PATH` | 浏览器可执行文件；优先用 `chrome-headless-shell`，没有时回退到本机 Chrome |
 | `RENDERING_DB` / `RENDERING_OUT` | 数据库与工作区位置 |
 | `RENDERING_LOG` | 日志级别 |
 

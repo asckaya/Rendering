@@ -14,6 +14,7 @@ import {
 } from "../../core/design/tools/design-tools.ts";
 import type { StepEvent } from "../../core/run/event-bus.ts";
 import { skillContractContext } from "../../core/skills/skill-contracts.ts";
+import { skillAppliesTo } from "../../core/skills/skill-registry.ts";
 import type { PageWorkflowOptions } from "./options.ts";
 import type { Stage } from "./prompts.ts";
 
@@ -118,7 +119,11 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			...(experts.get(configured?.role ?? role)?.skills ?? []),
 			...(configured?.skills ?? []),
 			...(options.matchedSkills?.(stepId) ?? []),
-		]);
+		]).filter((name) => {
+			const skill = skills.get(name);
+			if (!skill) throw new ExpertConfigurationError(`技能不存在：${name}`);
+			return skillAppliesTo(skill, options.designSystem);
+		});
 	}
 
 	/** Role contract, then skills, then tools, then the stage task. Stage config wins over expert defaults. */
@@ -150,7 +155,9 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			}
 		}
 		const brandContext =
-			member && designSystem ? designSystemContext(designSystem) : undefined;
+			member && designSystem
+				? designSystemContext(designSystem, member.id)
+				: undefined;
 		const sections = [
 			...(options.contracts
 				? [skillContractContext(options.contracts, [...contractNames])]

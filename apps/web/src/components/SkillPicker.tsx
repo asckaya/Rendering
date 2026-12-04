@@ -33,11 +33,13 @@ export function useSkillTitle() {
 
 export function SkillPicker({
   skills,
+  designSystem,
   value,
   onChange,
   label,
 }: {
   skills: readonly SkillInfo[];
+  designSystem?: string;
   value: readonly string[];
   onChange: (value: string[]) => void;
   label?: string;
@@ -48,10 +50,13 @@ export function SkillPicker({
   const id = useId();
   const title = label ?? t('library.picker.label');
   const term = query.trim().toLocaleLowerCase();
-  const choices = skills.filter((skill) =>
-    `${skillTitle(skill.name)} ${skill.name} ${skill.description}`
-      .toLocaleLowerCase()
-      .includes(term),
+  const choices = skills.filter(
+    (skill) =>
+      (skill.designSystems.length === 0 ||
+        (designSystem !== undefined && skill.designSystems.includes(designSystem))) &&
+      `${skillTitle(skill.name)} ${skill.name} ${skill.description}`
+        .toLocaleLowerCase()
+        .includes(term),
   );
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>

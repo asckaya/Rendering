@@ -7,7 +7,12 @@ export type ModelApi =
 	| "anthropic-messages"
 	| "google-generative-ai";
 
-/** One registry entry: experts pick by alias, credentials stay as environment variable names. */
+/**
+ * One registry entry: experts pick by alias, credentials stay as environment variable names.
+ *
+ * The registry is supplied by `rendering.config.ts`. This module deliberately has no
+ * default model: a generic harness must not silently pick a vendor, gateway or context size.
+ */
 export interface ModelConfig {
 	/** Alias used by expert configuration. */
 	readonly alias: string;
@@ -23,20 +28,6 @@ export interface ModelConfig {
 	readonly reasoning?: boolean | undefined;
 	readonly input?: readonly ("text" | "image")[] | undefined;
 }
-
-export const DEFAULT_MODELS: readonly ModelConfig[] = [
-	{
-		alias: "qwen",
-		provider: "llab",
-		providerName: "LLab Gateway",
-		baseUrl: "http://127.0.0.1:8084/v1",
-		api: "openai-completions",
-		modelId: "luban/Qwen3.8-27B",
-		contextWindow: 262_144,
-		maxTokens: 8192,
-		reasoning: true,
-	},
-];
 
 /**
  * Materialise the registry into a semantically equivalent pi `models.json`.

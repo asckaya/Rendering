@@ -24,6 +24,9 @@ export interface ChromeSession {
 
 const CANDIDATES = [
 	process.env.CHROME_PATH,
+	// The headless shell is the same Blink engine without the browser UI: smaller and faster
+	// for screenshots, layout and accessibility checks. Full Chrome remains the fallback.
+	process.env.CHROME_HEADLESS_SHELL_PATH,
 	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 	"/Applications/Chromium.app/Contents/MacOS/Chromium",
 	"/usr/bin/google-chrome",
@@ -34,7 +37,10 @@ function findChrome(executable?: string): string {
 	const found = [executable, ...CANDIDATES]
 		.filter((path): path is string => !!path)
 		.find((path) => existsSync(path));
-	if (!found) throw new Error("找不到 Chrome；用 CHROME_PATH 指定可执行文件");
+	if (!found)
+		throw new Error(
+			"找不到 Chrome；用 CHROME_PATH 或 CHROME_HEADLESS_SHELL_PATH 指定可执行文件",
+		);
 	return found;
 }
 
@@ -65,16 +71,25 @@ async function launchChrome<T>(
 	executable?: string,
 ): Promise<T> {
 	const profile = mkdtempSync(join(tmpdir(), "wb-chrome-"));
+	const browser = findChrome(executable);
+	// chrome-headless-shell is already headless; --headless=new only prints a second banner.
+	const headlessArgs = browser.includes("chrome-headless-shell")
+		? []
+		: ["--headless=new"];
 	const child = spawn(
-		findChrome(executable),
+		browser,
 		[
-			"--headless=new",
+			...headlessArgs,
 			"--remote-debugging-port=0",
 			`--user-data-dir=${profile}`,
 			"--no-first-run",
 			"--no-default-browser-check",
 			"--disable-gpu",
 			"--hide-scrollbars",
+			// Headless Chrome has no unlockable keychain; without these macOS keeps
+			// prompting for "Chromium Safe Storage" on every throwaway profile.
+			"--password-store=basic",
+			"--use-mock-keychain",
 			"about:blank",
 		],
 		{ stdio: ["ignore", "ignore", "pipe"], detached: true },

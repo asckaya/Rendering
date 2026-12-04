@@ -97,6 +97,9 @@ export async function deliverRun(input: {
 		version: 1,
 		runId: id,
 		resourceRoot: result.state.artifactDir ? "app" : "",
+		...(result.state.previewEntry
+			? { previewEntry: result.state.previewEntry }
+			: {}),
 		files: artifacts.map((artifact) => ({
 			name: artifact.name,
 			kind: artifact.kind,

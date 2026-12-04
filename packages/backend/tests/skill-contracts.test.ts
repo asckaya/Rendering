@@ -100,6 +100,11 @@ async function fixture() {
 			root,
 			values: {
 				skillRoots: ["config/skills"],
+				skillPolicy: {
+					namespace: "ceair",
+					publisher: "rendering-ceair",
+					ontologyFile: "ceair.yaml",
+				},
 				experts: [
 					{
 						id: "page-designer",
@@ -547,6 +552,7 @@ describe("ontology-driven change assessment and atomic activation", () => {
 			experts: config.experts,
 			skills: [...rendering.skills, derivative],
 			contracts: graph,
+			designSystem: "eastern",
 			matchedSkills: () => ["ceair-flight-copy"],
 			spec: parseWorkflowSpec(
 				"id: pilot\ntitle: pilot\nsteps:\n  - {id: implement, title: 实现, kind: agent, role: page-designer}",

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>006 预订步骤条 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">006 · Progress</p>
+    <h1>预订步骤条</h1>
+    <p class="ui-demo__lead">已完成可回退，当前步不可点击，未开始步骤不可操作。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-steps" data-steps>
+                  <ol class="cw-steps__list">
+                    <li class="cw-step is-current" data-step="0"><button type="button" aria-current="step"><span class="cw-step__dot">1</span><span class="cw-step__label">航班选择</span></button><span class="cw-step__line" aria-hidden="true"></span></li>
+                    <li class="cw-step" data-step="1"><button type="button"><span class="cw-step__dot">2</span><span class="cw-step__label">旅客信息</span></button><span class="cw-step__line" aria-hidden="true"></span></li>
+                    <li class="cw-step" data-step="2"><button type="button"><span class="cw-step__dot">3</span><span class="cw-step__label">增值服务</span></button><span class="cw-step__line" aria-hidden="true"></span></li>
+                    <li class="cw-step" data-step="3"><button type="button"><span class="cw-step__dot">4</span><span class="cw-step__label">支付出票</span></button></li>
+                  </ol>
+                  <div class="cw-steps__foot">
+                    <p data-step-status>第 1 步，共 4 步 · 航班选择</p>
+                    <div><button class="cw-btn cw-btn--ghost cw-btn--sm" type="button" data-step-prev disabled>上一步</button><button class="cw-btn cw-btn--primary cw-btn--sm" type="button" data-step-next>下一步</button></div>
+                  </div>
+                </div>
+
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

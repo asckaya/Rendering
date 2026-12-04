@@ -7,8 +7,14 @@
 export interface Target {
 	readonly id: string;
 	readonly title: string;
+	/** Install command, run once before implementation. Empty when dependencies are not needed. */
+	readonly install?: string;
+	/** Lockfile written by the install command, when the package manager supports one. */
+	readonly lockfile?: string;
 	/** Build command, run inside the project directory. Empty when not needed. */
 	readonly build?: string;
+	/** Source location the implementer edits. Defaults to the first artifact. */
+	readonly source?: string;
 	/** Candidate deliverables, file or directory; the first that exists wins. */
 	readonly artifacts: readonly string[];
 	/** Enabled check ids; unlisted checks do not run, which avoids false positives. */
@@ -37,7 +43,10 @@ export const TARGETS: readonly Target[] = [
 	{
 		id: "react-vite",
 		title: "React + Vite",
+		install: "pnpm install --prefer-offline",
+		lockfile: "pnpm-lock.yaml",
 		build: "pnpm build",
+		source: "src",
 		artifacts: ["dist"],
 		// React may style through CSS-in-JS, so inline styles are not checked; the framework owns structure, so header/footer is skipped.
 		checks: [
@@ -52,7 +61,10 @@ export const TARGETS: readonly Target[] = [
 	{
 		id: "vue-vite",
 		title: "Vue + Vite",
+		install: "pnpm install --prefer-offline",
+		lockfile: "pnpm-lock.yaml",
 		build: "pnpm build",
+		source: "src",
 		artifacts: ["dist"],
 		checks: [
 			"token-source",
@@ -89,6 +101,11 @@ const FALLBACK_TARGET: Target = {
  */
 export function entryOf(target: Target): string | undefined {
 	return target.artifacts.find((item) => item.endsWith(".html"));
+}
+
+/** Where the implementer writes source, before the build produces the deliverable. */
+export function sourceOf(target: Target): string {
+	return target.source ?? entryOf(target) ?? target.artifacts[0] ?? "src";
 }
 
 /**

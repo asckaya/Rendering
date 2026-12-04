@@ -42,14 +42,16 @@ export function createSkillContractService(rendering: Rendering) {
 	const folder = paths.contractPlans;
 	let applying = false;
 	async function context() {
+		const policy = rendering.configuration().skillPolicy;
 		const registry = await loadContractRelease(root);
 		if (!registry)
 			throw new SkillEvolutionError(
 				"尚未配置规范契约，需先提供 config/ontology/contracts.yaml",
 			);
 		const ontology = bindSkillOntology(
-			await loadOntology(join(root, "config/ontology")),
+			await loadOntology(join(root, "config/ontology"), policy.ontologyFile),
 			rendering.skills,
+			policy.publisher,
 		);
 		if (!ontology)
 			throw new SkillEvolutionError("缺少业务本体，无法评估变更影响");
@@ -61,7 +63,7 @@ export function createSkillContractService(rendering: Rendering) {
 				rendering.skills.map(async (skill) => {
 					const runtimeHash = packageHash(await packageFiles(skill.dir));
 					const sourceHash =
-						skill.meta.metadata?.publisher === "rendering-ceair"
+						skill.meta.metadata?.publisher === policy.publisher
 							? packageHash(
 									await packageFiles(
 										join(root, "config/skills", skill.meta.name),

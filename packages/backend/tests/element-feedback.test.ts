@@ -92,6 +92,18 @@ describe("element feedback boundaries", () => {
 			(await artifacts.previewResource("source", "page.html")).data.toString(),
 		).toContain("rendering-feedback-v1");
 	});
+	it("accepts a runtime instance suffix for a repeated generated anchor", async () => {
+		const input = await fixture('<section data-ui-id="card"></section>');
+		const context = await prepareElementFeedback({
+			...input,
+			config: input,
+			project: "demo",
+			runId: "next",
+			feedback: [{ ...input.feedback, uiId: "card-2" }],
+		});
+		expect(context).toContain('"uiId": "card-2"');
+	});
+
 	it("rejects other projects, duplicate ids, stale regions and non-HTML files", async () => {
 		const input = await fixture(
 			'<section data-ui-id="hero"></section><div data-ui-id="hero"></div>',

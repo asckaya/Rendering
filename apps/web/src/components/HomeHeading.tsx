@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function HomeHeading() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   // `returnObjects` hands back the catalog value; memoise per language so the typewriter effect
   // does not restart on every render.
   const list = useMemo(
     () => t('home.headline', { returnObjects: true }) as string[],
-    // `t` changes identity when the language changes, so the language is the real dependency.
-    [t, i18n.language],
+    // `t` changes identity when the language changes.
+    [t],
   );
   const [text, setText] = useState(list[0]);
   const [reduced, setReduced] = useState(

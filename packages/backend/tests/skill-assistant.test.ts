@@ -49,11 +49,17 @@ async function fixture() {
 	const config = {
 		rootDir: root,
 		skillRoots: [join(root, "config/skills")],
+		skillPolicy: {
+			namespace: "ceair",
+			publisher: "rendering-ceair",
+			ontologyFile: "ceair.yaml",
+		},
 		runtime,
 	} as unknown as RenderingConfig;
 	let skills = await snapshotEnterpriseSkills(
 		root,
 		await loadSkillRoots(config.skillRoots),
+		"rendering-ceair",
 	);
 	const rendering = {
 		configuration: () => config,
@@ -64,6 +70,7 @@ async function fixture() {
 			skills = await snapshotEnterpriseSkills(
 				root,
 				await loadSkillRoots(config.skillRoots),
+				"rendering-ceair",
 			);
 		},
 	} as unknown as Rendering;

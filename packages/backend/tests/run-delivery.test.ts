@@ -103,6 +103,30 @@ describe("resetWorkspace", () => {
 });
 
 describe("delivery completion event", () => {
+	it("keeps the preview entry declared by the workflow and falls back to the first root document", async () => {
+		const declared = await setup();
+		declared.result.state.artifacts = [
+			{ name: "start.html", kind: "html", contents: "<h1>入口</h1>" },
+			{ name: "docs/guide.html", kind: "html", contents: "<h1>指南</h1>" },
+		];
+		declared.result.state.previewEntry = "start.html";
+		await deliverRun(declared);
+		const declaredService = createArtifactService(declared, declared.store);
+		expect(await declaredService.runManifest(declared.id)).toMatchObject({
+			previewEntry: "start.html",
+		});
+
+		const inferred = await setup();
+		inferred.result.state.artifacts = [
+			{ name: "docs/guide.html", kind: "html", contents: "<h1>指南</h1>" },
+			{ name: "start.html", kind: "html", contents: "<h1>入口</h1>" },
+		];
+		await deliverRun(inferred);
+		const inferredService = createArtifactService(inferred, inferred.store);
+		expect(await inferredService.runManifest(inferred.id)).toMatchObject({
+			previewEntry: "start.html",
+		});
+	});
 	it("rounds in one project stay independent, with assets and binary files inside the snapshot and package", async () => {
 		const first = await setup();
 		await mkdir(join(first.workspace, "dist", "assets"), { recursive: true });

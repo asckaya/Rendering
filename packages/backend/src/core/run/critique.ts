@@ -174,7 +174,6 @@ export function critiqueFindings(result: CritiqueResult): readonly Finding[] {
 			evidence: result.verdicts
 				.map((verdict) => `${verdict.role} ${verdict.score}`)
 				.join(" · "),
-			owner: "page-designer",
 		},
 	];
 
@@ -185,7 +184,6 @@ export function critiqueFindings(result: CritiqueResult): readonly Finding[] {
 				level: "fail",
 				message: issue,
 				...(verdict.notes.length === 0 ? {} : { evidence: verdict.notes }),
-				owner: "page-designer",
 			});
 		}
 	}

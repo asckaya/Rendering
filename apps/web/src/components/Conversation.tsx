@@ -344,6 +344,8 @@ export function Conversation({
 
   // While the reader stays at the bottom, new content and late layout (dock measurement, fonts)
   // keep the latest state in view. Scrolling up releases the follow until they return.
+  // `events.length` and `busy` are scroll triggers, not values read by the effect.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follow new activity without reading it
   useEffect(() => {
     const element = scroller.current;
     if (following && element) element.scrollTop = element.scrollHeight;

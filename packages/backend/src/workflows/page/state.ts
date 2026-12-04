@@ -3,13 +3,12 @@ import type { TypeTier } from "../../core/design/type-scale.ts";
 import type { DemandRoute } from "../../core/routing/demand-routing.ts";
 import type { HandoffRecord } from "../../core/routing/handoff.ts";
 import type { Artifact } from "../../core/run/artifacts.ts";
-import type { Finding } from "../../core/run/checks.ts";
-import type { Report } from "../../core/run/report.ts";
+import type { RunState } from "../../core/run/run-state.ts";
 import type { DesignSource } from "./design-source.ts";
 import type { RoutePlan, SkillPlan } from "./prompts.ts";
 
 /** Mutable page-workflow state: each step writes only its own keys. */
-export interface PageState {
+export interface PageState extends RunState {
 	/** The request as the user wrote it; reports cite this, not the task kind. */
 	input: string;
 	taskKind: string;
@@ -32,13 +31,10 @@ export interface PageState {
 	manualRepair?: boolean;
 	repairRevision?: number;
 	html: string;
-	findings: readonly Finding[];
 	/** Advisory scan made at expert review, before any subsequent repair. */
 	visualReview?: string;
 	/** Source version covered by the current checks; absent in old checkpoints. */
 	checkedSourceFingerprint?: string;
-	report: Report | undefined;
-	artifacts: readonly Artifact[];
 	/** Conflicts and how they were handled during repair. */
 	conflicts: ConflictRecord[];
 	/** Prompt prefix fingerprint, used to decide whether the cache can be reused. */
@@ -49,8 +45,6 @@ export interface PageState {
 	clarifications: readonly string[];
 	/** Structured design source (optional): present only when the client supplied a design file. */
 	design: DesignSource | undefined;
-	/** Directory artifacts (a React dist, for example), used for whole-bundle copies. */
-	artifactDir: string | undefined;
 }
 
 export function initialPageState(input = ""): PageState {
@@ -67,6 +61,7 @@ export function initialPageState(input = ""): PageState {
 		experts: {},
 		preparation: {},
 		html: "",
+		previewEntry: "page.html",
 		findings: [],
 		report: undefined,
 		artifacts: [],

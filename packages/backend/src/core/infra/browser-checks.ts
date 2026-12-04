@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { join, normalize } from "node:path";
+import { basename, dirname, join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mimeOf } from "../../utils/mime.ts";
 import type { Tokens } from "../design/design-tokens.ts";
@@ -63,11 +63,18 @@ interface ProfileAudit {
 export async function runBrowserChecks(
 	input: BrowserCheckInput,
 ): Promise<readonly Finding[]> {
-	const server = await serve(input.root);
+	// Vite writes absolute asset URLs (`/assets/...`). Serving the project root while opening
+	// `dist/index.html` would fetch them from the wrong directory and silently render an empty shell.
+	// The entry's directory is the document root; the entry keeps its file name.
+	const entry = normalize(input.entry);
+	const entryDir = dirname(entry);
+	const server = await serve(
+		entryDir === "." ? input.root : join(input.root, entryDir),
+	);
 
 	try {
 		return await withChrome(async (session) => {
-			const url = `${server.url}/${input.entry}`;
+			const url = `${server.url}/${basename(entry)}`;
 			const errors: string[] = [];
 
 			session.on("Runtime.exceptionThrown", (params) => {
@@ -93,6 +100,27 @@ export async function runBrowserChecks(
 
 			const findings: Finding[] = [...(await auditViewStates(session))];
 			await navigate(session, url);
+
+			// Framework targets build a bundle, so the static HTML check cannot see the rendered copy.
+			// Measure what the browser actually shows; a mounted shell with no content is not a page.
+			const visibleText = await evaluate<number>(
+				session,
+				"document.body.innerText.replace(/\\s+/g, ' ').trim().length",
+			);
+			findings.push(
+				visibleText >= 200
+					? {
+							check: "浏览器 · 可见内容",
+							level: "pass",
+							message: `可见文本 ${visibleText} 字`,
+						}
+					: {
+							check: "浏览器 · 可见内容",
+							level: "fail",
+							message: "浏览器里没有可读内容，页面可能没有挂载或只有骨架",
+							evidence: `可见文本 ${visibleText} 字`,
+						},
+			);
 			const audits: ProfileAudit[] = [];
 			const captured = new Set<string>();
 			const rotations: string[] = [];

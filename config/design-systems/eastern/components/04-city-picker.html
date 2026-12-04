@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>004 国内与地区城市选择 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">004 · City</p>
+    <h1>国内 / 国际城市选择</h1>
+    <p class="ui-demo__lead">搜索、地区切换、热门城市、字母索引和城市网格在同一面板里；选中后焦点回到触发字段。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-city-entry">
+                  <button type="button" class="cw-field" data-city-target="origin" aria-haspopup="dialog">
+                    <span class="cw-field__label">出发</span>
+                    <span class="cw-field__value" data-field-value="origin">上海 <small>SHA</small></span>
+                  </button>
+                </div>
+                <div class="cw-city-sample" aria-hidden="true">
+                  <div class="cw-city-sample__row"><span class="cw-city__type">城市</span><b>上海</b><span class="cw-city__sub">中国</span><code>SHA</code></div>
+                  <div class="cw-city-sample__row"><span class="cw-city__type">机场</span><b>上海虹桥</b><span class="cw-city__sub">虹桥机场</span><span class="cw-city__km">距离 13.2 公里</span><code>SHA</code></div>
+                  <div class="cw-city-sample__row"><span class="cw-city__type">机场</span><b>上海浦东</b><span class="cw-city__sub">浦东机场</span><span class="cw-city__km">距离 42.6 公里</span><code>PVG</code></div>
+                </div>
+                <p class="cw-demo__note">演示数据；真实距离与机场列表由接口返回。</p>
+
+  </main>
+<dialog id="city-dialog" class="cw-dialog" aria-labelledby="city-dialog-title" closedby="any">
+      <div class="cw-dialog__head">
+        <div>
+<p class="cw-eyebrow">出发地 / 目的地</p>
+<h2 id="city-dialog-title">选择城市</h2>
+</div>
+        <button type="button" class="cw-icon-btn" data-close-dialog aria-label="关闭">×</button>
+      </div>
+      <div class="cw-city__search">
+        <span class="cw-city__search-icon" aria-hidden="true">
+          <svg viewbox="0 0 24 24" fill="none"><title>搜索城市或机场</title>
+<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"></circle><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+        </span>
+        <label class="cw-sr" for="city-search">搜索城市或机场</label>
+        <input id="city-search" type="search" placeholder="城市、机场或三字码" autocomplete="off">
+      </div>
+      <div class="cw-city__tools">
+        <fieldset class="cw-seg">
+          <legend class="cw-sr">地区</legend>
+          <button type="button" aria-pressed="true" data-region="domestic">国内（含港澳台）</button>
+          <button type="button" aria-pressed="false" data-region="international">国际地区</button>
+        </fieldset>
+        <p class="cw-city__count" data-city-count aria-live="polite">0 个结果</p>
+      </div>
+      <div class="cw-city__body">
+        <div class="cw-city__scroll" id="city-results"></div>
+        <nav class="cw-city__alphabet" id="city-alphabet" aria-label="字母索引"></nav>
+      </div>
+      <p class="cw-dialog__note">演示数据；真实城市、机场与距离由接口返回。</p>
+    </dialog>
+
+
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

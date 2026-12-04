@@ -76,10 +76,20 @@ export function deliveryRules(
 		];
 	}
 
+	if (target.id === "react-vite") {
+		return [
+			"",
+			"交付要求：",
+			"1. 工程已就绪：React + Vite。入口是 src/App.jsx，组件放在 src/ 下；不要写 dist/index.html，构建会生成 dist。",
+			"2. 组件拆分合理，重复结构用数组 + map；不把所有内容堆进 App。",
+			...base,
+		];
+	}
+
 	return [
 		"",
 		"交付要求：",
-		"1. 工程已就绪（vite），入口是 src/App.jsx（Vue 为 src/App.vue），可自由增删改 src 下的文件。",
+		"1. 工程已就绪（vite），入口是 src/App.vue，可自由增删改 src 下的文件；不要写 dist/index.html。",
 		"2. 组件拆分合理，重复结构用数组 + map。",
 		...base,
 	];

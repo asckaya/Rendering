@@ -3,16 +3,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AgentRequest } from "../src/core/agents/agent-runtime.ts";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import type { RenderingEvent } from "../src/core/run/event-bus.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { createRendering } from "../src/services/rendering-service.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 describe("complete configured scheduling and continuation", () => {
-	it("joins real parallel preparation, reschedules a visual amendment, accepts delivery and continues without repeating designers", async () => {
+	it("joins real parallel preparation, reschedules a visual amendment, accepts delivery and continues without repeating designers", {
+		timeout: 120_000,
+	}, async () => {
 		const root = await mkdtemp(join(tmpdir(), "full-scheduler-"));
 		await mkdir(join(root, "config/workflows"), { recursive: true });
 		await mkdir(join(root, "config/design-systems/eastern"), {
@@ -39,7 +41,12 @@ describe("complete configured scheduling and continuation", () => {
 			workflowDir: join(root, "config/workflows"),
 			workflow: "page",
 			skillRoots: [],
-			experts: DEFAULT_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
+			skillPolicy: {
+				namespace: "ceair",
+				publisher: "rendering-ceair",
+				ontologyFile: "ceair.yaml",
+			},
+			experts: TEST_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
 			models: [],
 			rules: [],
 			keepWorkspace: true,
@@ -51,7 +58,8 @@ describe("complete configured scheduling and continuation", () => {
 			target: "static-html",
 			browserConcurrency: 1,
 			maxConcurrentRuns: 0,
-			timeoutMs: 10000,
+			// This fixture drives the full scheduler with real checks; 10s left no headroom.
+			timeoutMs: 90_000,
 			runtime: {
 				id: "controlled-integration",
 				async *run(request) {
@@ -68,15 +76,7 @@ describe("complete configured scheduling and continuation", () => {
 							mode,
 							stages:
 								mode === "create"
-									? [
-											"business",
-											"brand",
-											"ux",
-											"ui",
-											"implement",
-											"review",
-											"refine",
-										]
+									? ["business", "brand", "ux", "ui", "implement", "review"]
 									: mode === "modify"
 										? ["implement", "review", "refine"]
 										: ["review"],
@@ -181,6 +181,17 @@ describe("complete configured scheduling and continuation", () => {
 					(event) => event.type === "step:start" && event.step === "ui",
 				),
 			).toHaveLength(2);
+			const rescheduledAt = first.events.findLastIndex(
+				(event) => event.type === "run:rescheduled",
+			);
+			expect(
+				first.events.findIndex(
+					(event, index) =>
+						index > rescheduledAt &&
+						event.type === "step:start" &&
+						event.step === "refine",
+				),
+			).toBeGreaterThan(rescheduledAt);
 			expect(
 				calls.find((call) => call.role === "page-designer")?.prompt,
 			).toContain("更轻盈");

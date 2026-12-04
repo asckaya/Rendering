@@ -58,7 +58,6 @@ export function anchorChecks(html: string): readonly Finding[] {
 				level: "warn",
 				message: "页面没有 data-ui-id，后续反馈无法定位到区块",
 				evidence: '给 section / 卡片 / 按钮加 data-ui-id="kebab-case"',
-				owner: "page-designer",
 			},
 		];
 	}
@@ -88,12 +87,11 @@ export function anchorChecks(html: string): readonly Finding[] {
 				.slice(0, 5)
 				.map((anchor) => `${anchor.id}×${anchor.count}`)
 				.join(" · "),
-			owner: "page-designer",
 		});
 	}
 
 	const badName = staticAnchors.filter(
-		(anchor) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(anchor.id),
+		(anchor) => !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(anchor.id),
 	);
 	if (badName.length > 0) {
 		findings.push({
@@ -104,7 +102,6 @@ export function anchorChecks(html: string): readonly Finding[] {
 				.slice(0, 5)
 				.map((anchor) => anchor.id)
 				.join(" · "),
-			owner: "page-designer",
 		});
 	}
 

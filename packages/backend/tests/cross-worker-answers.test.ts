@@ -2,11 +2,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { createRendering } from "../src/services/rendering-service.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 /**
  * Two workers on one database: the second gets a different worker id, so it never reclaims the
@@ -36,8 +36,13 @@ async function configFor() {
 		workflowDir: join(root, "workflows"),
 		workflow: "adaptive-page",
 		skillRoots: [],
+		skillPolicy: {
+			namespace: "ceair",
+			publisher: "rendering-ceair",
+			ontologyFile: "ceair.yaml",
+		},
 		models: [],
-		experts: DEFAULT_EXPERTS.map((expert) => ({
+		experts: TEST_EXPERTS.map((expert) => ({
 			...expert,
 			skills: [],
 			model: "controlled",

@@ -2,6 +2,7 @@
 name: ceair-service-demo
 description: 东航员工用户服务页面的模拟业务分析：服务查询、反馈处理、进度与人工接管；用于服务业务示例及 UX 交接，不代表已接入客服系统。
 metadata:
+  design-systems: "eastern"
   version: "1.0.0"
   publisher: "rendering-ceair"
   authority: "开发团队实施规范；VIS 引用以企业原文为准"

@@ -143,9 +143,7 @@ describe("review panel", () => {
 		);
 		const findings = critiqueFindings(result);
 		expect(findings.some((finding) => finding.level === "fail")).toBe(true);
-		expect(findings.every((finding) => finding.owner === "page-designer")).toBe(
-			true,
-		);
+		expect(findings.every((finding) => finding.owner === undefined)).toBe(true);
 	});
 });
 
@@ -180,9 +178,7 @@ describe("clarification and caching inside the workflow", () => {
 	it("question, answer, advisor notes and a recorded prefix fingerprint", async () => {
 		const { pageWorkflow } = await import("../src/workflows/page/index.ts");
 		const { runWorkflow } = await import("../src/core/run/workflow.ts");
-		const { DEFAULT_EXPERTS } = await import(
-			"../src/core/config/expert-config.ts"
-		);
+		const { TEST_EXPERTS } = await import("./fixtures/experts.ts");
 		const { loadSkills } = await import("../src/core/skills/skill-registry.ts");
 		const { parseQuestionForm: parseForm } = await import(
 			"../src/core/run/questions.ts"
@@ -217,7 +213,7 @@ describe("clarification and caching inside the workflow", () => {
 			join(workspaceRoot(), PRODUCT_DIRS.builtinSkills),
 		);
 		const workflow = pageWorkflow({
-			experts: DEFAULT_EXPERTS,
+			experts: TEST_EXPERTS,
 			skills,
 			designSystemRoot: join(workspaceRoot(), PRODUCT_DIRS.designSystems),
 			templateRoot: join(workspaceRoot(), PRODUCT_DIRS.templates),

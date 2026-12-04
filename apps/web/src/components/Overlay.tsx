@@ -63,7 +63,7 @@ export function Modal({
     dialog.showModal();
     (initialFocus?.current ?? heading.current)?.focus();
     return () => dialog.close();
-  }, []);
+  }, [embedded, initialFocus]);
   if (embedded)
     return (
       <section className="scene-enter flex min-h-0 flex-1 flex-col bg-canvas">

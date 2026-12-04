@@ -2,10 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import { runWorkflow } from "../src/core/run/workflow.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 it("classifies the employee request rather than production keywords inside attached HTML", async () => {
@@ -13,7 +13,7 @@ it("classifies the employee request rather than production keywords inside attac
 	try {
 		const request = "在当前网页上修改背景和价格日历，使用模拟数据";
 		const workflow = pageWorkflow({
-			experts: DEFAULT_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
+			experts: TEST_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
 			skills: [],
 			policiesRoot: join(workspaceRoot(), "config/policies"),
 			requestText: request,

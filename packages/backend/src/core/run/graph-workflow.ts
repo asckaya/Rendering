@@ -29,6 +29,7 @@ export class WorkflowPaused extends RenderingError {
 		| {
 				artifacts: readonly import("./artifacts.ts").Artifact[];
 				directory?: string;
+				entry?: string;
 		  }
 		| undefined;
 	constructor(
@@ -36,6 +37,7 @@ export class WorkflowPaused extends RenderingError {
 		preview?: {
 			artifacts: readonly import("./artifacts.ts").Artifact[];
 			directory?: string;
+			entry?: string;
 		},
 	) {
 		super("任务等待人工确认；检查点已保存", "WORKFLOW_PAUSED");

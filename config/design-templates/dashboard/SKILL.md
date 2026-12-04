@@ -34,5 +34,5 @@ craft: [state-coverage, accessibility-baseline, data-density]
 
 ## 结构要求
 
-- 区域用 `<aside>` + `<header>` + `<main>` 这类语义标签，每个区域带 `data-ui-id`。
+- 区域用 `<aside>` + `<header>` + `<main>` 这类语义标签；构建期会按规则补 `data-ui-id`，不要手写。
 - 导航项用 `<a>` 或 `<button>`：可聚焦、可用键盘操作；div 加点击事件会让键盘和读屏用户用不了。

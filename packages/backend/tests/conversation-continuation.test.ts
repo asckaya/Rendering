@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
+import { loadConfig } from "../src/config.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { runWorkflow } from "../src/core/run/workflow.ts";
@@ -12,7 +12,8 @@ import {
 	prepareConversation,
 	saveMemory,
 } from "../src/services/conversation-memory.ts";
-import { pageWorkflow } from "../src/workflows/page/index.ts";
+import { pagePlugin } from "../src/workflows/page/plugin.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 let root: string;
 let store: SqliteRunStore;
@@ -182,13 +183,29 @@ it("patches restored code without calling design experts or replacing unrelated 
 	const next = await prepare("next", "original");
 	const workspace = join(root, "next");
 	if (!next.memory.sourceRunId) throw new Error("missing test source");
-	const workflow = pageWorkflow({
-		experts: DEFAULT_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
+	const config = await loadConfig({
+		cwd: root,
+		root,
+		values: { target: "static-html", maxRepairRounds: 0 },
+	});
+	const workflow = pagePlugin.create({
+		id: "next",
+		spec: undefined,
+		config,
+		contracts: undefined,
+		devices: [],
+		resourceRoot: root,
+		workspace,
+		projectDir: join(root, "project"),
+		artifactsDir: join(workspace, "artifacts"),
+		feedback: undefined,
+		answerer: undefined,
+		revision: undefined,
+		parentTokens: undefined,
+		experts: TEST_EXPERTS.map((expert) => ({ ...expert, skills: [] })),
 		skills: [],
 		continuationSource: next.memory.sourceRunId,
-		continuationReference: join(workspace, ".conversation/next"),
 		requestText: "只改按钮文字",
-		maxRepairRounds: 0,
 	});
 	const calls: string[] = [];
 	const result = await runWorkflow(

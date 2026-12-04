@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>组合示例 航班搜索面板 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">Composition · Search</p>
+    <h1>航班搜索面板</h1>
+    <p class="ui-demo__lead">由日期区间、城市选择和表单状态组合而成；这是一个 composition 示例，不计入 001–009 的九个基础组件。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-search" data-component="search-panel" data-ui-id="search-panel">
+                  <div class="cw-tabs" data-tabs>
+                    <div class="cw-tablist" role="tablist" focusgroup="tablist nomemory" aria-label="预订服务">
+                      <button type="button" role="tab" id="search-tab-flight" aria-selected="true" aria-controls="search-panel-flight" focusgroupstart>航班搜索</button>
+                      <button type="button" role="tab" id="search-tab-checkin" aria-selected="false" aria-controls="search-panel-checkin" tabindex="-1">选座值机</button>
+                      <button type="button" role="tab" id="search-tab-status" aria-selected="false" aria-controls="search-panel-status" tabindex="-1">航班动态</button>
+                    </div>
+
+                    <div class="cw-tabpanel" id="search-panel-flight" role="tabpanel" aria-labelledby="search-tab-flight">
+                      <div class="cw-tabpanel__inner">
+                        <form class="cw-search__form" data-search-form novalidate>
+                          <fieldset class="cw-trip">
+                            <legend class="cw-sr">行程类型</legend>
+                            <label><input type="radio" name="trip" value="oneway" checked> 单程</label>
+                            <label><input type="radio" name="trip" value="round"> 往返</label>
+                            <label><input type="radio" name="trip" value="multi"> 多段</label>
+                          </fieldset>
+
+                          <div class="cw-search__fields">
+                            <button type="button" class="cw-field" data-city-target="origin" aria-haspopup="dialog">
+                              <span class="cw-field__label">出发</span>
+                              <span class="cw-field__value" data-field-value="origin">上海 <small>SHA</small></span>
+                            </button>
+                            <button type="button" class="cw-swap" data-swap aria-label="交换出发地和目的地">
+                              <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                            </button>
+                            <button type="button" class="cw-field" data-city-target="destination" aria-haspopup="dialog">
+                              <span class="cw-field__label">到达</span>
+                              <span class="cw-field__value" data-field-value="destination">北京 <small>PEK</small></span>
+                            </button>
+                            <button type="button" class="cw-field cw-field--date" data-date-target aria-haspopup="dialog" data-start="2026-12-04">
+                              <span class="cw-field__label">日期</span>
+                              <span class="cw-field__value" data-date-value>2026-12-04</span>
+                              <span class="cw-field__hint" data-date-hint>单程</span>
+                            </button>
+                          </div>
+
+                          <div class="cw-search__actions">
+                            <label class="cw-switch">
+                              <input type="checkbox" data-points>
+                              <span class="cw-switch__track" aria-hidden="true"></span>
+                              <span>用积分兑换航班</span>
+                            </label>
+                            <button class="cw-btn cw-btn--primary" type="submit">搜索</button>
+                          </div>
+                          <p class="cw-form-note" data-search-note role="status">演示：条件在本页校验，不连接航班接口。</p>
+                        </form>
+                      </div>
+                    </div>
+
+                    <div class="cw-tabpanel" id="search-panel-checkin" role="tabpanel" aria-labelledby="search-tab-checkin" hidden="until-found">
+                      <div class="cw-tabpanel__inner">
+                        <form class="cw-mini-form" data-demo-form="值机">
+                          <label>票号或证件号<input type="text" autocomplete="off" placeholder="例如 781-1234567890"></label>
+                          <label>航班号<input type="text" autocomplete="off" placeholder="例如 MU5101"></label>
+                          <label>日期<input type="date" value="2026-12-04"></label>
+                          <button class="cw-btn cw-btn--primary" type="submit">查询</button>
+                        </form>
+                        <p class="cw-form-note" data-form-note>演示：仅校验输入，不连接值机接口。</p>
+                      </div>
+                    </div>
+
+                    <div class="cw-tabpanel" id="search-panel-status" role="tabpanel" aria-labelledby="search-tab-status" hidden="until-found">
+                      <div class="cw-tabpanel__inner">
+                        <form class="cw-mini-form" data-demo-form="航班动态">
+                          <label>航班号<input type="text" autocomplete="off" placeholder="例如 MU5101"></label>
+                          <label>日期<input type="date" value="2026-12-04"></label>
+                          <button class="cw-btn cw-btn--primary" type="submit">查询</button>
+                        </form>
+                        <p class="cw-form-note" data-form-note>演示：仅校验输入，不连接航班动态接口。</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+  </main>
+<dialog id="city-dialog" class="cw-dialog" aria-labelledby="city-dialog-title" closedby="any">
+      <div class="cw-dialog__head">
+        <div>
+<p class="cw-eyebrow">出发地 / 目的地</p>
+<h2 id="city-dialog-title">选择城市</h2>
+</div>
+        <button type="button" class="cw-icon-btn" data-close-dialog aria-label="关闭">×</button>
+      </div>
+      <div class="cw-city__search">
+        <span class="cw-city__search-icon" aria-hidden="true">
+          <svg viewbox="0 0 24 24" fill="none"><title>搜索城市或机场</title>
+<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"></circle><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+        </span>
+        <label class="cw-sr" for="city-search">搜索城市或机场</label>
+        <input id="city-search" type="search" placeholder="城市、机场或三字码" autocomplete="off">
+      </div>
+      <div class="cw-city__tools">
+        <fieldset class="cw-seg">
+          <legend class="cw-sr">地区</legend>
+          <button type="button" aria-pressed="true" data-region="domestic">国内（含港澳台）</button>
+          <button type="button" aria-pressed="false" data-region="international">国际地区</button>
+        </fieldset>
+        <p class="cw-city__count" data-city-count aria-live="polite">0 个结果</p>
+      </div>
+      <div class="cw-city__body">
+        <div class="cw-city__scroll" id="city-results"></div>
+        <nav class="cw-city__alphabet" id="city-alphabet" aria-label="字母索引"></nav>
+      </div>
+      <p class="cw-dialog__note">演示数据；真实城市、机场与距离由接口返回。</p>
+    </dialog>
+
+
+
+<dialog id="date-dialog" class="cw-dialog cw-dialog--calendar" aria-labelledby="date-dialog-title" closedby="any">
+      <div class="cw-dialog__head">
+        <div>
+<p class="cw-eyebrow">出行日期</p>
+<h2 id="date-dialog-title">选择日期</h2>
+</div>
+        <button type="button" class="cw-icon-btn" data-close-dialog aria-label="关闭">×</button>
+      </div>
+      <div class="cw-dialog__calendar" id="date-dialog-calendar"></div>
+      <p class="cw-dialog__note">演示日期与价格；实际运价以查询结果为准。</p>
+    </dialog>
+
+
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

@@ -38,9 +38,6 @@
   "provider": {
     "auto": "Let the experts design from the request"
   },
-  "designSystems": {
-    "eastern": "China Eastern"
-  },
   "templates": {
     "landingPage": "Brand & product home",
     "dashboard": "Admin workspace",

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>东航 Web 组件库 · Gallery</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-gallery-page">
+  <header class="ui-demo__head">
+    <p class="ui-demo__eyebrow">Eastern Web Components</p>
+    <h1>九个售票组件，三个内容区组件，一个组合示例</h1>
+    <p class="ui-demo__lead">每个卡片都直接渲染真实 demo，不是手写截图。001–009 来自东航组件包；010–011 来自官网首页；012 是内容区通用卡；search-panel 是组合示例。</p>
+  </header>
+
+  <main class="ui-gallery">
+    <section class="ui-gallery__group" aria-labelledby="base-title">
+      <div class="ui-gallery__head">
+        <h2 id="base-title">001–012 基础组件</h2>
+        <p>原生 HTML/CSS/JS，无构建步骤。打开单个 demo 可查看完整实现。</p>
+      </div>
+      <div class="ui-gallery__grid">
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="01-date-range.html?embed=1" title="001 往返程日期区间" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>001 · Calendar</p><h3>往返程日期区间</h3><a href="01-date-range.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="02-year-month-picker.html?embed=1" title="002 年份与月份选择" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>002 · Calendar</p><h3>年份与月份选择</h3><a href="02-year-month-picker.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="03-city-suggestions.html?embed=1" title="003 城市搜索结果" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>003 · City</p><h3>城市搜索结果</h3><a href="03-city-suggestions.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="04-city-picker.html?embed=1" title="004 国内国际城市选择" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>004 · City</p><h3>国内 / 国际城市选择</h3><a href="04-city-picker.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="05-low-fare-calendar.html?embed=1" title="005 七天低价日历" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>005 · Low fare</p><h3>七天低价日历</h3><a href="05-low-fare-calendar.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="06-progress-steps.html?embed=1" title="006 预订步骤条" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>006 · Progress</p><h3>预订步骤条</h3><a href="06-progress-steps.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="07-fare-conditions.html?embed=1" title="007 价格条件" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>007 · Rules</p><h3>价格条件</h3><a href="07-fare-conditions.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="08-fare-products.html?embed=1" title="008 优享产品选择" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>008 · Fare family</p><h3>优享产品选择</h3><a href="08-fare-products.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="09-cabin-product.html?embed=1" title="009 舱选产品" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>009 · Cabin</p><h3>舱选产品</h3><a href="09-cabin-product.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="10-quick-links.html?embed=1" title="010 首页快捷入口" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>010 · Home</p><h3>首页快捷入口</h3><a href="10-quick-links.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="11-service-notice.html?embed=1" title="011 服务提示横幅" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>011 · Home</p><h3>服务提示横幅</h3><a href="11-service-notice.html">打开 demo</a></div>
+        </article>
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame"><iframe src="12-media-card.html?embed=1" title="012 内容媒体卡" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>012 · Content</p><h3>内容媒体卡</h3><a href="12-media-card.html">打开 demo</a></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="ui-gallery__group" aria-labelledby="composition-title">
+      <div class="ui-gallery__head">
+        <h2 id="composition-title">组合示例</h2>
+        <p>不是额外的基础组件；用来说明 001–004 如何拼成首页主任务。</p>
+      </div>
+      <div class="ui-gallery__grid ui-gallery__grid--one">
+        <article class="ui-gallery__card">
+          <div class="ui-gallery__frame ui-gallery__frame--tall"><iframe src="search-panel.html?embed=1" title="航班搜索面板组合示例" loading="lazy"></iframe></div>
+          <div class="ui-gallery__meta"><p>Composition · Search</p><h3>航班搜索面板</h3><a href="search-panel.html">打开 demo</a></div>
+        </article>
+      </div>
+    </section>
+
+    <p class="ui-gallery__note">演示数据。没有接口、没有订单、没有出票；所有确认动作只在本页记录状态。</p>
+  </main>
+</body>
+</html>

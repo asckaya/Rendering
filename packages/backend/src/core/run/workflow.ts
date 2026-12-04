@@ -29,6 +29,8 @@ export interface Workflow<S> {
 	preview?(state: S): {
 		artifacts: readonly import("./artifacts.ts").Artifact[];
 		directory?: string;
+		/** Root document to open; absent when the workflow only produces a bundle. */
+		entry?: string;
 	};
 	readonly approvals?: readonly NonNullable<Workflow<S>["approval"]>[];
 	amend?(context: StepContext<S>, answers: Answers): Promise<void>;

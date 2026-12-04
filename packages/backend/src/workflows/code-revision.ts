@@ -3,15 +3,17 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { DEFAULT_DEVICES } from "../core/design/devices.ts";
 import { DEFAULT_TIERS, rampPixels } from "../core/design/type-scale.ts";
+import { annotateHtmlAnchors } from "../core/design/ui-anchor.ts";
 import { runBrowserChecks } from "../core/infra/browser-checks.ts";
 import type { Artifact } from "../core/run/artifacts.ts";
 import { buildReport, renderReportMarkdown } from "../core/run/report.ts";
 import { defineWorkflow } from "../core/run/workflow.ts";
+import { defineWorkflowPlugin } from "../core/run/workflow-plugin.ts";
 import { step } from "../core/run/workflow-step.ts";
 import { initialPageState, type PageState } from "./page/state.ts";
 
 /** A human-authored source revision: real checks and delivery, no model or expert claims. */
-export function codeRevisionWorkflow(input: {
+function codeRevisionWorkflow(input: {
 	browserExecutable?: string;
 	parentRunId: string;
 	files: readonly Artifact[];
@@ -35,18 +37,17 @@ export function codeRevisionWorkflow(input: {
 				"应用已编写的代码修订",
 				async ({ state, workspace }) => {
 					for (const file of input.files) {
-						const path = join(
-							workspace,
-							file.name === "page.html" ? "index.html" : file.name,
-						);
+						const path = join(workspace, file.name);
 						await mkdir(dirname(path), { recursive: true });
 						await writeFile(path, file.contents);
-						if (file.name === "page.html") {
-							if (typeof file.contents !== "string")
-								throw new Error("页面源码必须是文本");
-							state.html = file.contents;
-						}
 					}
+					const entry = input.files.find(
+						(file) => file.kind === "html" && !file.name.includes("/"),
+					);
+					if (!entry || typeof entry.contents !== "string")
+						throw new Error("代码修订缺少根目录 HTML 页面");
+					state.html = annotateHtmlAnchors(entry.contents);
+					state.previewEntry = entry.name;
 					state.effectiveTokens = tokens;
 				},
 			),
@@ -60,7 +61,7 @@ export function codeRevisionWorkflow(input: {
 							? { browserExecutable: input.browserExecutable }
 							: {}),
 						root: workspace,
-						entry: "index.html",
+						entry: state.previewEntry ?? "index.html",
 						primaryColor: tokens.color["brand-primary"] ?? "",
 						devices: DEFAULT_DEVICES,
 						tokens: tokens,
@@ -72,8 +73,14 @@ export function codeRevisionWorkflow(input: {
 			),
 			step("deliver", "保存修订版与真实验收结果", async ({ state }) => {
 				if (!state.report) throw new Error("代码修订缺少验收结果");
+				if (!state.previewEntry)
+					throw new Error("代码修订缺少可预览的页面入口");
 				state.artifacts = [
-					...input.files,
+					...input.files.map((file) =>
+						file.name === state.previewEntry
+							? { ...file, contents: state.html }
+							: file,
+					),
 					{ name: "requirements.md", kind: "markdown", contents: state.input },
 					{
 						name: "tokens.json",
@@ -103,3 +110,20 @@ export function codeRevisionWorkflow(input: {
 		],
 	});
 }
+
+/** A source revision is another workflow, selected by the runner rather than by a page branch. */
+export const codeRevisionPlugin = defineWorkflowPlugin<PageState>({
+	id: "code-revision",
+	create(context) {
+		if (!context.revision) throw new Error("代码修订工作流缺少上一版文件");
+		if (!context.parentTokens)
+			throw new Error("代码修订工作流缺少上一版 tokens.json");
+		return codeRevisionWorkflow({
+			...context.revision,
+			...(context.config.browserExecutable
+				? { browserExecutable: context.config.browserExecutable }
+				: {}),
+			parentTokens: context.parentTokens,
+		});
+	},
+});

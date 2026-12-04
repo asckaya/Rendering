@@ -6,12 +6,12 @@ import type {
 	AgentRequest,
 	AgentRuntime,
 } from "../src/core/agents/agent-runtime.ts";
-import { DEFAULT_EXPERTS } from "../src/core/config/expert-config.ts";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import { runWorkflow } from "../src/core/run/workflow.ts";
 import { loadSkills } from "../src/core/skills/skill-registry.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
+import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 /**
  * Design sources are really wired.
@@ -84,7 +84,7 @@ describe("design source wiring", () => {
 
 			const result = await runWorkflow(
 				pageWorkflow({
-					experts: DEFAULT_EXPERTS,
+					experts: TEST_EXPERTS,
 					skills,
 					designProvider: {
 						id: "figma",

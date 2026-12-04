@@ -38,9 +38,6 @@
   "provider": {
     "auto": "由专家根据需求设计"
   },
-  "designSystems": {
-    "eastern": "东方航空"
-  },
   "templates": {
     "landingPage": "品牌与产品首页",
     "dashboard": "管理工作台",

@@ -63,7 +63,7 @@ export const CAPABILITIES: readonly Capability[] = [
 		category: "专家",
 		status: "implemented",
 		entry:
-			"config/standards/eastern-it.json · core/design/it-spec.ts · core/infra/browser-checks.ts",
+			"config/standards/*.json · core/design/it-spec.ts · core/infra/browser-checks.ts",
 		gap: "Logo / 寰燕 IP 素材文件未入库，尺寸与留白规则无法判定",
 	},
 	{
@@ -95,7 +95,7 @@ export const CAPABILITIES: readonly Capability[] = [
 		name: "IT 系统设计规范检查",
 		category: "专家",
 		status: "implemented",
-		entry: "config/standards/eastern-it.json（可配置检查包）+ axe-core",
+		entry: "config/standards/*.json（可配置检查包）+ axe-core",
 		gap: "甲方 IT 规范未提供，字号/圆角规则标记为 provisional，只报警告",
 	},
 	{
@@ -301,7 +301,7 @@ export const CAPABILITIES: readonly Capability[] = [
 		name: "业务语义标签",
 		category: "平台",
 		status: "implemented",
-		entry: "config/ontology/ceair.yaml · services/skill-assistant-service.ts",
+		entry: "config/ontology/*.yaml · services/skill-assistant-service.ts",
 		gap: "本体仅用于 Skill 更新定位、影响分析和审阅后撤回；企业词典、概念管理及审批发布仍需补齐",
 	},
 ];

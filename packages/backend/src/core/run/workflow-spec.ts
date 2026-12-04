@@ -46,6 +46,8 @@ const stepSchema = z.object({
 
 const specSchema = z.object({
 	id: z.string().min(1),
+	/** Registered workflow plugin that executes this spec. */
+	plugin: z.string().min(1).default("page"),
 	title: z.string().min(1),
 	description: z.string().default(""),
 	engine: z.literal("langgraph").optional(),

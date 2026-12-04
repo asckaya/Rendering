@@ -19,7 +19,7 @@ import {
 import { parseSkill } from "../core/skills/skill-registry.ts";
 import type { Rendering } from "./rendering-service.ts";
 
-const name = z.string().regex(/^ceair-[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+const name = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const saveSchema = z.object({
 	name,
 	sourceName: z.string().min(1),
@@ -43,11 +43,14 @@ export class SkillEvolutionError extends Error {
 }
 export function createSkillEvolutionService(rendering: Rendering) {
 	const root = rendering.configuration().rootDir;
-	const ontology = async () =>
-		bindSkillOntology(
-			await loadOntology(join(root, "config/ontology")),
+	const ontology = async () => {
+		const policy = rendering.configuration().skillPolicy;
+		return bindSkillOntology(
+			await loadOntology(join(root, "config/ontology"), policy.ontologyFile),
 			rendering.skills,
+			policy.publisher,
 		);
+	};
 	async function productSkill(skillName: string) {
 		try {
 			return parseSkill(
@@ -74,7 +77,7 @@ export function createSkillEvolutionService(rendering: Rendering) {
 						version: skill.meta.metadata?.version ?? "未标记",
 						editable:
 							(await productSkill(skill.meta.name))?.meta.metadata
-								?.publisher === "rendering-ceair",
+								?.publisher === rendering.configuration().skillPolicy.publisher,
 						body: skill.body,
 						hash: packageHash(await packageFiles(skill.dir)),
 						bindings:
@@ -97,6 +100,7 @@ export function createSkillEvolutionService(rendering: Rendering) {
 		},
 		async save(input: unknown) {
 			const req = saveSchema.parse(input);
+			const policy = rendering.configuration().skillPolicy;
 			const graph = await ontology();
 			if (
 				!graph ||
@@ -115,10 +119,18 @@ export function createSkillEvolutionService(rendering: Rendering) {
 				);
 			const existing = await productSkill(req.name);
 			const updating = req.name === req.sourceName;
-			if (updating && existing?.meta.metadata?.publisher !== "rendering-ceair")
+			if (updating && existing?.meta.metadata?.publisher !== policy.publisher)
 				throw new SkillEvolutionError(
-					"仅能直接修改项目内东航专属技能；其他技能请另存为 ceair- 开头的新名称",
+					`仅能直接修改项目发布的技能；其他技能请另存为${policy.namespace ? ` ${policy.namespace}- 开头的` : "新"}名称`,
 					403,
+				);
+			if (
+				!updating &&
+				policy.namespace &&
+				!req.name.startsWith(`${policy.namespace}-`)
+			)
+				throw new SkillEvolutionError(
+					`新技能名称需以 ${policy.namespace}- 开头`,
 				);
 			if (
 				!updating &&
@@ -144,7 +156,7 @@ export function createSkillEvolutionService(rendering: Rendering) {
 					: "1.0.0";
 			const metadata = {
 				...source.meta.metadata,
-				publisher: "rendering-ceair",
+				publisher: policy.publisher,
 				version: nextVersion,
 				concepts: [...new Set(req.concepts)].join(","),
 				stages: [...new Set(req.stages)].join(","),

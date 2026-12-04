@@ -162,7 +162,10 @@ async function fixture(names = ["fresh-skill"], ttl?: number) {
 	const sdk = {
 		resolveSource: vi.fn(async () => source),
 		installSkills: install,
-		listSkills: vi.fn(async () => ({ skills: [] })),
+		listSkills: vi.fn(async () => ({
+			skills: [],
+			lockFiles: { project: "", global: "" },
+		})),
 		removeSkills: vi.fn(
 			async (selected: readonly string[], _options: RemoveOptions = {}) => {
 				for (const name of selected)
@@ -633,7 +636,7 @@ describe("published skills SDK smoke test", () => {
 		);
 		const handle = await skillsSdk.resolveSource(sourceRoot);
 		try {
-			expect(skillsSdk.version).toBe("1.9.1");
+			expect(skillsSdk.version).toBe("1.10.1");
 			expect(handle.skills.map((skill) => skill.name)).toEqual(["smoke-skill"]);
 			const installed = await skillsSdk.installSkills(handle, {
 				cwd: targetRoot,

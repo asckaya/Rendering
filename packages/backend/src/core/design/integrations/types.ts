@@ -47,6 +47,13 @@ export interface UiKit {
 	readonly bootstrap?: string;
 	/** Source components to seed before implementation. */
 	readonly files?: Readonly<Record<string, string>>;
+	/** Vite plugins and their imports, for targets that use Vite. */
+	readonly vite?: {
+		readonly imports?: readonly string[];
+		readonly plugins: readonly string[];
+	};
+	/** Initial contents of the project stylesheet. */
+	readonly styles?: string;
 	/** Constraints for the implementation stage (they go into the prompt). */
 	readonly guidance: readonly string[];
 }

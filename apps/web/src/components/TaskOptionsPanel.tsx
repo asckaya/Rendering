@@ -72,6 +72,27 @@ export function TaskOptionsPanel({
   }
   const defaults = snapshot?.settings;
   const catalog = snapshot?.catalog;
+  function updateDesignSystem(value: string) {
+    const next = value || undefined;
+    setOptions((previous) => {
+      if (!catalog) return { ...previous, designSystem: next };
+      const valid = new Set(
+        catalog.skills
+          .filter(
+            (skill) =>
+              skill.designSystems.length === 0 ||
+              (next !== undefined && skill.designSystems.includes(next)),
+          )
+          .map((skill) => skill.name),
+      );
+      return {
+        ...previous,
+        designSystem: next,
+        additionalSkills: (previous.additionalSkills ?? []).filter((name) => valid.has(name)),
+      };
+    });
+    setValidationError('');
+  }
   function choice(
     key: ChoiceKey,
     label: string,
@@ -94,7 +115,8 @@ export function TaskOptionsPanel({
                   ? { uiKit: null }
                   : {}),
               }));
-            } else update(key, (value || null) as TaskOptions[typeof key]);
+            } else if (key === 'designSystem') updateDesignSystem(value);
+            else update(key, (value || null) as TaskOptions[typeof key]);
           }}
           options={[
             ...(optional ? [{ value: '', label: t('task.option.auto') }] : []),
@@ -185,14 +207,7 @@ export function TaskOptionsPanel({
                 <div className="mt-4 grid grid-cols-2 gap-x-5 @max-[440px]:grid-cols-1">
                   {choice('target', t('task.fields.target'), catalog.targets)}
                   {choice('workflow', t('task.fields.workflow'), catalog.workflows)}
-                  {choice(
-                    'designSystem',
-                    t('task.fields.designSystem'),
-                    catalog.designSystems.map((id) => ({
-                      id,
-                      title: id === 'eastern' ? t('task.designSystems.eastern') : id,
-                    })),
-                  )}
+                  {choice('designSystem', t('task.fields.designSystem'), catalog.designSystems)}
                   {choice(
                     'template',
                     t('task.fields.template'),
@@ -324,6 +339,11 @@ export function TaskOptionsPanel({
                 <div className="mt-2">
                   <SkillPicker
                     skills={catalog.skills}
+                    designSystem={
+                      (options.designSystem === undefined
+                        ? defaults?.designSystem
+                        : options.designSystem) ?? undefined
+                    }
                     value={options.additionalSkills ?? []}
                     onChange={(value) => update('additionalSkills', value)}
                   />

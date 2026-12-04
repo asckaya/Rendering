@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>005 七天低价日历 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">005 · Low fare</p>
+    <h1>七天低价日历</h1>
+    <p class="ui-demo__lead">用未来七天的价格帮助旅客改期。最低价只保留一种强调色，选中态不参与价格强调。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-lowfare" data-lowfare>
+                  <div class="cw-lowfare__head">
+                    <div><strong>上海</strong><span aria-hidden="true">→</span><strong>北京</strong></div>
+                    <div class="cw-lowfare__legend"><span class="cw-dot cw-dot--blue"></span>已选 <span class="cw-dot cw-dot--red"></span>最低价</div>
+                  </div>
+                  <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable table region must be keyboard reachable -->
+                  <section class="cw-tablewrap" tabindex="0" aria-labelledby="lowfare-caption">
+                    <table class="cw-lowfare__table">
+                      <caption id="lowfare-caption" class="cw-sr">上海到北京未来七天最低价，含去程与回程</caption>
+                      <thead><tr><th scope="col">日期</th></tr></thead>
+                      <tbody data-lowfare-out></tbody>
+                      <tbody data-lowfare-back></tbody>
+                    </table>
+                  </section>
+                  <p class="cw-lowfare__note">机票价格变动频繁，以实际成交价为准。演示数据。</p>
+                </div>
+
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

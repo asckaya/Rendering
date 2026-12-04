@@ -2,6 +2,7 @@
 name: ceair-page-delivery
 description: 东航内部 Web 页面的实现与接续修改：保留已确认模块，交付真实模拟交互、正确状态和离线资源；适用于前端实现与定向返工。
 metadata:
+  design-systems: "eastern"
   version: "1.0.0"
   publisher: "rendering-ceair"
   authority: "开发团队实施规范；VIS 引用以企业原文为准"

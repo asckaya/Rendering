@@ -17,6 +17,7 @@ const snapshotSchema = z
 		version: z.literal(1),
 		runId: z.string(),
 		resourceRoot: z.enum(["", "app"]),
+		previewEntry: z.string().optional(),
 		files: z.array(
 			z.object({
 				name: z.string(),
@@ -144,6 +145,7 @@ async function readSnapshot(runDir: string): Promise<Snapshot | undefined> {
 	try {
 		const metadata = snapshotSchema.parse(JSON.parse(raw));
 		for (const file of metadata.files) safeName(file.name);
+		if (metadata.previewEntry) safeName(metadata.previewEntry);
 		return metadata;
 	} catch (error) {
 		if (error instanceof ArtifactAccessError) throw error;
@@ -154,15 +156,26 @@ async function readSnapshot(runDir: string): Promise<Snapshot | undefined> {
 		);
 	}
 }
+function snapshotEntry(metadata: Snapshot): string | undefined {
+	const html = metadata.files.filter((file) => file.kind === "html");
+	return metadata.previewEntry &&
+		html.some((file) => file.name === metadata.previewEntry)
+		? metadata.previewEntry
+		: (html.find((file) => !file.name.includes("/"))?.name ?? html[0]?.name);
+}
 function presentation(
 	artifacts: ArtifactInfo[],
+	previewEntry?: string,
 ): Pick<ArtifactManifest, "previewEntry" | "archive"> {
+	const html = artifacts
+		.filter((file) => file.kind === "html")
+		.map((file) => file.name);
+	const entry =
+		previewEntry && html.includes(previewEntry)
+			? previewEntry
+			: (html.find((name) => !name.includes("/")) ?? html[0]);
 	return {
-		...(artifacts.some(
-			(file) => file.name === "page.html" && file.kind === "html",
-		)
-			? { previewEntry: "page.html" }
-			: {}),
+		...(entry ? { previewEntry: entry } : {}),
 		...(artifacts.some(
 			(file) => file.name === "project.zip" && file.kind === "archive",
 		)
@@ -181,6 +194,44 @@ export function createArtifactService(
 		return join(runsRoot, id);
 	};
 	async function runManifest(id: string): Promise<ArtifactManifest> {
+		const delivery = await deliveryFor(id);
+		if (delivery.kind === "unavailable") return delivery.manifest;
+		const artifacts = await Promise.all(
+			delivery.metadata.files.map(async (file): Promise<ArtifactInfo> => {
+				const { info } = await safeFile(
+					join(delivery.directory, "artifacts"),
+					file.name,
+				);
+				return {
+					name: file.name,
+					kind: file.kind,
+					mime: mimeOf(file.name),
+					bytes: file.bytes,
+					mtime: info.mtimeMs,
+					runId: id,
+				};
+			}),
+		);
+		return {
+			available: true,
+			artifacts,
+			...(delivery.draftRevision
+				? { draft: true, draftRevision: delivery.draftRevision }
+				: {}),
+			...presentation(artifacts, snapshotEntry(delivery.metadata)),
+		};
+	}
+	type ReadyDelivery = {
+		readonly kind: "ready";
+		readonly directory: string;
+		readonly metadata: Snapshot;
+		readonly draftRevision?: string;
+	};
+	type Delivery =
+		| ReadyDelivery
+		| { readonly kind: "unavailable"; readonly manifest: ArtifactManifest };
+
+	async function deliveryFor(id: string): Promise<Delivery> {
 		let directory = runDir(id);
 		let draftRevision: string | undefined;
 		const record = store.get(id);
@@ -204,16 +255,19 @@ export function createArtifactService(
 		}
 		if (record.status !== "done" && draftRevision === undefined)
 			return {
-				available: false,
-				artifacts: [],
-				code:
-					record.status === "running" || record.status === "queued"
-						? "GENERATING"
-						: "NOT_DELIVERED",
-				reason:
-					record.status === "running" || record.status === "queued"
-						? "本次交付仍在生成。"
-						: "这次任务没有完成交付，不会使用其他轮次的文件。",
+				kind: "unavailable",
+				manifest: {
+					available: false,
+					artifacts: [],
+					code:
+						record.status === "running" || record.status === "queued"
+							? "GENERATING"
+							: "NOT_DELIVERED",
+					reason:
+						record.status === "running" || record.status === "queued"
+							? "本次交付仍在生成。"
+							: "这次任务没有完成交付，不会使用其他轮次的文件。",
+				},
 			};
 		const metadata = await readSnapshot(directory);
 		if (!metadata) {
@@ -221,12 +275,15 @@ export function createArtifactService(
 				.artifacts(id)
 				.some((file) => file.path.startsWith(`${directory}/`));
 			return {
-				available: false,
-				artifacts: [],
-				code: modern ? "SNAPSHOT_MISSING" : "SNAPSHOT_UNAVAILABLE",
-				reason: modern
-					? "这次交付的快照文件已被移除。"
-					: "这条旧历史没有独立的交付快照，可另行查看项目最新文件。",
+				kind: "unavailable",
+				manifest: {
+					available: false,
+					artifacts: [],
+					code: modern ? "SNAPSHOT_MISSING" : "SNAPSHOT_UNAVAILABLE",
+					reason: modern
+						? "这次交付的快照文件已被移除。"
+						: "这条旧历史没有独立的交付快照，可另行查看项目最新文件。",
+				},
 			};
 		}
 		if (metadata.runId !== id)
@@ -235,75 +292,60 @@ export function createArtifactService(
 				500,
 				"SNAPSHOT_CORRUPTED",
 			);
-		const records = store.artifacts(id);
-		if (
-			!draftRevision &&
-			(records.length !== metadata.files.length ||
-				metadata.files.some(
-					(file) =>
-						!records.some(
-							(entry) =>
-								entry.name === file.name &&
-								entry.bytes === file.bytes &&
-								entry.path === join(directory, "artifacts", file.name),
-						),
-				))
-		)
-			throw new ArtifactAccessError(
-				"交付清单与历史记录不一致",
-				500,
-				"SNAPSHOT_CORRUPTED",
+		if (!draftRevision) {
+			const records = new Map(
+				store.artifacts(id).map((entry) => [entry.name, entry]),
 			);
-		const artifacts = await Promise.all(
-			metadata.files.map(async (file): Promise<ArtifactInfo> => {
-				const { info } = await safeFile(
-					join(directory, "artifacts"),
-					file.name,
+			const consistent = metadata.files.every((file) => {
+				const record = records.get(file.name);
+				return (
+					record !== undefined &&
+					record.bytes === file.bytes &&
+					record.path === join(directory, "artifacts", file.name)
 				);
-				return {
-					name: file.name,
-					kind: file.kind,
-					mime: mimeOf(file.name),
-					bytes: file.bytes,
-					mtime: info.mtimeMs,
-					runId: id,
-				};
-			}),
-		);
+			});
+			if (records.size !== metadata.files.length || !consistent)
+				throw new ArtifactAccessError(
+					"交付清单与历史记录不一致",
+					500,
+					"SNAPSHOT_CORRUPTED",
+				);
+		}
 		return {
-			available: true,
-			artifacts,
-			...(draftRevision ? { draft: true, draftRevision } : {}),
-			...presentation(artifacts),
+			kind: "ready",
+			directory,
+			metadata,
+			...(draftRevision === undefined ? {} : { draftRevision }),
 		};
 	}
+
 	async function readRun(id: string, name: string) {
-		safeName(name);
-		const manifest = await runManifest(id);
-		if (!manifest.available)
+		const delivery = await deliveryFor(id);
+		if (delivery.kind === "unavailable")
 			throw new ArtifactAccessError(
-				manifest.reason ?? "本次交付不可用",
+				delivery.manifest.reason ?? "本次交付不可用",
 				409,
-				manifest.code ?? "NOT_DELIVERED",
+				delivery.manifest.code ?? "NOT_DELIVERED",
 			);
-		const directory = manifest.draftRevision
-			? join(runDir(id), "previews", manifest.draftRevision)
-			: runDir(id);
-		const metadata = await readSnapshot(directory);
-		if (!metadata)
-			throw new ArtifactAccessError(
-				"交付快照文件已被移除",
-				410,
-				"SNAPSHOT_MISSING",
-			);
-		const entry = metadata.files.find((file) => file.name === name);
+		return readArtifact(delivery, name);
+	}
+
+	async function readArtifact(
+		delivery: ReadyDelivery,
+		name: string,
+	): Promise<Buffer> {
+		safeName(name);
+		const entry = delivery.metadata.files.find((file) => file.name === name);
 		if (!entry)
 			throw new ArtifactAccessError(
 				"交付文件不存在",
 				404,
 				"ARTIFACT_NOT_FOUND",
 			);
-		const { path } = await safeFile(join(directory, "artifacts"), name);
+		const { path } = await safeFile(
+			join(delivery.directory, "artifacts"),
+			name,
+		);
 		const data = await readFile(path);
 		if (createHash("sha256").update(data).digest("hex") !== entry.sha256)
 			throw new ArtifactAccessError(
@@ -355,18 +397,15 @@ export function createArtifactService(
 					);
 				if (info.isDirectory()) await visit(path, name);
 				else if (info.isFile()) {
-					const original = metadata?.files.find((file) => file.name === name);
-					const kind =
-						original?.kind ??
-						(name.includes("/")
-							? "asset"
-							: name.endsWith(".html")
-								? "html"
-								: name.endsWith(".json")
-									? "json"
-									: name.endsWith(".md")
-										? "markdown"
-										: "asset");
+					const kind = name.includes("/")
+						? "asset"
+						: name.endsWith(".html")
+							? "html"
+							: name.endsWith(".json")
+								? "json"
+								: name.endsWith(".md")
+									? "markdown"
+									: "asset";
 					artifacts.push({
 						name,
 						kind,
@@ -379,7 +418,11 @@ export function createArtifactService(
 			}
 		}
 		await visit(root, "");
-		return { available: true, artifacts, ...presentation(artifacts) };
+		return {
+			available: true,
+			artifacts,
+			...presentation(artifacts),
+		};
 	}
 	async function readProject(
 		project: string,
@@ -412,22 +455,30 @@ export function createArtifactService(
 		if (host.startsWith("project-")) {
 			const { project, userId } = await projectForKey(host.slice(8));
 			const metadata = await projectMetadata(project, userId);
+			const entry = metadata ? snapshotEntry(metadata) : undefined;
 			const name =
-				file === "page.html" || !metadata?.resourceRoot
+				file === entry || !metadata?.resourceRoot
 					? file
 					: `${metadata.resourceRoot}/${file}`;
 			return preview(await readProject(project, name, userId), name, false);
 		}
-		const manifest = await runManifest(host);
-		const directory = manifest.draftRevision
-			? join(runDir(host), "previews", manifest.draftRevision)
-			: runDir(host);
-		const metadata = await readSnapshot(directory);
+		const delivery = await deliveryFor(host);
+		if (delivery.kind === "unavailable")
+			throw new ArtifactAccessError(
+				delivery.manifest.reason ?? "本次交付不可用",
+				409,
+				delivery.manifest.code ?? "NOT_DELIVERED",
+			);
+		const entry = snapshotEntry(delivery.metadata);
 		const name =
-			file === "page.html" || !metadata?.resourceRoot
+			file === entry || delivery.metadata.resourceRoot === undefined
 				? file
-				: `${metadata.resourceRoot}/${file}`;
-		return preview(await readRun(host, name), name, !manifest.draft);
+				: `${delivery.metadata.resourceRoot}/${file}`;
+		return preview(
+			await readArtifact(delivery, name),
+			name,
+			delivery.draftRevision === undefined,
+		);
 	}
 	return {
 		runManifest,

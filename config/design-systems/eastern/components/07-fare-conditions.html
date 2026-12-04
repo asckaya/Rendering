@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>007 价格条件 · 东航 Web 组件</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="ui-demo">
+  <header class="ui-demo__head">
+    <a class="ui-demo__back" href="gallery.html">← 组件库</a>
+    <p class="ui-demo__eyebrow">007 · Rules</p>
+    <h1>价格条件</h1>
+    <p class="ui-demo__lead">退改签用语义表格讲清楚；成人/婴儿切换影响数值，不改变布局。</p>
+  </header>
+  <main class="ui-demo__stage">
+<div class="cw-fare-conditions" data-fare-conditions>
+                  <div class="cw-fare-conditions__top">
+                    <div><p class="cw-eyebrow">特惠经济舱</p><h4>¥680 起 <small>含税参考价</small></h4></div>
+                    <fieldset class="cw-seg" data-fare-mode>
+                      <legend class="cw-sr">乘机人类型</legend>
+                      <button type="button" aria-pressed="true" data-mode="adult">成人</button>
+                      <button type="button" aria-pressed="false" data-mode="infant">婴儿</button>
+                    </fieldset>
+                  </div>
+
+                  <div class="cw-tabs cw-tabs--line" data-tabs>
+                    <div class="cw-tablist" role="tablist" focusgroup="tablist nomemory" aria-label="价格条件分类">
+                      <button type="button" role="tab" id="fare-tab-rules" aria-selected="true" aria-controls="fare-panel-rules" focusgroupstart>价格条件</button>
+                      <button type="button" role="tab" id="fare-tab-baggage" aria-selected="false" aria-controls="fare-panel-baggage" tabindex="-1">行李标准</button>
+                      <button type="button" role="tab" id="fare-tab-miles" aria-selected="false" aria-controls="fare-panel-miles" tabindex="-1">里程累积</button>
+                    </div>
+                    <div class="cw-tabpanel" id="fare-panel-rules" role="tabpanel" aria-labelledby="fare-tab-rules">
+                      <div class="cw-tabpanel__inner">
+                        <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable table region must be keyboard reachable -->
+                        <section class="cw-tablewrap" tabindex="0" aria-labelledby="fare-table-caption">
+                          <table class="cw-fare-table">
+                            <caption id="fare-table-caption" class="cw-sr">成人特惠经济舱退改签收费</caption>
+                            <thead>
+                              <tr><th scope="col">操作</th><th scope="col">航班起飞前 7 天以上</th><th scope="col">48 小时至 7 天</th><th scope="col">48 小时内</th></tr>
+                            </thead>
+                            <tbody>
+                              <tr><th scope="row">更改收费</th><td data-fare-cell="change-1">¥200</td><td data-fare-cell="change-2">¥300</td><td data-fare-cell="change-3">¥500</td></tr>
+                              <tr><th scope="row">退票收费</th><td data-fare-cell="refund-1">¥400</td><td data-fare-cell="refund-2">¥600</td><td data-fare-cell="refund-3">不可退款</td></tr>
+                              <tr><th scope="row">签转他航</th><td data-fare-cell="endorse-1">不可签转</td><td data-fare-cell="endorse-2">¥300</td><td data-fare-cell="endorse-3">不可签转</td></tr>
+                            </tbody>
+                          </table>
+                        </section>
+                        <p class="cw-form-note">演示数值；实际退改规则以购票时展示的运价条件为准。</p>
+                      </div>
+                    </div>
+                    <div class="cw-tabpanel" id="fare-panel-baggage" role="tabpanel" aria-labelledby="fare-tab-baggage" hidden="until-found">
+                      <div class="cw-tabpanel__inner">
+                        <ul class="cw-list">
+                          <li><strong>免费托运行李</strong><span>1 件，23 公斤</span></li>
+                          <li><strong>免费手提行李</strong><span>1 件，10 公斤，尺寸不超过 20×40×55 厘米</span></li>
+                          <li><strong>超限行李</strong><span>按机场柜台公示收费，演示不展示金额</span></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="cw-tabpanel" id="fare-panel-miles" role="tabpanel" aria-labelledby="fare-tab-miles" hidden="until-found">
+                      <div class="cw-tabpanel__inner">
+                        <p class="cw-copy">本演示运价按实际飞行里程的 50% 累积东方万里行积分。包机、代码共享及特殊运价的累积规则可能不同，以会员手册为准。</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="cw-fare-conditions__foot">
+                    <p>总价 <strong>¥680</strong> <small>含税参考</small></p>
+                    <button class="cw-btn cw-btn--primary cw-btn--sm" type="button" data-confirm-fare>确认</button>
+                  </div>
+                </div>
+
+  </main>
+
+  <div id="toast" class="cw-toast" role="status" aria-live="polite"></div>
+  <script src="ui.js" defer></script>
+</body>
+</html>

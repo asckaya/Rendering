@@ -9,7 +9,6 @@ export { collect } from "./core/agents/agent-runtime.ts";
 // —— plugin entry ——
 export type { ModelApi, ModelConfig } from "./core/agents/model-registry.ts";
 export {
-	DEFAULT_MODELS,
 	materializeModels,
 	resolveModel,
 } from "./core/agents/model-registry.ts";
@@ -28,8 +27,6 @@ export {
 	fileConfigSchema,
 } from "./core/config/config-schema.ts";
 export type { ExpertConfig, ThinkLevel } from "./core/config/expert-config.ts";
-export { DEFAULT_EXPERTS } from "./core/config/expert-config.ts";
-export { DEFAULT_RULES } from "./core/config/rule-defaults.ts";
 export type { ResolvedRules, RuleLayer } from "./core/config/rule-resolver.ts";
 export { resolveRules, stringRule } from "./core/config/rule-resolver.ts";
 // —— application layer ——

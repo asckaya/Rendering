@@ -17,7 +17,7 @@ export function InstructionEditor({
   return (
     <div className="flex flex-col gap-2">
       {rows.map((item, index) => (
-        <div className="flex items-start gap-1.5" key={index}>
+        <div className="flex items-start gap-1.5" key={item || 'empty'}>
           <TextArea
             required={value.length > 0}
             aria-label={t('task.instructions.label', { index: index + 1 })}

@@ -91,6 +91,11 @@ async function configuration(): Promise<RenderingConfig> {
 		workflowDir: join(root, "workflows"),
 		workflow: "page",
 		skillRoots: [],
+		skillPolicy: {
+			namespace: "ceair",
+			publisher: "rendering-ceair",
+			ontologyFile: "ceair.yaml",
+		},
 		models: [],
 		experts: [],
 		rules: [],
