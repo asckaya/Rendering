@@ -1,0 +1,251 @@
+{
+  "source": "User-saved ceair.com/zh/cny/home HTML and companion resource archive",
+  "purpose": "Static visual reference; not an operational website or a standalone licensed component library",
+  "entry": "reference.html",
+  "hero": "assets/W020240904542103660171.png",
+  "banner": "assets/W020261202470292155330.png",
+  "excluded": "All JavaScript bundles, tracking, captcha and embedded frame documents",
+  "limitations": [
+    "Saved-page state is a reference, not proof of current live site behavior.",
+    "Iconfont CSS is present, but its external font binaries were not included.",
+    "Some image content is embedded in reference.html as data URIs.",
+    "Saved dates, offers and prices are reference snapshots; generated demos must use coherent mock data."
+  ],
+  "assets": [
+    {
+      "path": "assets/16e6e27464e73341a4b6d2693998d3aca5.jpg",
+      "bytes": 234416,
+      "sha256": "62507e4f16cf045869da830e3fa13cf4a59d1b3dcf7dcc920aa8495f3a1c8a9a"
+    },
+    {
+      "path": "assets/2004fa4f1da4b144dc8560ce97effcfbc0.png",
+      "bytes": 190577,
+      "sha256": "44bbd023a2be37a0eddf8df8866463be768c8ea4ac74dc0d8cad303d2230973c"
+    },
+    {
+      "path": "assets/2058a737e666244d90bbafbfc9f59eb2da.png",
+      "bytes": 232801,
+      "sha256": "8e67abf34d00f63729b087549737156b7f3e5b3eb1656ea34ce01898bd70870b"
+    },
+    {
+      "path": "assets/206f39410cc417486db7e8ce07a0cb2f01.png",
+      "bytes": 226628,
+      "sha256": "ede813866e57400501ef66dcae4a62c21631c865f5cf8326f4f9cfa4e293b5d2"
+    },
+    {
+      "path": "assets/20bdcca06a68e34fe49d0b59f936bc3ca5.png",
+      "bytes": 225607,
+      "sha256": "2037084e7f4879d5d06b8a8a6c6aa0b94132ebc2a58c6443c5be3ba1bc03cdd0"
+    },
+    {
+      "path": "assets/20e638f501a3804982a725949b065da722.png",
+      "bytes": 181327,
+      "sha256": "d118c40377c178a20969e9e2c271f7b35493660af555c75ecba68c119b5cc4c8"
+    },
+    {
+      "path": "assets/20eb03b50c5c48420883ca5f3f79a45a98.png",
+      "bytes": 251597,
+      "sha256": "417efe627bf1b71584c2d4a18409abe51e5d8408590e37fa1575cb0174abc41d"
+    },
+    {
+      "path": "assets/270a4c813037e64a9fbfc1e665fb326b91.png",
+      "bytes": 201765,
+      "sha256": "d15add25d9cabde53cb35011d912d4ab73581e6d54c32e4440045a0310609928"
+    },
+    {
+      "path": "assets/39f2132ad9c542c88c4d7319b57ac21b.jpg",
+      "bytes": 277700,
+      "sha256": "57f80672aee1212d7f6c7603475a83ea67f987626a9b4a62fffa3c48f7ae3a39"
+    },
+    {
+      "path": "assets/ENY.jpg",
+      "bytes": 89551,
+      "sha256": "04df9b0d5f8432c8258d044cb9ea74e122102d4cbe5ba8688b3b620471e08685"
+    },
+    {
+      "path": "assets/JGS.jpg",
+      "bytes": 40085,
+      "sha256": "5b75b39029d5d19f19aa46b08b968b437390622ffe18deb96942c600c20f830d"
+    },
+    {
+      "path": "assets/KWE.jpg",
+      "bytes": 68261,
+      "sha256": "ee72da1404a55f75ecf13addd42fadbf18ecfbc28b2e24866e8082bf090e5c45"
+    },
+    {
+      "path": "assets/TYN.jpg",
+      "bytes": 69552,
+      "sha256": "a7d783c983796fa6149e072fc286ff0cf280769d63f15abbe46c8dd9c1c4a9bf"
+    },
+    {
+      "path": "assets/W020230904334653492856.png",
+      "bytes": 1275,
+      "sha256": "c98734ac01e8fd2ef4bbed25788c3b10fa34a8f8aa5c8d1622646741d2d3abb9"
+    },
+    {
+      "path": "assets/W020230904491009072683.png",
+      "bytes": 497701,
+      "sha256": "61bd35cf0530d167e2467569f9242121266576d590f080e399a7fc971caa2395"
+    },
+    {
+      "path": "assets/W020230904492041873094.png",
+      "bytes": 110157,
+      "sha256": "97b0a318b4d2c85e0f496ce0a497bd4d9e901e14033bef78222c06d1118a4368"
+    },
+    {
+      "path": "assets/W020230905670498594247.png",
+      "bytes": 94610,
+      "sha256": "60d0144bd397478c68572775731275f391f677cbec461aefe725364d99cc968c"
+    },
+    {
+      "path": "assets/W020230906660858612474.png",
+      "bytes": 1362,
+      "sha256": "712f77f0dac8f4624aa45c73f8415bdd6ca917149dc4708f86c55443d72de2c1"
+    },
+    {
+      "path": "assets/W020230906661381640847.png",
+      "bytes": 1045,
+      "sha256": "8e1b20f12552a25e2f033e061c49e317ade43eaf5c8ffb4d37a56bf931e5a119"
+    },
+    {
+      "path": "assets/W020230906663478971639.png",
+      "bytes": 706,
+      "sha256": "be0abedf19f75164c040e769812500f07cc0b602b40ffd114ac1ff3898e3c104"
+    },
+    {
+      "path": "assets/W020230906666061590269.png",
+      "bytes": 1462,
+      "sha256": "47cb5c0ccd21ac6565248fb99cb54e164f5691f41c4051b5f4cd85d782d83747"
+    },
+    {
+      "path": "assets/W020230906667514984875.png",
+      "bytes": 929,
+      "sha256": "ce40b367f96da44829fdf05e26d2bcb10dd86bb1dc7930194ad52b87b810fbf4"
+    },
+    {
+      "path": "assets/W020230906668097681615.png",
+      "bytes": 706,
+      "sha256": "be0abedf19f75164c040e769812500f07cc0b602b40ffd114ac1ff3898e3c104"
+    },
+    {
+      "path": "assets/W020231025383261785946.png",
+      "bytes": 3844,
+      "sha256": "0afc235e543a5f3c2a12d49264ace4ade057118081ec0d315553fa53e27813c5"
+    },
+    {
+      "path": "assets/W020240904481285946354.png",
+      "bytes": 28694,
+      "sha256": "400d7c8308a78553a873e46cef62c8f376d2a9b3f6eb914ad852cb190723960d"
+    },
+    {
+      "path": "assets/W020240904542103660171.png",
+      "bytes": 565622,
+      "sha256": "3d1c24aefe0e8cc0727e3e7d9acae7d335425a6fca7f602429365954540b1d00"
+    },
+    {
+      "path": "assets/W020261201542064619521.png",
+      "bytes": 32328,
+      "sha256": "d8f2840f2d71b647ee6cd09794f5d6efb0df8b0b4fe1c8d415dfa626f55d41d1"
+    },
+    {
+      "path": "assets/W020261202470292155330.png",
+      "bytes": 109208,
+      "sha256": "9133b2f7880dcd466f8418561210b95d1b92452be1d9db0a5075b1d16d05c4f5"
+    },
+    {
+      "path": "assets/airplane.1e43138.png",
+      "bytes": 3728,
+      "sha256": "44d9f71aaa14d1d5eccb2be96ba9d7f11c51306f8068a7086e8326e90e43f40e"
+    },
+    {
+      "path": "assets/airplane.6a6ab68.png",
+      "bytes": 1352,
+      "sha256": "b826849f119962b574a909d7750efda78e381aacff860d89506e8a342841364e"
+    },
+    {
+      "path": "assets/app_screen_shot.png",
+      "bytes": 85961,
+      "sha256": "2ad93b68b8575e6cc518d4235d934643ac769e0797617b7ef63d629bf45dcb34"
+    },
+    {
+      "path": "assets/change.7b0e3a9.png",
+      "bytes": 1005,
+      "sha256": "3f1f45eaa475d9ac9f3f09ec5b71405b7f7db0e86f79c4c3729984eeca99ff59"
+    },
+    {
+      "path": "assets/d77741004d18417098a1c9716d78e5ec.jpg",
+      "bytes": 177394,
+      "sha256": "9c2c1a695945e18a716d555ed0be56b01687db62bc9309aa49b52aaf8c6ce040"
+    },
+    {
+      "path": "assets/f4f5b2d2e69d42448f7d905f29de502c.jpg",
+      "bytes": 88120,
+      "sha256": "f1355b75083c24ec154d757b4352e2c842d4cf2ddef89acab3b8de49d80a56ff"
+    },
+    {
+      "path": "assets/font_1997632_o5k9ir8th1.css",
+      "bytes": 21420,
+      "sha256": "f69e1dd19a7dc703b6088592a1be25607e7309c0861d301b1eeb33116c510401"
+    },
+    {
+      "path": "assets/hotel.0f07a24.png",
+      "bytes": 1204,
+      "sha256": "4ddc5026d9681a10fb10b3cd7a9b4e5bde9c55dca53e7ab942631d566dff82dd"
+    },
+    {
+      "path": "assets/index.css",
+      "bytes": 216105,
+      "sha256": "f480d91271357d83009acbc4abef078af4bcb501cba8254c322a590ae47ee8bb"
+    },
+    {
+      "path": "assets/leftbtn.51afee7.png",
+      "bytes": 8800,
+      "sha256": "09f4ebe25dcd6da51d7df74f292f2fcc5156ae1b4f645cea265ca5bb005fe478"
+    },
+    {
+      "path": "assets/line.1ac9fda.png",
+      "bytes": 2340,
+      "sha256": "6ac62c9db52230f78dc1711a5ac4986d4e961f9412b59d8f77ee3db8bf8fab67"
+    },
+    {
+      "path": "assets/login_loading.gif",
+      "bytes": 17805,
+      "sha256": "2707b3a84edcd72de7f0fb3a97d77b901f04fa579fceec09452e37f637abbee8"
+    },
+    {
+      "path": "assets/main.css",
+      "bytes": 11431,
+      "sha256": "b1a808c66ad1c7f9d983f479bd003518a0605827a442e1f3b2cc1b1b48858a3e"
+    },
+    {
+      "path": "assets/next-btn.a7bdab4.png",
+      "bytes": 5528,
+      "sha256": "9d84a3fa7b3e3a6ceab40dc6461b2e4079428da8e77b37536c1fa276d02fe28f"
+    },
+    {
+      "path": "assets/online_img_zh.fd2e607.png",
+      "bytes": 13400,
+      "sha256": "8d6857cf206f05f7fcced79ac0229a0f9eeb8b827283c71d5955f99130c2592b"
+    },
+    {
+      "path": "assets/ps_6b3a06ab-4391-405f-8791-c2c103c8820f.jpg",
+      "bytes": 69178,
+      "sha256": "909ea6d6f9879aa9a0c68ae93f16496a3cdecc74c82b176fc688598b7b2bd729"
+    },
+    {
+      "path": "assets/rightbtn.b534c71.png",
+      "bytes": 8766,
+      "sha256": "195b3230b9fc0d51fa0963a43e3c22d0f603e5070c28c1ff35c126f69ebb1452"
+    },
+    {
+      "path": "assets/shadow.687f9d3.png",
+      "bytes": 1230,
+      "sha256": "a1366775a5e8ef2576790ad0ded833bb0c4e0f1e4caaa6b35d80905b6e95734e"
+    },
+    {
+      "path": "assets/title_zh.96f5fab.png",
+      "bytes": 1342,
+      "sha256": "f39a93e39eb8668545b4c035f610ae7d187cd7c225ceaf0efabf0f16b8151749"
+    }
+  ]
+}

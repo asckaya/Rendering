@@ -4,6 +4,8 @@ A web design partner where a team of specialised agents turns a request into an 
 
 You describe what you need, choose the delivery target, skills and constraints for this task, then watch real collaboration happen. Every round ends with an immutable snapshot — page, design tokens, checks, disagreements and a ZIP — that you can revisit, point at, and revise.
 
+Continuing a conversation restores the latest completed page in that conversation's ancestry, including editable sources and assets. Cancelled turns preserve the conversation's requirements without replacing its delivered code. Local edits patch that baseline; unrelated modules and design decisions remain in place. Cosmetic review suggestions stay in the report rather than automatically expanding a local edit into a redesign. Failed checks still enter repair, and an explicit request to continue repairing can include suggestions. A new conversation starts independently; missing or damaged selected deliveries are reported rather than replaced with another conversation's files.
+
 ## Requirements
 
 Node.js ≥ 26.13.1 and the pinned pnpm. `.node-version` pins the Node.js version used by CI; `package.json` pins pnpm. The monorepo has exactly one `pnpm-lock.yaml`.
@@ -106,6 +108,10 @@ These directories are user data. Refactors and directory moves never clear histo
 
 ## HTTP surface
 
+The composer supports selecting or dropping up to six PDF, HTML, TXT, Markdown, JSON, CSS or CSV references (16 MiB per file). PDF text extraction requires `pdftotext` from Poppler on the server; scanned PDFs need OCR and are rejected with an explanation. HTML is parsed as reference text without executing scripts. Files are stored under user-specific `.rendering/imports/attachments/` directories and staged into each run's workspace. References carry into subsequent turns and can be removed from the draft; ZIP and image understanding are not included. Uploads use authenticated `POST /attachments`, with metadata at `GET /attachments/:id`.
+
+Continue from a selected run to retain its requirements, attachment references and an editable copy of its immutable page delivery. Each turn still has its own run and snapshot, while the sidebar groups turns into one conversation; previous turns remain accessible from the transcript. New Design starts a separate conversation.
+
 The server exposes REST resources plus an SSE stream, with RFC 9457 style problem bodies for errors.
 
 | Endpoint | Purpose |
@@ -161,3 +167,5 @@ The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532)
 - Workflow configuration: [config/workflows/README.md](config/workflows/README.md)
 - Bundled skill provenance: [config/skills/NOTICE.md](config/skills/NOTICE.md)
 - Repository rules: [AGENTS.md](AGENTS.md), [web client](apps/web/AGENTS.md), [backend](packages/backend/AGENTS.md)
+
+Visual review uses desktop and phone PNGs from the current browser check. Configure the review expert with an image-capable model and declare its input as ["text", "image"] in the model configuration. Text-only reviewers receive an explicit limitation, and the report marks screenshot review as incomplete. Repair captures the changed page again before checking the assigned findings. UI UX Pro Max searches record the scenario and search questions in design/ux-advice.md; the UI handoff identifies which results it adopted.

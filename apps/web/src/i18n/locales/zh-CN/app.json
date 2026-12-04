@@ -78,7 +78,23 @@
     "inputLabel": "设计需求",
     "newProject": "新建项目…",
     "teamTitle": "选择本次设计的协作团队",
-    "dismissError": "关闭提示"
+    "dismissError": "关闭提示",
+    "attachFile": "添加附件",
+    "attachmentUploading": "上传并解析中…",
+    "attachmentHint": "可拖入 PDF、HTML、TXT、MD、JSON、CSS、CSV · 每个≤16 MiB",
+    "attachmentLimit": "每轮最多引用6个附件",
+    "attachmentSize": "附件不能超过16 MiB",
+    "attachmentReadError": "读取附件失败",
+    "removeAttachment": "移除附件 {{name}}",
+    "attachmentDefaultPrompt": "请结合附件中的资料处理本轮需求。",
+    "attachmentInvalidResponse": "附件接口返回了无效内容，请刷新后重试",
+    "cancelUpload": "取消上传",
+    "attachmentCancelled": "已取消上传，未加入本轮需求",
+    "attachmentParsed": "已解析 {{count}} 字符",
+    "attachmentPreview": "查看解析内容",
+    "attachmentMetadataPending": "附件 {{count}}（详情尚未读出，可移除）",
+    "attachmentFileInput": "选择附件文件",
+    "retryAttachmentRead": "重新读取附件信息"
   },
   "conversation": {
     "designPartner": "让想法成形",
@@ -173,7 +189,17 @@
       "repair": "提交并再修复一轮",
       "retry": "确认重试",
       "resume": "确认继续"
-    }
+    },
+    "approvalSummary": "查看方案与检查说明",
+    "approvalHelp": "点击下方按钮继续，也可以先补充修改意见。",
+    "stopApproval": "停止任务",
+    "reviseApproval": "按意见修改方案",
+    "repairApproval": "继续修复",
+    "confirmDesign": "确认方案并生成",
+    "confirmDelivery": "接受当前结果并交付",
+    "previousTurn": "第 {{count}} 轮需求与补充",
+    "viewTurn": "查看此轮记录",
+    "attachmentsSubmitted": "本轮已提交 {{count}} 个附件，解析文本已加入需求上下文。"
   },
   "preview": {
     "preview": "页面预览",
@@ -279,7 +305,9 @@
     "demoLive": "进行中的协作演示",
     "demoLiveHint": "示例事件回放，不会调用模型。",
     "replay": "回放协作过程",
-    "notCompleted": "未完成"
+    "notCompleted": "未完成",
+    "toolExecuting": "正在执行：{{name}}",
+    "toolWaiting": "工具仍未返回，不代表页面有新进展。你可以停止任务，或继续等待工具返回。"
   },
   "documents": {
     "designTitle": "设计语言",

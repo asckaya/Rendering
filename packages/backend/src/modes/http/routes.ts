@@ -25,6 +25,10 @@ import {
 	type SkillLibraryService,
 } from "../../services/skill-library-service.ts";
 import {
+	saveTaskAttachment,
+	taskAttachment,
+} from "../../services/task-attachments.ts";
+import {
 	TaskOptionsError,
 	taskOptionsSchema,
 } from "../../services/task-options.ts";
@@ -147,7 +151,7 @@ export async function route(
 					...manifest,
 					...(manifest.previewEntry
 						? {
-								previewUrl: `http://${host}.localhost:${request.socket.localPort}/${manifest.previewEntry}`,
+								previewUrl: `/api/preview/${host}/${manifest.previewEntry}`,
 							}
 						: {}),
 				},
@@ -274,6 +278,48 @@ export async function route(
 	}
 
 	// Uploaded tokens live with the other runtime state, keyed by content hash so re-uploading is free.
+	if (url.pathname === "/attachments" && request.method === "POST") {
+		try {
+			return send(
+				response,
+				201,
+				await saveTaskAttachment(
+					rendering.configuration().rootDir,
+					user.id,
+					await readJson(request, 25 * 1024 * 1024),
+				),
+				request,
+			);
+		} catch (error) {
+			return send(
+				response,
+				400,
+				{ error: error instanceof Error ? error.message : "附件上传失败" },
+				request,
+			);
+		}
+	}
+	if (
+		parts[0] === "attachments" &&
+		parts.length === 2 &&
+		request.method === "GET"
+	) {
+		try {
+			return send(
+				response,
+				200,
+				await taskAttachment(
+					rendering.configuration().rootDir,
+					user.id,
+					parts[1] ?? "",
+				),
+				request,
+			);
+		} catch {
+			return send(response, 404, { error: "附件不存在或无权访问" }, request);
+		}
+	}
+
 	async function saveImportedTokens(
 		root: string,
 		body: Record<string, unknown>,

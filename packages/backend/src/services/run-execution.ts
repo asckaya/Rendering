@@ -130,6 +130,7 @@ export async function executeRun(
 				projectDir: project.dir,
 				id,
 				project: projectSlug,
+				userId: store.get(id)?.userId ?? "default",
 				text,
 				task,
 				store,
@@ -254,6 +255,7 @@ export async function executeRun(
 					),
 				})
 			: pageWorkflow({
+					requestText: text,
 					...(contracts ? { contracts } : {}),
 					...(config.browserExecutable
 						? { browserExecutable: config.browserExecutable }
@@ -442,7 +444,13 @@ export async function executeRun(
 		// Redact on the way out: a provider echoing a token must not reach disk, DB or SSE.
 		const message = redact(describeError(error));
 
-		logger.warn("run interrupted", { run: id, error: message });
+		logger.warn("run interrupted", {
+			run: id,
+			error: message,
+			...(error instanceof Error && error.stack
+				? { stack: redact(error.stack) }
+				: {}),
+		});
 
 		if (isTimeout(error) || isTimeout(signal.reason)) {
 			const timedOut = new RunTimedOut(undefined, config.timeoutMs, {

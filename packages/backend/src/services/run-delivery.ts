@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, rename, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
 	archiveArtifacts,
@@ -76,7 +76,23 @@ export async function deliverRun(input: {
 	artifacts.push(...(await collectProjectSource(workspace)));
 	artifacts.push(await archiveArtifacts(artifacts));
 	const snapshotArtifacts = join(snapshotDir, "artifacts");
-	const delivery = await writeArtifacts(snapshotArtifacts, artifacts);
+	try {
+		await readFile(join(snapshotDir, "delivery.json"));
+		throw new Error("该运行已有不可变交付，不能覆盖");
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+	}
+	// A previous failed attempt may have written only part of the snapshot.
+	// Finish a fresh staging tree before replacing any uncommitted files.
+	const snapshotStage = join(snapshotDir, ".delivery-staging");
+	await rm(snapshotStage, { recursive: true, force: true });
+	await writeArtifacts(snapshotStage, artifacts);
+	await rm(snapshotArtifacts, { recursive: true, force: true });
+	await rename(snapshotStage, snapshotArtifacts);
+	const delivery = {
+		dir: snapshotArtifacts,
+		files: artifacts.map((file) => join(snapshotArtifacts, file.name)),
+	};
 	const metadata: Snapshot = {
 		version: 1,
 		runId: id,

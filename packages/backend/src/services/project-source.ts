@@ -4,6 +4,7 @@ import type { Artifact } from "../core/run/artifacts.ts";
 
 const EXCLUDED_DIRECTORIES = new Set([
 	"node_modules",
+	"attachments",
 	"dist",
 	"build",
 	"coverage",

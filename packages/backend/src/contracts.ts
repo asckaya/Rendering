@@ -66,3 +66,4 @@ export type {
 	LibrarySearchResponse,
 	LibrarySearchSkill,
 } from "./services/skill-library-service.ts";
+export type { TaskAttachment } from "./services/task-attachments.ts";

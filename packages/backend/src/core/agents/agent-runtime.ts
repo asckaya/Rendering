@@ -11,6 +11,8 @@ export interface AgentRequest {
 	/** Host-enforced analysis task: local read tools only, no MCP or design mutation tools. */
 	readonly readOnly?: boolean;
 	readonly prompt: string;
+	/** PNG screenshots from the current browser verification. */
+	readonly imagePaths?: readonly string[];
 	/** Skills this call may load; an empty array means none. */
 	readonly skills?: readonly string[];
 	/** Working directory for this call; experts may write files and run commands there. */
@@ -35,6 +37,10 @@ export type AgentEvent =
 	| {
 			readonly type: "tool";
 			readonly name: string;
+			readonly callId?: string;
+			readonly phase?: "started" | "completed";
+			readonly startedAt?: number;
+			readonly durationMs?: number;
 			/** What the call touched: a path, a command, a URL. Absent when the tool takes no target. */
 			readonly target?: string;
 			/** False when the tool itself failed; the agent usually reacts in its next message. */
@@ -55,6 +61,7 @@ export type AgentEvent =
 
 export interface AgentRuntime {
 	readonly id: string;
+	canReadImages?(model?: string): Promise<boolean>;
 	run(request: AgentRequest): AsyncIterable<AgentEvent>;
 }
 

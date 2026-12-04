@@ -35,6 +35,8 @@ tokens.json 的标准红蓝来自第 5 页。其余正文色、状态色、深�
 
 ## 官网组件参考
 
+用户保存的官网首页视觉参考已整理在 `references/official-home/`。先读其中的 `README.md` 和 `manifest.json`，再按需要查看 `reference.html`、图片与 CSS。该静态参考已移除脚本，不提供官网真实交互；图标字体文件仍有缺失。生成页面时仅复制实际用到的素材，城市、日期等交互结合下列组件实现，不能把整页截图作为交付页面。
+
 组件目录为 `components/catalog.json`。日历、城市选择、价格权益与流程状态可优先查阅对应的 HTML 与效果图。源码属于静态视觉导出，页面实现应按当前需求生成响应式布局、状态与交互。图标按原设计语义使用，交付时连同页面一起打包。
 
 客票退改与旅客服务缺少东航自有图标时，可使用 `assets/icons/iconfont/ticket.svg` 和 `assets/icons/iconfont/headset.svg`。两项由 Iconfont 图集选型，使用 IconPark 的 Apache-2.0 上游 SVG，包内交付请同时携带 `assets/icons/iconfont/LICENSE.txt`。

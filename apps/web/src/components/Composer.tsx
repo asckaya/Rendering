@@ -10,14 +10,17 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/utils';
 import type { ComposerActivity } from '../types';
+import { AttachmentPicker } from './AttachmentPicker';
 import { IconButton } from './ui';
 import { Select } from './ui/Select';
 
 interface Props {
+  attachmentIds?: readonly string[];
+  onAttachmentsChange?: (ids: string[]) => void;
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
@@ -36,6 +39,8 @@ interface Props {
 }
 
 export function Composer({
+  attachmentIds = [],
+  onAttachmentsChange,
   value,
   onChange,
   onSend,
@@ -53,8 +58,13 @@ export function Composer({
   onRemoveFeedback,
 }: Props) {
   const { t } = useTranslation();
+  const [uploading, setUploading] = useState(false);
   const busy = activity === 'submitting' || activity === 'running' || activity === 'stopping';
-  const canSend = (value.trim().length > 0 || feedback.length > 0) && !busy && activity !== 'demo';
+  const canSend =
+    (value.trim().length > 0 || feedback.length > 0 || attachmentIds.length > 0) &&
+    !busy &&
+    !uploading &&
+    activity !== 'demo';
   const label = workflowLabel || t('workspace.team');
 
   return (
@@ -112,6 +122,13 @@ export function Composer({
             </ul>
           ) : null}
 
+          {onAttachmentsChange ? (
+            <AttachmentPicker
+              ids={attachmentIds}
+              onChange={onAttachmentsChange}
+              onBusy={setUploading}
+            />
+          ) : null}
           <TextArea
             readOnly={activity === 'demo'}
             id="design-input"

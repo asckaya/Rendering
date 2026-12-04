@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEvent } from "../src/core/agents/agent-runtime.ts";
 import { createPiRuntime } from "../src/core/agents/pi-adapter.ts";
@@ -6,6 +9,9 @@ type SdkEvent = {
 	type: string;
 	assistantMessageEvent?: { type: string; delta: string };
 	toolName?: string;
+	toolCallId?: string;
+	args?: Record<string, unknown>;
+	isError?: boolean;
 };
 const sdk = vi.hoisted(() => ({
 	create: vi.fn(),
@@ -15,6 +21,7 @@ const sdk = vi.hoisted(() => ({
 	subscribe: vi.fn(),
 	prompt: vi.fn(),
 	abort: vi.fn(),
+	bindExtensions: vi.fn(),
 	dispose: vi.fn(),
 	unsubscribe: vi.fn(),
 	listener: undefined as ((event: SdkEvent) => void) | undefined,
@@ -44,6 +51,7 @@ beforeEach(() => {
 		return sdk.unsubscribe;
 	});
 	sdk.abort.mockResolvedValue(undefined);
+	sdk.bindExtensions.mockResolvedValue(undefined);
 	sdk.prompt.mockImplementation(async () => {
 		sdk.listener?.({
 			type: "message_update",
@@ -56,6 +64,7 @@ beforeEach(() => {
 			subscribe: sdk.subscribe,
 			prompt: sdk.prompt,
 			abort: sdk.abort,
+			bindExtensions: sdk.bindExtensions,
 			dispose: sdk.dispose,
 		},
 	});
@@ -68,6 +77,129 @@ async function collect(events: AsyncIterable<AgentEvent>) {
 }
 
 describe("real session arguments and lifecycle of the pi adapter", () => {
+	it("reports a pending tool before it completes and pairs the final result by call id", async () => {
+		let finish: (() => void) | undefined;
+		sdk.prompt.mockImplementation(async () => {
+			sdk.listener?.({
+				type: "tool_execution_start",
+				toolCallId: "search",
+				toolName: "bash",
+				args: { command: "find . -name brief.md" },
+			});
+			await new Promise<void>((resolve) => {
+				finish = resolve;
+			});
+			sdk.listener?.({
+				type: "tool_execution_end",
+				toolCallId: "search",
+				toolName: "bash",
+				isError: false,
+			});
+		});
+		const stream = createPiRuntime()
+			.run({ role: "writer", prompt: "生成", cwd: "/task" })
+			[Symbol.asyncIterator]();
+		const started = (await stream.next()).value;
+		expect(started).toMatchObject({
+			type: "tool",
+			phase: "started",
+			callId: "search",
+			target: "find . -name brief.md",
+			startedAt: expect.any(Number),
+		});
+		finish?.();
+		const ended = (await stream.next()).value;
+		expect(ended).toMatchObject({
+			type: "tool",
+			phase: "completed",
+			callId: "search",
+			ok: true,
+			durationMs: expect.any(Number),
+		});
+		await stream.next();
+		await stream.next();
+		expect(sdk.bindExtensions).toHaveBeenCalledOnce();
+	});
+	it("passes current PNG bytes only to image-capable models", async () => {
+		const folder = await mkdtemp(join(tmpdir(), "rendering-vision-"));
+		try {
+			const screenshot = join(folder, "desktop.png");
+			await writeFile(screenshot, Buffer.from([137, 80, 78, 71]));
+			sdk.getModel.mockReturnValue({
+				id: "vision",
+				provider: "test",
+				input: ["text", "image"],
+			});
+			const runtime = createPiRuntime({
+				models: [
+					{
+						alias: "vision",
+						provider: "test",
+						baseUrl: "http://localhost",
+						api: "openai-completions",
+						modelId: "vision",
+					},
+				],
+			});
+			await collect(
+				runtime.run({
+					role: "review",
+					prompt: "复核",
+					imagePaths: [screenshot],
+				}),
+			);
+			expect(sdk.prompt).toHaveBeenCalledWith(
+				expect.stringContaining("本次附上当前页面截图"),
+				{
+					images: [
+						{
+							type: "image",
+							mimeType: "image/png",
+							data: Buffer.from([137, 80, 78, 71]).toString("base64"),
+						},
+					],
+				},
+			);
+		} finally {
+			await rm(folder, { recursive: true, force: true });
+		}
+	});
+
+	it("discloses unavailable visual review without submitting images to text-only models", async () => {
+		sdk.getModel.mockReturnValue({
+			id: "text",
+			provider: "test",
+			input: ["text"],
+		});
+		const runtime = createPiRuntime({
+			models: [
+				{
+					alias: "text",
+					provider: "test",
+					baseUrl: "http://localhost",
+					api: "openai-completions",
+					modelId: "text",
+				},
+			],
+		});
+		const events = await collect(
+			runtime.run({
+				role: "review",
+				prompt: "复核",
+				imagePaths: ["/not-read.png"],
+			}),
+		);
+		expect(sdk.prompt).toHaveBeenCalledWith(
+			expect.stringContaining("截图视觉复核未完成"),
+		);
+		expect(
+			events.some(
+				(event) =>
+					event.type === "delta" && event.text.includes("截图视觉复核未完成"),
+			),
+		).toBe(true);
+	});
+
 	it("passes this call's tool whitelist and the low thinking level and stops the SDK from substituting its own skill library", async () => {
 		const runtime = createPiRuntime({
 			thinkingLevel: "low",

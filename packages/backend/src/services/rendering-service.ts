@@ -878,6 +878,7 @@ export async function createRendering(input: {
 			)
 				throw new Error("该任务没有可恢复的检查点");
 			recovered.delete(id);
+			store.markQueued(id);
 			return start(
 				journal.text,
 				{ project: journal.project },
@@ -886,7 +887,20 @@ export async function createRendering(input: {
 		},
 
 		history(limit = 20, userId) {
-			return store.list(limit, userId === undefined ? undefined : { userId });
+			return store
+				.list(limit, userId === undefined ? undefined : { userId })
+				.map((record) => {
+					const memory = store
+						.events(record.id, 10)
+						.find((event) => event.type === "run:memory");
+					return memory?.type === "run:memory" && memory.turns[0]
+						? {
+								...record,
+								threadId: memory.turns[0].id,
+								threadInput: memory.turns[0].input,
+							}
+						: record;
+				});
 		},
 
 		eventsSince(id, afterSeq, limit) {
@@ -905,7 +919,13 @@ export async function createRendering(input: {
 			if (!record || !ownedBy(record, userId)) return undefined;
 			const conversation = await conversationView(current.config.rootDir, id);
 			return {
-				record,
+				record: conversation?.turns[0]
+					? {
+							...record,
+							threadId: conversation.turns[0].id,
+							threadInput: conversation.turns[0].input,
+						}
+					: record,
 				events: [...store.events(id, 100000)],
 				...(conversation ? { conversation } : {}),
 			};

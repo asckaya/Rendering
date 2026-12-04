@@ -3,6 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { activityFromEvents } from '../src/lib/run-activity';
 
 describe('activityFromEvents', () => {
+  it('pairs parallel tool starts and outcomes by call id without double counting', () => {
+    const activities = activityFromEvents([
+      { type: 'step:start', step: 'implement', title: '生成页面' },
+      { type: 'agent:tool', step: 'implement', name: 'bash', callId: 'a', phase: 'started', startedAt: 1000, target: 'find . -name brief.md' },
+      { type: 'agent:tool', step: 'implement', name: 'read', callId: 'b', phase: 'started', startedAt: 1100, target: 'brief.md' },
+      { type: 'agent:tool', step: 'implement', name: 'read', callId: 'b', phase: 'completed', ok: true, durationMs: 50 },
+    ]);
+    expect(activities[0]?.tools).toHaveLength(2);
+    expect(activities[0]?.tools[0]).toMatchObject({ callId: 'a', phase: 'started' });
+    expect(activities[0]?.tools[1]).toMatchObject({ callId: 'b', phase: 'completed', ok: true });
+  });
   it('keeps a skipped step in the record with its reason', () => {
     const events: RenderingEvent[] = [
       {

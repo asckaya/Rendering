@@ -8,6 +8,7 @@
       "!templates",
       "!config/skills",
       "!config/design-systems/eastern/components/*/*",
+      "!config/design-systems/eastern/references/official-home",
       "!.agents",
       "!.rendering",
       "!dist",

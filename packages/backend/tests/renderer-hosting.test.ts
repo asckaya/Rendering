@@ -1,8 +1,12 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { loadConfig } from "../src/config.ts";
+import { openDatabase } from "../src/core/run/database.ts";
+import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { serve } from "../src/modes/http/index.ts";
 
 let root: string;
@@ -28,6 +32,124 @@ afterEach(async () => {
 });
 
 describe("renderer hosting", () => {
+	it("serves a sandboxed preview and relative assets through the workbench API path", async () => {
+		const config = await loadConfig({
+			cwd: root,
+			root,
+			values: { experts: [] },
+		});
+		const store = new SqliteRunStore(openDatabase(config.databasePath));
+		const id = "preview-contract";
+		store.create({
+			id,
+			project: "demo",
+			input: "page",
+			workflow: "page",
+			startedAt: Date.now(),
+			status: "done",
+		});
+		const directory = join(root, ".rendering/runs", id);
+		const files = [
+			{
+				name: "page.html",
+				kind: "html",
+				text: '<h1>Current delivery</h1><script src="assets/app.js"></script>',
+			},
+			{
+				name: "app/assets/app.js",
+				kind: "asset",
+				text: "window.previewReady = true",
+			},
+		];
+		await mkdir(join(directory, "artifacts/app/assets"), { recursive: true });
+		for (const file of files)
+			await writeFile(join(directory, "artifacts", file.name), file.text);
+		await writeFile(
+			join(directory, "delivery.json"),
+			JSON.stringify({
+				version: 1,
+				runId: id,
+				resourceRoot: "app",
+				files: files.map((file) => ({
+					name: file.name,
+					kind: file.kind,
+					bytes: Buffer.byteLength(file.text),
+					sha256: createHash("sha256").update(file.text).digest("hex"),
+				})),
+			}),
+		);
+		store.addArtifacts(
+			id,
+			files.map((file) => ({
+				name: file.name,
+				kind: file.kind,
+				bytes: Buffer.byteLength(file.text),
+				path: join(directory, "artifacts", file.name),
+			})),
+		);
+		store.close();
+		for (const prefix of ["", "/api"]) {
+			const base = `${server.url}${prefix}/preview/${id}/`;
+			const document = await fetch(`${base}page.html`);
+			expect(document.status).toBe(200);
+			expect(document.headers.get("content-security-policy")).toContain(
+				"sandbox allow-scripts;",
+			);
+			expect(await document.text()).toContain("Current delivery");
+			const script = await fetch(`${base}assets/app.js`);
+			expect(script.status).toBe(200);
+			expect(await script.text()).toBe("window.previewReady = true");
+			const module = await fetch(`${base}assets/app.js`, {
+				headers: { Origin: "null" },
+			});
+			expect(module.headers.get("access-control-allow-origin")).toBe("null");
+			expect(module.headers.get("vary")).toBe("Origin");
+			const api = await fetch(`${server.url}/api/session`, {
+				headers: { Origin: "null" },
+			});
+			expect(api.headers.get("access-control-allow-origin")).not.toBe("null");
+			const traversal = await fetch(`${base}..%2f..%2fdelivery.json`);
+			expect(traversal.status).toBe(400);
+		}
+	});
+
+	it("serves attachment metadata as JSON instead of the SPA shell", async () => {
+		const headers = {
+			Authorization: `Bearer ${server.token}`,
+			"Content-Type": "application/json",
+		};
+		const upload = await fetch(`${server.url}/api/attachments`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({
+				name: "reference.html",
+				content: Buffer.from(
+					"<h1>航班参考</h1><script>bad()</script>",
+				).toString("base64"),
+			}),
+		});
+		expect(upload.status).toBe(201);
+		const saved = z.object({ id: z.string() }).parse(await upload.json());
+		for (const prefix of ["", "/api"]) {
+			const response = await fetch(
+				`${server.url}${prefix}/attachments/${saved.id}`,
+				{ headers },
+			);
+			expect(response.headers.get("content-type")).toContain(
+				"application/json",
+			);
+			const metadata = z
+				.object({ name: z.string(), preview: z.string() })
+				.parse(await response.json());
+			expect(metadata.name).toBe("reference.html");
+			expect(metadata.preview).toContain("航班参考");
+			expect(metadata.preview).not.toContain("bad()");
+		}
+		const unauthorized = await fetch(`${server.url}/attachments/${saved.id}`, {
+			headers: { host: "untrusted.example" },
+		});
+		expect(unauthorized.status).toBe(401);
+	});
 	it("serves the shell, assets and a client route fallback", async () => {
 		expect(await (await fetch(`${server.url}/`)).text()).toContain("id=root");
 		expect(

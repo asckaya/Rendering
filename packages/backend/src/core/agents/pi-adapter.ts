@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
 	type CreateAgentSessionOptions,
@@ -17,6 +18,7 @@ import type {
 } from "./agent-runtime.ts";
 import { selectMcpServers } from "./mcp-servers.ts";
 import { type ModelConfig, resolveModel } from "./model-registry.ts";
+import { workspaceSearchGuard } from "./workspace-search.ts";
 
 export interface PiRuntimeOptions {
 	/** Working directory, which decides project-level resource discovery. Defaults to process.cwd(). */
@@ -60,6 +62,16 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 
 	return {
 		id: "pi",
+		async canReadImages(alias) {
+			const target = resolveModel(options.models ?? [], alias);
+			if (!target) return false;
+			const models = await runtime();
+			return (
+				models
+					.getModel(target.provider, target.modelId)
+					?.input.includes("image") === true
+			);
+		},
 		async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
 			request.signal?.throwIfAborted();
 			const agentDir = options.agentDir ?? getAgentDir();
@@ -100,16 +112,16 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			const resourceLoader = new DefaultResourceLoader({
 				cwd,
 				agentDir,
+				extensionFactories: [
+					workspaceSearchGuard(cwd),
+					...(mcp === undefined
+						? []
+						: [createMcpExtension({ loadConfig: () => mcp })]),
+				],
 				// Selected skill bodies are included by the role request builder. Do not
 				// silently load a different global/project skill set over that selection.
 				noSkills: request.skills !== undefined,
-				...(mcp === undefined
-					? { disabledBuiltinExtensions: ["mcp"] }
-					: {
-							extensionFactories: [
-								createMcpExtension({ loadConfig: () => mcp }),
-							],
-						}),
+				...(mcp === undefined ? { disabledBuiltinExtensions: ["mcp"] } : {}),
 			});
 			await resourceLoader.reload();
 			request.signal?.throwIfAborted();
@@ -144,7 +156,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			});
 
 			// Connects the granted servers before the first prompt; tools appear as mcp__<server>__<tool>.
-			if (mcp !== undefined) await session.bindExtensions({});
+			await session.bindExtensions({});
 
 			const stream = channel<AgentEvent>();
 			let text = "";
@@ -162,6 +174,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			// Tool calls are the only record of what an expert actually did. The call's input names the
 			// target; the end event carries the outcome, so pair them and emit once.
 			const targets = new Map<string, string>();
+			const toolStarts = new Map<string, number>();
 			// The provider's stop verdict decides whether a turn produced anything at all.
 			let stopped: string | undefined;
 			const unsubscribe = session.subscribe((event) => {
@@ -194,6 +207,16 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				if (event.type === "tool_execution_start") {
 					const target = describeToolTarget(event.args);
 					if (target !== undefined) targets.set(event.toolCallId, target);
+					const startedAt = Date.now();
+					toolStarts.set(event.toolCallId, startedAt);
+					stream.push({
+						type: "tool",
+						name: event.toolName,
+						callId: event.toolCallId,
+						phase: "started",
+						startedAt,
+						...(target === undefined ? {} : { target }),
+					});
 					return;
 				}
 
@@ -201,9 +224,16 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 					const target =
 						targets.get(event.toolCallId) ?? describeToolTarget(event.result);
 					targets.delete(event.toolCallId);
+					const startedAt = toolStarts.get(event.toolCallId);
+					toolStarts.delete(event.toolCallId);
 					stream.push({
 						type: "tool",
 						name: event.toolName,
+						callId: event.toolCallId,
+						phase: "completed",
+						...(startedAt === undefined
+							? {}
+							: { startedAt, durationMs: Date.now() - startedAt }),
 						ok: !event.isError,
 						...(target === undefined ? {} : { target }),
 					});
@@ -215,7 +245,30 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			const prompt = (async () => {
 				try {
 					request.signal?.throwIfAborted();
-					await session.prompt(request.prompt);
+					const screenshots = request.imagePaths ?? [];
+					const imageCapable = model?.input?.includes("image") === true;
+					const images = imageCapable
+						? await Promise.all(
+								screenshots.map(async (path) => ({
+									type: "image" as const,
+									mimeType: "image/png",
+									data: (await readFile(path)).toString("base64"),
+								})),
+							)
+						: [];
+					const evidence =
+						screenshots.length === 0
+							? ""
+							: imageCapable
+								? "\n本次附上当前页面截图，顺序为 " +
+									screenshots.join("、") +
+									"。根据实际图片评价构图与视觉层次。"
+								: "\n截图视觉复核未完成：当前模型没有声明图片输入能力。明确报告此限制，仅检查文本与代码，不得声称已看截图。";
+					if (screenshots.length)
+						stream.push({ type: "delta", text: evidence });
+					if (images.length)
+						await session.prompt(request.prompt + evidence, { images });
+					else await session.prompt(request.prompt + evidence);
 					request.signal?.throwIfAborted();
 					if (stopped === "length")
 						throw new OutputBudgetError(

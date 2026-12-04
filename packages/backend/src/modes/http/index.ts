@@ -82,11 +82,15 @@ export async function serve(options: ServeOptions) {
 	};
 	const server = createServer((request, response) => {
 		// The browser client prefixes every call with /api; the routes themselves do not.
-		if (request.url?.startsWith("/api/")) request.url = request.url.slice(4);
+		const apiRequest = request.url?.startsWith("/api/") === true;
+		if (apiRequest && request.url) request.url = request.url.slice(4);
 		const preview = /^([a-z0-9_-]+)\.localhost(?::\d+)?$/.exec(
 			request.headers.host ?? "",
 		);
-		const previewHost = preview?.[1];
+		const previewPath = /^\/preview\/([a-z0-9_-]+)\/(.*)$/.exec(
+			new URL(request.url ?? "/", "http://preview.localhost").pathname,
+		);
+		const previewHost = preview?.[1] ?? previewPath?.[1];
 		if (previewHost) {
 			void (async () => {
 				if (request.method !== "GET" && request.method !== "HEAD") {
@@ -100,15 +104,23 @@ export async function serve(options: ServeOptions) {
 					).pathname;
 					const resource = await rendering.artifacts.previewResource(
 						previewHost,
-						decodeURIComponent(pathname.slice(1)) || "page.html",
+						decodeURIComponent(previewPath?.[2] ?? pathname.slice(1)) ||
+							"page.html",
 					);
 					response.writeHead(
 						200,
 						previewHeaders(
 							resource.name,
-							`http://${previewHost}.localhost:${request.socket.localPort}`,
+							previewPath
+								? new URL(request.url ?? "/", `http://${request.headers.host}`)
+										.origin
+								: `http://${previewHost}.localhost:${request.socket.localPort}`,
 							resource.immutable,
-							allowedOrigin(request),
+							// Sandboxed pages have an opaque origin. Only their capability-addressed
+							// preview assets accept it; authenticated API responses never do.
+							request.headers.origin === "null"
+								? "null"
+								: allowedOrigin(request),
 						),
 					);
 					response.end(request.method === "HEAD" ? undefined : resource.data);
@@ -125,6 +137,7 @@ export async function serve(options: ServeOptions) {
 			return;
 		}
 		if (
+			!apiRequest &&
 			renderer !== undefined &&
 			(request.method === "GET" || request.method === "HEAD")
 		) {

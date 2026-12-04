@@ -16,6 +16,10 @@ const modelSchema = z.object({
 	contextWindow: z.number().int().positive().optional(),
 	maxTokens: z.number().int().positive().optional(),
 	reasoning: z.boolean().optional(),
+	input: z
+		.array(z.enum(["text", "image"]))
+		.min(1)
+		.optional(),
 });
 
 const expertSchema = z.object({
