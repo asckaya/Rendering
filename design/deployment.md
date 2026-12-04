@@ -29,6 +29,18 @@ pnpm serve                       # node packages/backend/dist/modes/http/main.mj
 
 日志只记运行生命周期与失败原因，不记 prompt、模型输出和令牌；网关错误、超时、取消分别记 `run interrupted` / `run failed`。
 
+## PDF 附件解析
+
+PDF 文字提取和对应的集成测试依赖服务端 Poppler 的 `pdftotext`，它不由 `pnpm install` 安装。Ubuntu / Debian 部署前执行：
+
+```bash
+sudo apt-get update
+sudo apt-get install --yes --no-install-recommends poppler-utils
+pdftotext -v
+```
+
+其他系统同样需要安装 Poppler 并将 `pdftotext` 放入服务进程的 `PATH`。GitHub CI 在运行质量检查前安装此系统依赖；测试使用真实 PDF 解析，不跳过该检查。扫描件尚不支持 OCR。
+
 ## 浏览器
 
 浏览器检查只需要 Blink 的渲染、布局和 CDP，不需要完整 Chrome 的界面。优先安装 `chrome-headless-shell`，用 `CHROME_HEADLESS_SHELL_PATH` 指向它；没有时回退到本机 Chrome：

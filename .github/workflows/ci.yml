@@ -36,6 +36,11 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Install PDF text parser
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends poppler-utils
+          pdftotext -v
       - name: Check types, lint, tests and unused code
         run: pnpm check
       - name: Install Chromium for Playwright
