@@ -19,7 +19,7 @@ export function useTaskDraft(context: string, inheritedOptions: TaskOptions = {}
     newTask: (project: string) =>
       setDrafts((previous) => ({
         ...previous,
-        [`new:${project}`]: { text: '', options: { conversation: 'new' } },
+        [`new:${project}`]: { text: '', options: {} },
       })),
     pending: (clientId: string, project: string) =>
       setDrafts((previous) => ({
