@@ -7,18 +7,23 @@ import {
   Folder,
   FolderPlus,
   GitBranch,
+  MoreHorizontal,
   PanelLeftClose,
+  Pencil,
+  Pin,
+  PinOff,
   Plus,
   Search,
   Settings2,
   SquarePen,
+  Trash2,
   UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '../lib/format';
 import { cn } from '../lib/utils';
-import type { RunRecord } from '../types';
+import type { ProjectInfo, RunRecord } from '../types';
 import type { PageName } from '../useSurface';
 import { BrandMark as Mark } from './BrandMark';
 import type { OverlayName } from './Overlay';
@@ -26,6 +31,7 @@ import { IconButton, Kbd } from './ui';
 import { LanguageSwitcher } from './ui/LanguageSwitcher';
 
 function title(run: RunRecord, t: TFunction) {
+  if (run.threadTitle) return run.threadTitle;
   if (run.id === 'demo-airline') return t('nav.demoAirline');
   if (run.id === 'demo-question') return t('nav.demoQuestion');
   return (
@@ -70,7 +76,7 @@ interface Props {
   runs: RunRecord[];
   needsInput: string[];
   selectedId: string | null;
-  projects: string[];
+  projects: ProjectInfo[];
   collapsed: boolean;
   drawer: boolean;
   demo: boolean;
@@ -80,6 +86,12 @@ interface Props {
   onToggle: () => void;
   onOverlay: (name: OverlayName) => void;
   onNewInProject: (project: string) => void;
+  onRenameProject: (project: ProjectInfo) => void;
+  onDeleteProject: (project: ProjectInfo) => void;
+  onPinProject: (project: ProjectInfo) => void;
+  onRenameThread: (run: RunRecord) => void;
+  onDeleteThread: (run: RunRecord) => void;
+  onPinThread: (run: RunRecord) => void;
   onDemo: () => void;
   onExitDemo: () => void;
   onLibrary: () => void;
@@ -90,44 +102,99 @@ function RunEntry({
   selected,
   needsInput,
   nested = false,
+  demo,
+  menuOpen,
+  onMenu,
   onSelect,
+  onRename,
+  onDelete,
+  onPin,
 }: {
   run: RunRecord;
   selected: boolean;
   needsInput: boolean;
   nested?: boolean;
+  demo: boolean;
+  menuOpen: boolean;
+  onMenu: () => void;
   onSelect: (id: string) => void;
+  onRename: () => void;
+  onDelete: () => void;
+  onPin: () => void;
 }) {
   const { t, i18n } = useTranslation();
   return (
-    <button
-      type="button"
-      className={cn(
-        rowBase,
-        nested && 'pl-5 text-caption',
-        selected
-          ? 'bg-surface-tertiary text-foreground'
-          : 'text-muted hover:bg-default hover:text-foreground',
+    <div className="group/entry relative">
+      <button
+        type="button"
+        className={cn(
+          rowBase,
+          'pr-8',
+          nested && 'pl-5 text-caption',
+          selected
+            ? 'bg-surface-tertiary text-foreground'
+            : 'text-muted hover:bg-default hover:text-foreground',
+        )}
+        onClick={() => onSelect(run.id)}
+        title={`${run.input}\n${statusLabel(run.status, t)} · ${new Date(run.startedAt).toLocaleString(i18n.language)}`}
+        aria-current={selected ? 'page' : undefined}
+      >
+        <span
+          role="img"
+          aria-hidden={needsInput ? undefined : true}
+          className={cn('size-1.5 shrink-0 rounded-full border', statusTone[run.status])}
+          aria-label={needsInput ? t('nav.needsYou') : statusLabel(run.status, t)}
+        />
+        <span className="min-w-0 flex-1 truncate">{title(run, t)}</span>
+        {run.threadPinned ? (
+          <Pin size={11} className="shrink-0 text-muted/70" aria-label={t('nav.pinned')} />
+        ) : null}
+        {needsInput ? (
+          <span className="shrink-0 text-micro font-medium text-warning">{t('nav.needsYou')}</span>
+        ) : (
+          <span className="shrink-0 text-micro text-muted">{relativeTime(run.startedAt, t)}</span>
+        )}
+      </button>
+      {demo ? null : (
+        <button
+          type="button"
+          className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
+          onClick={onMenu}
+          aria-label={t('nav.threadActions')}
+          aria-expanded={menuOpen}
+        >
+          <MoreHorizontal size={14} />
+        </button>
       )}
-      onClick={() => onSelect(run.id)}
-      title={`${run.input}\n${statusLabel(run.status, t)} · ${new Date(run.startedAt).toLocaleString(i18n.language)}`}
-      aria-current={selected ? 'page' : undefined}
-    >
-      <span
-        role="img"
-        aria-hidden={needsInput ? undefined : true}
-        className={cn('size-1.5 shrink-0 rounded-full border', statusTone[run.status])}
-        aria-label={needsInput ? t('nav.needsYou') : statusLabel(run.status, t)}
-      />
-      <span className="min-w-0 flex-1 truncate">{title(run, t)}</span>
-      {needsInput ? (
-        <span className="shrink-0 text-micro font-medium text-warning">{t('nav.needsYou')}</span>
-      ) : (
-        <span className="shrink-0 text-micro text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          {relativeTime(run.startedAt, t)}
-        </span>
-      )}
-    </button>
+      {!demo && menuOpen ? (
+        <div className="mb-1 ml-4 flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface-secondary p-1">
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-micro text-muted hover:bg-default hover:text-foreground"
+            onClick={onPin}
+          >
+            {run.threadPinned ? <PinOff size={12} /> : <Pin size={12} />}
+            {run.threadPinned ? t('nav.unpin') : t('nav.pin')}
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-micro text-muted hover:bg-default hover:text-foreground"
+            onClick={onRename}
+          >
+            <Pencil size={12} />
+            {t('nav.rename')}
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-micro text-danger hover:bg-danger/10"
+            onClick={onDelete}
+          >
+            <Trash2 size={12} />
+            {t('nav.delete')}
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -145,6 +212,12 @@ export function Sidebar({
   onToggle,
   onOverlay,
   onNewInProject,
+  onRenameProject,
+  onDeleteProject,
+  onPinProject,
+  onRenameThread,
+  onDeleteThread,
+  onPinThread,
   onDemo,
   onExitDemo,
   onLibrary,
@@ -161,18 +234,22 @@ export function Sidebar({
     .map((run) => ({ ...run, input: run.threadInput ?? run.input }));
   const { t } = useTranslation();
   const [openProject, setOpenProject] = useState<string | null>(null);
+  const [menuKey, setMenuKey] = useState<string | null>(null);
   const selectedProject = allRuns.find((run) => run.id === selectedId)?.project;
   const selectedThread = allRuns.find((run) => run.id === selectedId)?.threadId ?? selectedId;
-  const recent = runs.filter((run) => run.project !== openProject).slice(0, 16);
-  const waiting = recent.filter((run) => needsInput.includes(run.id));
-  const rest = recent.filter((run) => !needsInput.includes(run.id));
+  const recent = runs.filter((run) => run.project !== openProject);
+  const pinned = recent.filter((run) => run.threadPinned);
+  const rest = recent.filter((run) => !run.threadPinned).slice(0, 16);
+  const waiting = rest.filter((run) => needsInput.includes(run.id));
+  const unpinned = rest.filter((run) => !needsInput.includes(run.id));
   const groups = demo
-    ? [{ label: t('nav.demoBadge'), runs: recent }]
+    ? [{ label: t('nav.demoBadge'), runs: recent.slice(0, 16) }]
     : [
+        ...(pinned.length ? [{ label: t('nav.pinned'), runs: pinned }] : []),
         ...(waiting.length ? [{ label: t('nav.needsYou'), runs: waiting }] : []),
         ...[t('nav.today'), t('nav.yesterday'), t('nav.earlier')].map((label) => ({
           label,
-          runs: rest.filter((run) => dayGroup(run, t) === label),
+          runs: unpinned.filter((run) => dayGroup(run, t) === label),
         })),
       ].filter((group) => group.runs.length);
 
@@ -184,6 +261,36 @@ export function Sidebar({
         : 'text-foreground/80 hover:bg-default hover:text-foreground',
       '[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted',
     );
+
+  const renderRun = (run: RunRecord, nested = false) => {
+    const root = run.threadId ?? run.id;
+    const key = `thread:${root}`;
+    return (
+      <RunEntry
+        key={`${nested ? 'nested:' : ''}${run.id}`}
+        run={run}
+        selected={selectedThread === root}
+        needsInput={needsInput.includes(run.id)}
+        nested={nested}
+        demo={demo}
+        menuOpen={menuKey === key}
+        onMenu={() => setMenuKey(menuKey === key ? null : key)}
+        onSelect={onSelect}
+        onRename={() => {
+          setMenuKey(null);
+          onRenameThread(run);
+        }}
+        onDelete={() => {
+          setMenuKey(null);
+          onDeleteThread(run);
+        }}
+        onPin={() => {
+          setMenuKey(null);
+          onPinThread(run);
+        }}
+      />
+    );
+  };
 
   return (
     <aside
@@ -287,67 +394,119 @@ export function Sidebar({
             </IconButton>
           </div>
           {projects.length ? (
-            projects.map((project) => (
-              <div key={project}>
-                <button
-                  type="button"
-                  className={cn(
-                    rowBase,
-                    selectedProject === project
-                      ? 'text-foreground'
-                      : 'text-foreground/75 hover:text-foreground',
-                    'hover:bg-default',
-                  )}
-                  onClick={() => setOpenProject(openProject === project ? null : project)}
-                  aria-expanded={openProject === project}
-                >
-                  <span className="grid size-4 shrink-0 place-items-center text-muted">
-                    {openProject === project ? (
-                      <ChevronDown size={13} />
-                    ) : (
-                      <ChevronRight size={13} />
+            projects.map((project) => {
+              const menu = menuKey === `project:${project.slug}`;
+              const open = openProject === project.slug;
+              const projectRuns = runs.filter((run) => run.project === project.slug);
+              const name =
+                project.slug === 'default' && project.name === '默认项目'
+                  ? t('nav.defaultProject')
+                  : project.name;
+              return (
+                <div key={project.slug} className="group/project relative">
+                  <div
+                    className={cn(
+                      rowBase,
+                      'pr-8',
+                      selectedProject === project.slug
+                        ? 'text-foreground'
+                        : 'text-foreground/75 hover:text-foreground',
+                      'hover:bg-default',
                     )}
-                  </span>
-                  <Folder size={15} strokeWidth={1.7} className="shrink-0 text-muted" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {project === 'default' ? t('nav.defaultProject') : project}
-                  </span>
-                  <span className="shrink-0 text-micro text-muted/70 opacity-0 transition-opacity group-hover:opacity-100">
-                    {runs.filter((run) => run.project === project).length}
-                  </span>
-                </button>
-                {openProject === project ? (
-                  <div className="mb-1.5 ml-[26px] border-l border-hairline pl-1.5">
+                  >
                     <button
                       type="button"
-                      className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-caption text-muted transition-colors hover:bg-default hover:text-foreground"
-                      onClick={() => onNewInProject(project)}
+                      className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-left"
+                      onClick={() => setOpenProject(open ? null : project.slug)}
+                      aria-expanded={open}
                     >
-                      <Plus size={12} />
-                      {t('nav.newDesign')}
+                      <span className="grid size-4 shrink-0 place-items-center text-muted">
+                        {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                      </span>
+                      <Folder size={15} strokeWidth={1.7} className="shrink-0 text-muted" />
+                      <span className="min-w-0 flex-1 truncate">{name}</span>
+                      {project.pinned ? (
+                        <Pin
+                          size={11}
+                          className="shrink-0 text-muted/70"
+                          aria-label={t('nav.pinned')}
+                        />
+                      ) : null}
+                      <span className="shrink-0 text-micro text-muted/70 opacity-0 transition-opacity group-hover/project:opacity-100">
+                        {project.runs}
+                      </span>
                     </button>
-                    {runs.filter((run) => run.project === project).length ? (
-                      runs
-                        .filter((run) => run.project === project)
-                        .map((run) => (
-                          <RunEntry
-                            key={run.id}
-                            run={run}
-                            selected={selectedThread === (run.threadId ?? run.id)}
-                            needsInput={needsInput.includes(run.id)}
-                            nested
-                            onSelect={onSelect}
-                          />
-                        ))
-                    ) : (
-                      <p className="px-2 py-1.5 text-micro leading-relaxed text-muted">
-                        {t('nav.noRunsInProject')}
-                      </p>
+                    {demo ? null : (
+                      <button
+                        type="button"
+                        className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
+                        onClick={() => setMenuKey(menu ? null : `project:${project.slug}`)}
+                        aria-label={t('nav.projectActions')}
+                        aria-expanded={menu}
+                      >
+                        <MoreHorizontal size={14} />
+                      </button>
                     )}
                   </div>
-                ) : null}
-              </div>
-            ))
+                  {!demo && menu ? (
+                    <div className="mb-1 ml-4 flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface-secondary p-1">
+                      <button
+                        type="button"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-micro text-muted hover:bg-default hover:text-foreground"
+                        onClick={() => {
+                          setMenuKey(null);
+                          onPinProject(project);
+                        }}
+                      >
+                        {project.pinned ? <PinOff size={12} /> : <Pin size={12} />}
+                        {project.pinned ? t('nav.unpin') : t('nav.pin')}
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-micro text-muted hover:bg-default hover:text-foreground"
+                        onClick={() => {
+                          setMenuKey(null);
+                          onRenameProject(project);
+                        }}
+                      >
+                        <Pencil size={12} />
+                        {t('nav.rename')}
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-micro text-danger hover:bg-danger/10"
+                        onClick={() => {
+                          setMenuKey(null);
+                          onDeleteProject(project);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        {t('nav.delete')}
+                      </button>
+                    </div>
+                  ) : null}
+                  {open ? (
+                    <div className="mb-1.5 ml-[26px] border-l border-hairline pl-1.5">
+                      <button
+                        type="button"
+                        className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-caption text-muted transition-colors hover:bg-default hover:text-foreground"
+                        onClick={() => onNewInProject(project.slug)}
+                      >
+                        <Plus size={12} />
+                        {t('nav.newDesign')}
+                      </button>
+                      {projectRuns.length ? (
+                        projectRuns.map((run) => renderRun(run, true))
+                      ) : (
+                        <p className="px-2 py-1.5 text-micro leading-relaxed text-muted">
+                          {t('nav.noRunsInProject')}
+                        </p>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
           ) : (
             <button type="button" className={navRow(false)} onClick={() => onOverlay('project')}>
               <FolderPlus size={16} strokeWidth={1.7} />
@@ -365,15 +524,7 @@ export function Sidebar({
                 <div className="flex h-7 items-center px-2.5">
                   <span className="text-micro font-medium text-muted">{group.label}</span>
                 </div>
-                {group.runs.map((run) => (
-                  <RunEntry
-                    key={run.id}
-                    run={run}
-                    selected={selectedThread === (run.threadId ?? run.id)}
-                    needsInput={needsInput.includes(run.id)}
-                    onSelect={onSelect}
-                  />
-                ))}
+                {group.runs.map((run) => renderRun(run))}
               </section>
             ))
           )}

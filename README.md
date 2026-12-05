@@ -112,6 +112,8 @@ The composer supports selecting or dropping up to six PDF, HTML, TXT, Markdown, 
 
 Continue from a selected run to retain its requirements, attachment references and an editable copy of its immutable page delivery. Each turn still has its own run and snapshot, while the sidebar groups turns into one conversation; previous turns remain accessible from the transcript. New Design starts a separate conversation.
 
+Projects carry a display name and pin state in `project.json`; conversations can be renamed and pinned independently of their runs. Deleting a conversation removes every turn in its thread. Deleting a project stops its live or waiting runs, then removes its runs, artifacts, preview keys and project directory. Renaming a project moves `users/<user>/<slug>` and rewrites that user's run records.
+
 The server exposes REST resources plus an SSE stream, with RFC 9457 style problem bodies for errors.
 
 | Endpoint | Purpose |
@@ -124,6 +126,8 @@ The server exposes REST resources plus an SSE stream, with RFC 9457 style proble
 | `GET /session`, `POST /users` | who the token belongs to; admin-only account creation |
 | `GET /artifacts/{name}` | delivery file with correct MIME |
 | `GET /experts`, `/skills`, `/workflows`, `/capabilities` | catalogs used by the client |
+| `GET`/`POST /projects`, `PATCH`/`DELETE /projects/{slug}` | list, create, rename, pin or delete projects |
+| `PATCH`/`DELETE /threads/{id}` | rename, pin or delete a conversation thread |
 | `POST /runs/{id}/cancel`, `POST /runs/{id}/answers` | run control and question answers |
 
 The service listens on `127.0.0.1` by default and every endpoint except `/health` requires `Authorization: Bearer <token>`. A local install bootstraps its token from `/session`; a server issues one per person with `POST /users` and sets `RENDERING_ADMIN_TOKEN` for administration. Runs, projects and artifacts are scoped to the token's owner. `--workers N` starts a cluster; run ownership lives in SQLite leases, so any worker can serve a reconnect or a resume. Event names (`run:*`, `step:*`, `agent:*`, `question:*`) are a public contract shared by the SSE stream and the client.

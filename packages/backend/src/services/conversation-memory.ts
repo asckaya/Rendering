@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -280,6 +280,26 @@ export async function completeConversation(
 		mode: 0o600,
 	});
 	await rename(`${pointer}.tmp`, pointer);
+}
+
+/** Drop the project's implicit continuation pointer when its thread is deleted. */
+export async function forgetConversationHead(
+	projectDir: string,
+	deleted: ReadonlySet<string>,
+) {
+	const path = join(projectDir, "conversation-head.json");
+	let head: unknown;
+	try {
+		head = await readOptional(path);
+	} catch {
+		// A corrupt pointer must not block deleting the conversation it belonged to.
+		await rm(path, { force: true });
+		return;
+	}
+	if (head === undefined) return;
+	const parsed = z.object({ runId: z.string() }).safeParse(head);
+	if (!parsed.success || deleted.has(parsed.data.runId))
+		await rm(path, { force: true });
 }
 
 export async function conversationView(root: string, id: string) {

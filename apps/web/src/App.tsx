@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { ArtifactPane } from './components/ArtifactPane';
 import { Composer, ErrorBanner } from './components/Composer';
 import { Conversation } from './components/Conversation';
+import { ConfirmDeleteDialog, RenameDialog } from './components/EntityDialogs';
 import {
   CommandsOverlay,
   ExpertsOverlay,
@@ -31,6 +32,7 @@ import { TaskOptionsPanel, type TaskSection } from './components/TaskOptionsPane
 import { IconButton, Segmented } from './components/ui';
 import { demoMetadata, demoRun } from './demo';
 import { cn } from './lib/utils';
+import type { ProjectInfo, RunRecord } from './types';
 import { useArtifacts } from './useArtifacts';
 import { useDemoExperts } from './useDemoExperts';
 import { useCompactNavigation } from './useLayout';
@@ -66,6 +68,13 @@ export function App() {
   const [localProjects, setLocalProjects] = useState<string[]>(() =>
     readPreference('projects', []),
   );
+  const [actionError, setActionError] = useState('');
+  const [renameTarget, setRenameTarget] = useState<
+    { kind: 'project'; project: ProjectInfo } | { kind: 'thread'; run: RunRecord } | null
+  >(null);
+  const [deleteTarget, setDeleteTarget] = useState<
+    { kind: 'project'; project: ProjectInfo } | { kind: 'thread'; run: RunRecord } | null
+  >(null);
   const [demo, setDemo] = useState(() => new URLSearchParams(location.search).get('demo') === '1');
   const [demoFeedback, setDemoFeedback] = useState<ElementFeedback[]>([]);
   const realProject = useRef(project);
@@ -113,7 +122,35 @@ export function App() {
     void settings.refresh();
   });
   const runs = demo ? rendering.demoRuns : rendering.runs;
-  const projects = Array.from(new Set([...runs.map((run) => run.project), ...localProjects]));
+  const projectNames = Array.from(
+    new Set([
+      ...runs.map((run) => run.project),
+      ...rendering.projects.map((project) => project.slug),
+      ...(rendering.connected ? [] : localProjects),
+    ]),
+  );
+  const projects: ProjectInfo[] = (() => {
+    const known = new Map(rendering.projects.map((project) => [project.slug, project]));
+    for (const slug of projectNames) {
+      if (!known.has(slug))
+        known.set(slug, {
+          slug,
+          name: slug,
+          pinned: false,
+          updatedAt: '',
+          runs: runs.filter((run) => run.project === slug).length,
+        });
+    }
+    return [...known.values()].sort(
+      (a, b) =>
+        Number(b.pinned) - Number(a.pinned) ||
+        b.updatedAt.localeCompare(a.updatedAt) ||
+        a.name.localeCompare(b.name),
+    );
+  })();
+  const viewProjectName = projects.find((project) => project.slug === view?.record.project)?.name;
+  const reportActionError = (reason: unknown) =>
+    setActionError(reason instanceof Error ? reason.message : String(reason));
   const home = rendering.selectedId === null;
   const modalOpen = surface.modals.length > 0;
   const catalogProps = {
@@ -413,12 +450,16 @@ export function App() {
         return (
           <ProjectOverlay
             key={modal}
-            projects={projects}
+            projects={projectNames}
             onClose={() => surface.closeModal('project')}
-            onCreate={(name) => {
-              setLocalProjects((previous) => [...previous, name]);
-              setProject(name);
-              taskDraft.newTask(name);
+            onCreate={async (name) => {
+              let slug = name;
+              if (rendering.connected && !demo) slug = (await rendering.createProject(name)).slug;
+              setLocalProjects((previous) =>
+                previous.includes(slug) ? previous : [...previous, slug],
+              );
+              setProject(slug);
+              taskDraft.newTask(slug);
               void rendering.select(null);
               setPreview(false);
               setNavigationDrawer(false);
@@ -493,6 +534,22 @@ export function App() {
           setPreview(false);
           setNavigationDrawer(false);
         }}
+        onRenameProject={(project) => setRenameTarget({ kind: 'project', project })}
+        onDeleteProject={(project) => setDeleteTarget({ kind: 'project', project })}
+        onPinProject={(project) => {
+          if (demo) return;
+          void rendering
+            .updateProject(project.slug, { pinned: !project.pinned })
+            .catch(reportActionError);
+        }}
+        onRenameThread={(run) => setRenameTarget({ kind: 'thread', run })}
+        onDeleteThread={(run) => setDeleteTarget({ kind: 'thread', run })}
+        onPinThread={(run) => {
+          if (demo) return;
+          void rendering
+            .updateThread(run.threadId ?? run.id, { pinned: !run.threadPinned })
+            .catch(reportActionError);
+        }}
         onDemo={showDemo}
         onExitDemo={exitDemo}
         onLibrary={() => {
@@ -521,9 +578,12 @@ export function App() {
             {!page && !home && view ? (
               <>
                 <span className="max-w-[180px] truncate text-caption text-muted">
-                  {view.record.project === 'default'
+                  {view.record.project === 'default' &&
+                  (viewProjectName === undefined ||
+                    viewProjectName === '默认项目' ||
+                    viewProjectName === 'default')
                     ? t('nav.defaultProject')
-                    : view.record.project}
+                    : (viewProjectName ?? view.record.project)}
                 </span>
                 <ChevronRight className="shrink-0 text-muted/60" size={12} />
               </>
@@ -545,7 +605,7 @@ export function App() {
                   ? t('nav.demoAirline')
                   : view?.record.id === 'demo-question'
                     ? t('nav.demoQuestion')
-                    : view?.record.input || t('nav.newDesign')}
+                    : view?.record.threadTitle || view?.record.input || t('nav.newDesign')}
               </h1>
             )}
           </div>
@@ -589,6 +649,11 @@ export function App() {
             ) : null}
           </div>
         </header>
+        {actionError ? (
+          <div className="pointer-events-auto absolute inset-x-4 top-14 z-40 mx-auto max-w-[560px]">
+            <ErrorBanner message={actionError} onClose={() => setActionError('')} />
+          </div>
+        ) : null}
         {page === 'experts' ? (
           <ExpertsOverlay
             {...catalogProps}
@@ -758,6 +823,55 @@ export function App() {
       </main>
       <SkillAssistantDialog assistant={skillAssistant} />
       {surface.modals.map((modal) => renderModal(modal))}
+      {renameTarget ? (
+        <RenameDialog
+          title={renameTarget.kind === 'project' ? t('nav.renameProject') : t('nav.renameThread')}
+          value={
+            renameTarget.kind === 'project'
+              ? renameTarget.project.name
+              : (renameTarget.run.threadTitle ?? renameTarget.run.input).slice(0, 80)
+          }
+          maxLength={renameTarget.kind === 'project' ? 40 : 80}
+          onClose={() => setRenameTarget(null)}
+          onRename={async (name) => {
+            if (renameTarget.kind === 'project') {
+              const previous = renameTarget.project.slug;
+              const project = await rendering.updateProject(previous, { name });
+              setLocalProjects((items) =>
+                items.map((item) => (item === previous ? project.slug : item)),
+              );
+              setProject((current) => (current === previous ? project.slug : current));
+            } else {
+              await rendering.updateThread(renameTarget.run.threadId ?? renameTarget.run.id, {
+                title: name,
+              });
+            }
+            setRenameTarget(null);
+          }}
+        />
+      ) : null}
+      {deleteTarget ? (
+        <ConfirmDeleteDialog
+          title={deleteTarget.kind === 'project' ? t('nav.deleteProject') : t('nav.deleteThread')}
+          description={
+            deleteTarget.kind === 'project'
+              ? t('nav.deleteProjectHint', { count: deleteTarget.project.runs })
+              : t('nav.deleteThreadHint')
+          }
+          onClose={() => setDeleteTarget(null)}
+          onDelete={async () => {
+            if (deleteTarget.kind === 'project') {
+              const slug = deleteTarget.project.slug;
+              await rendering.deleteProject(slug);
+              setLocalProjects((items) => items.filter((item) => item !== slug));
+              setProject((current) => (current === slug ? 'default' : current));
+            } else {
+              await rendering.deleteThread(deleteTarget.run.threadId ?? deleteTarget.run.id);
+            }
+            setDeleteTarget(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -27,7 +27,7 @@ interface Props {
   activity: ComposerActivity;
   onStop: () => void;
   project: string;
-  projects: string[];
+  projects: { slug: string; name: string }[];
   onProject: (project: string) => void;
   onNewProject: () => void;
   onWorkflow: () => void;
@@ -171,10 +171,18 @@ export function Composer({
                   value={project}
                   onChange={(value) => (value === '__new__' ? onNewProject() : onProject(value))}
                   options={[
-                    ...Array.from(new Set(['default', ...projects, project])).map((item) => ({
-                      value: item,
-                      label: item === 'default' ? t('nav.defaultProject') : item,
-                    })),
+                    ...Array.from(
+                      new Set(['default', ...projects.map((entry) => entry.slug), project]),
+                    ).map((item) => {
+                      const name = projects.find((entry) => entry.slug === item)?.name ?? item;
+                      return {
+                        value: item,
+                        label:
+                          item === 'default' && (name === '默认项目' || name === 'default')
+                            ? t('nav.defaultProject')
+                            : name,
+                      };
+                    }),
                     { value: '__new__', label: t('composer.newProject') },
                   ]}
                 />

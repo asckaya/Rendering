@@ -41,6 +41,8 @@ const runRow = z.object({
 	owner: z.string().nullable(),
 	lease_until: z.number().nullable(),
 	cancel_requested: z.number(),
+	thread_title: z.string().nullable().optional(),
+	thread_pinned: z.number().nullable().optional(),
 });
 type RunRow = z.infer<typeof runRow>;
 
@@ -52,6 +54,12 @@ const artifactRow = z.object({
 });
 const idRow = z.object({ id: z.string() });
 const countRow = z.object({ n: z.number() });
+const projectCountRow = z.object({ project: z.string(), n: z.number() });
+const threadRow = z.object({
+	id: z.string(),
+	title: z.string().nullable(),
+	pinned: z.number(),
+});
 const payloadRow = z.object({ payload: z.string() });
 const seqRow = z.object({ seq: z.number(), payload: z.string() });
 const cancelRow = z.object({ cancel_requested: z.number() });
@@ -228,18 +236,140 @@ export class SqliteRunStore implements RunStore {
 		return runRow.array().parse(rows).map(toRecord);
 	}
 
-	countByProject(project: string): number {
-		return countRow.parse(
-			this.#db
-				.prepare("SELECT count(*) AS n FROM runs WHERE project = ?")
-				.get(project),
-		).n;
+	countByProject(project: string, userId?: string): number {
+		const row =
+			userId === undefined
+				? this.#db
+						.prepare("SELECT count(*) AS n FROM runs WHERE project = ?")
+						.get(project)
+				: this.#db
+						.prepare(
+							"SELECT count(*) AS n FROM runs WHERE project = ? AND user_id = ?",
+						)
+						.get(project, userId);
+		return countRow.parse(row).n;
 	}
 
-	deleteByProject(project: string): number {
-		const before = this.countByProject(project);
-		this.#db.prepare("DELETE FROM runs WHERE project = ?").run(project);
+	countsByProject(userId: string): ReadonlyMap<string, number> {
+		const rows = projectCountRow
+			.array()
+			.parse(
+				this.#db
+					.prepare(
+						"SELECT project, count(*) AS n FROM runs WHERE user_id = ? GROUP BY project",
+					)
+					.all(userId),
+			);
+		return new Map(rows.map((row) => [row.project, row.n]));
+	}
+
+	deleteByProject(project: string, userId?: string): number {
+		const before = this.countByProject(project, userId);
+		if (userId === undefined)
+			this.#db.prepare("DELETE FROM runs WHERE project = ?").run(project);
+		else
+			this.#db
+				.prepare("DELETE FROM runs WHERE project = ? AND user_id = ?")
+				.run(project, userId);
 		return before;
+	}
+
+	deleteRuns(ids: readonly string[]): number {
+		let deleted = 0;
+		for (let offset = 0; offset < ids.length; offset += 500) {
+			const batch = ids.slice(offset, offset + 500);
+			if (batch.length === 0) continue;
+			const placeholders = batch.map(() => "?").join(", ");
+			const result = this.#db
+				.prepare(`DELETE FROM runs WHERE id IN (${placeholders})`)
+				.run(...batch);
+			deleted += Number(result.changes);
+		}
+		return deleted;
+	}
+
+	threads(
+		ids: readonly string[],
+		userId: string,
+	): ReadonlyMap<string, { title: string | null; pinned: boolean }> {
+		const result = new Map<string, { title: string | null; pinned: boolean }>();
+		for (let offset = 0; offset < ids.length; offset += 500) {
+			const batch = ids.slice(offset, offset + 500);
+			if (batch.length === 0) continue;
+			const placeholders = batch.map(() => "?").join(", ");
+			const rows = threadRow
+				.array()
+				.parse(
+					this.#db
+						.prepare(
+							`SELECT id, title, pinned FROM threads WHERE user_id = ? AND id IN (${placeholders})`,
+						)
+						.all(userId, ...batch),
+				);
+			for (const row of rows)
+				result.set(row.id, {
+					title: row.title,
+					pinned: row.pinned === 1,
+				});
+		}
+		return result;
+	}
+
+	setThread(
+		id: string,
+		userId: string,
+		patch: { title?: string | null; pinned?: boolean },
+	): void {
+		const current = this.threads([id], userId).get(id);
+		const title =
+			patch.title === undefined ? (current?.title ?? null) : patch.title;
+		const pinned = patch.pinned ?? current?.pinned ?? false;
+		this.#db
+			.prepare(
+				`INSERT INTO threads (id, user_id, title, pinned, updated_at)
+				 VALUES (?, ?, ?, ?, ?)
+				 ON CONFLICT(id) DO UPDATE SET
+				   user_id = excluded.user_id,
+				   title = excluded.title,
+				   pinned = excluded.pinned,
+				   updated_at = excluded.updated_at`,
+			)
+			.run(id, userId, title, pinned ? 1 : 0, Date.now());
+	}
+
+	deleteThreads(ids: readonly string[]): number {
+		let deleted = 0;
+		for (let offset = 0; offset < ids.length; offset += 500) {
+			const batch = ids.slice(offset, offset + 500);
+			if (batch.length === 0) continue;
+			const placeholders = batch.map(() => "?").join(", ");
+			const result = this.#db
+				.prepare(`DELETE FROM threads WHERE id IN (${placeholders})`)
+				.run(...batch);
+			deleted += Number(result.changes);
+		}
+		return deleted;
+	}
+
+	renameProject(from: string, to: string, userId: string): number {
+		const result = this.#db
+			.prepare("UPDATE runs SET project = ? WHERE project = ? AND user_id = ?")
+			.run(to, from, userId);
+		return Number(result.changes);
+	}
+
+	renamePreviewProject(userId: string, from: string, to: string): void {
+		this.#db
+			.prepare(
+				"UPDATE preview_keys SET project = ? WHERE user_id = ? AND project = ?",
+			)
+			.run(to, userId, from);
+	}
+
+	forgetPreviews(userId: string, project: string): void {
+		this.#db
+			.prepare("DELETE FROM preview_keys WHERE user_id = ? AND project = ?")
+			.run(userId, project);
 	}
 
 	get(id: string): RunRecord | undefined {
@@ -527,6 +657,10 @@ function toRecord(row: RunRow): RunRecord {
 
 	return {
 		id: row.id,
+		...(row.thread_title === null || row.thread_title === undefined
+			? {}
+			: { threadTitle: row.thread_title }),
+		...(row.thread_pinned === 1 ? { threadPinned: true } : {}),
 		project: row.project,
 		userId: row.user_id,
 		workflow: row.workflow,

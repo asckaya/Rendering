@@ -6,6 +6,7 @@ import type {
   ArtifactScope,
   ExpertInfo,
   Metadata,
+  ProjectInfo,
   RunRecord,
   RunView,
   SkillInfo,
@@ -84,7 +85,7 @@ export async function request<T>(
   path: string,
   body?: unknown,
   format?: 'text' | 'bytes',
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   signal?: AbortSignal,
 ): Promise<T> {
   const method_ = method ?? (body === undefined ? 'GET' : 'POST');
@@ -138,6 +139,26 @@ export const api = {
   health: () => request<{ ok: boolean; skills: number }>('/health'),
   runs: async (limit = 100) => (await request<{ runs: RunRecord[] }>(`/runs?limit=${limit}`)).runs,
   active: async () => (await request<{ runs: ActiveRun[] }>('/runs/active')).runs,
+  projects: async () => (await request<{ projects: ProjectInfo[] }>('/projects')).projects,
+  createProject: (name: string) => request<ProjectInfo>('/projects', { name }),
+  updateProject: (slug: string, patch: { name?: string; pinned?: boolean }) =>
+    request<ProjectInfo>(`/projects/${encodeURIComponent(slug)}`, patch, undefined, 'PATCH'),
+  deleteProject: (slug: string) =>
+    request<{ runs: number }>(
+      `/projects/${encodeURIComponent(slug)}`,
+      undefined,
+      undefined,
+      'DELETE',
+    ),
+  updateThread: (id: string, patch: { title?: string | null; pinned?: boolean }) =>
+    request<{ id: string; title: string | null; pinned: boolean }>(
+      `/threads/${encodeURIComponent(id)}`,
+      patch,
+      undefined,
+      'PATCH',
+    ),
+  deleteThread: (id: string) =>
+    request<{ runs: number }>(`/threads/${encodeURIComponent(id)}`, undefined, undefined, 'DELETE'),
   resume: (id: string) => request<{ id: string }>(`/runs/${encodeURIComponent(id)}/resume`, {}),
   cancel: (id: string) => request(`/runs/${encodeURIComponent(id)}/cancel`, {}),
   run: (id: string) => request<RunView>(`/runs/${encodeURIComponent(id)}`),

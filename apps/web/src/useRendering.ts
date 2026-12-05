@@ -5,6 +5,7 @@ import i18n from './i18n';
 import type {
   ActiveRun,
   ComposerActivity,
+  ProjectInfo,
   RenderingEvent,
   RunRecord,
   RunView,
@@ -45,6 +46,14 @@ function retainText(previous: RunView | undefined, next: RunView): RunView {
 function isTerminal(status: RunRecord['status']) {
   return status !== 'running' && status !== 'queued';
 }
+function sortProjects(projects: readonly ProjectInfo[]) {
+  return [...projects].sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      b.updatedAt.localeCompare(a.updatedAt) ||
+      a.name.localeCompare(b.name),
+  );
+}
 export function useRendering() {
   const [records, setRecords] = useState<RunRecord[]>([]);
   const [views, setViews] = useState<Record<string, RunView>>({
@@ -66,6 +75,7 @@ export function useRendering() {
   const [connectionError, setConnectionError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [runtimeRuns, setRuntimeRuns] = useState<ActiveRun[]>([]);
+  const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [cancellingIds, setCancellingIds] = useState<string[]>([]);
   const [historyLimit, setHistoryLimit] = useState(100);
   function setError(value: string, id = selected.current) {
@@ -108,9 +118,14 @@ export function useRendering() {
       if (!health.ok) throw new Error(i18n.t('errors.unavailable'));
       setConnected(true);
       setConnectionError('');
-      const [next, live] = await Promise.all([api.runs(historyLimit), api.active()]);
+      const [next, live, nextProjects] = await Promise.all([
+        api.runs(historyLimit),
+        api.active(),
+        api.projects(),
+      ]);
       setRecords(next);
       setRuntimeRuns(live);
+      setProjects(sortProjects(nextProjects));
       setCancellingIds((previous) => previous.filter((id) => live.some((run) => run.id === id)));
       const active = new Set([...controllers.current.values()].map((entry) => entry.id));
       const ids = new Set(live.map((record) => record.id));
@@ -202,6 +217,52 @@ export function useRendering() {
       if (selectionVersion.current === version) setLoading(false);
     }
   };
+
+  async function createProject(name: string) {
+    const project = await api.createProject(name);
+    setProjects((previous) => sortProjects([...previous, project]));
+    return project;
+  }
+
+  async function updateProject(slug: string, patch: { name?: string; pinned?: boolean }) {
+    const project = await api.updateProject(slug, patch);
+    await refresh();
+    return project;
+  }
+
+  async function deleteProject(slug: string) {
+    const current = selected.current
+      ? (views[selected.current]?.record ??
+        records.find((record) => record.id === selected.current))
+      : undefined;
+    if (current?.project === slug) {
+      selected.current = null;
+      setSelectedId(null);
+    }
+    const result = await api.deleteProject(slug);
+    await refresh();
+    return result;
+  }
+
+  async function updateThread(id: string, patch: { title?: string | null; pinned?: boolean }) {
+    const thread = await api.updateThread(id, patch);
+    await refresh();
+    return thread;
+  }
+
+  async function deleteThread(id: string) {
+    const current = selected.current ? views[selected.current] : undefined;
+    const root = current
+      ? (current.conversation?.turns[0]?.id ?? current.record.threadId ?? current.record.id)
+      : records.find((record) => record.id === selected.current)?.threadId;
+    if (root === id) {
+      selected.current = null;
+      setSelectedId(null);
+    }
+    const result = await api.deleteThread(id);
+    await refresh();
+    return result;
+  }
 
   async function send(
     input: string,
@@ -451,6 +512,12 @@ export function useRendering() {
   }
   return {
     runs,
+    projects,
+    createProject,
+    updateProject,
+    deleteProject,
+    updateThread,
+    deleteThread,
     demoRuns: [
       views[demoRun.record.id]?.record ?? demoRun.record,
       views[demoQuestion.record.id]?.record ?? demoQuestion.record,

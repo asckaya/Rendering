@@ -48,6 +48,7 @@ for (const action of [
         '/api/health': { ok: true, skills: 0 },
         '/api/runs': { runs: [view.record] },
         '/api/runs/active': { runs: [] },
+        '/api/projects': { projects: [] },
         '/api/runs/pending-approval': view,
         '/api/experts': { experts: [] },
         '/api/skills': { skills: [] },

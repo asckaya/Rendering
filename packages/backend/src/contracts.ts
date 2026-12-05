@@ -43,7 +43,10 @@ export type {
 	ArtifactManifest,
 	Snapshot,
 } from "./services/artifact-service.ts";
-export type { ActiveRun } from "./services/rendering-service.ts";
+export type {
+	ActiveRun,
+	ProjectInfo,
+} from "./services/rendering-service.ts";
 export type {
 	EditableSettings,
 	SettingsSnapshot,

@@ -22,6 +22,9 @@ export interface RunRecord {
 	readonly id: string;
 	readonly threadId?: string;
 	readonly threadInput?: string;
+	/** User-set thread title; absent means the first input is still the title. */
+	readonly threadTitle?: string;
+	readonly threadPinned?: boolean;
 	readonly project: string;
 	/** Owner id: one user's runs and projects are invisible to the others. */
 	readonly userId: string;
@@ -93,8 +96,27 @@ export interface RunStore {
 	 */
 	recoverable(owner: string, limit: number): readonly RunRecord[];
 	/** Number of runs in one project, for precise deletion. */
-	countByProject(project: string): number;
-	deleteByProject(project: string): number;
+	countByProject(project: string, userId?: string): number;
+	/** Run counts per project for one user, so listing projects stays one query. */
+	countsByProject(userId: string): ReadonlyMap<string, number>;
+	deleteByProject(project: string, userId?: string): number;
+	/** Delete exactly these runs; cascades remove their events and artifacts. */
+	deleteRuns(ids: readonly string[]): number;
+	/** Thread metadata keyed by the thread root run id. */
+	threads(
+		ids: readonly string[],
+		userId: string,
+	): ReadonlyMap<string, { title: string | null; pinned: boolean }>;
+	setThread(
+		id: string,
+		userId: string,
+		patch: { title?: string | null; pinned?: boolean },
+	): void;
+	deleteThreads(ids: readonly string[]): number;
+	/** Rename a project across its runs after the directory moved. */
+	renameProject(from: string, to: string, userId: string): number;
+	renamePreviewProject(userId: string, from: string, to: string): void;
+	forgetPreviews(userId: string, project: string): void;
 	get(id: string): RunRecord | undefined;
 	events(id: string, limit?: number): readonly RenderingEvent[];
 	/** Events after `afterSeq`, for SSE replay and for a worker that took over a run. */

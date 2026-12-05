@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS artifacts (
   PRIMARY KEY (run_id, name)
 );
 
+CREATE TABLE IF NOT EXISTS threads (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,
+  title      TEXT,
+  pinned     INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS preview_keys (
   key        TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL,
@@ -105,6 +113,7 @@ export function migrate(db: {
 		"CREATE INDEX IF NOT EXISTS runs_user_idx ON runs(user_id, started_at DESC)",
 		"CREATE INDEX IF NOT EXISTS runs_owner_idx ON runs(owner, status, lease_until)",
 		"CREATE INDEX IF NOT EXISTS events_run_idx ON events(run_id, seq)",
+		"CREATE INDEX IF NOT EXISTS threads_user_idx ON threads(user_id)",
 	])
 		db.exec(statement);
 }

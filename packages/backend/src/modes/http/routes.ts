@@ -439,6 +439,125 @@ export async function route(
 		});
 	}
 
+	// Projects are directories: the registry and its metadata live with the project itself.
+	if (url.pathname === "/projects") {
+		if (request.method === "GET")
+			return send(
+				response,
+				200,
+				{ projects: await rendering.projects(user.id) },
+				request,
+			);
+		if (request.method === "POST") {
+			try {
+				const body = await readJson(request);
+				if (typeof body.name !== "string")
+					return send(response, 400, { error: "缺少项目名称" }, request);
+				return send(
+					response,
+					201,
+					await rendering.createProject(body.name, user.id),
+					request,
+				);
+			} catch (error) {
+				return send(
+					response,
+					409,
+					{ error: error instanceof Error ? error.message : String(error) },
+					request,
+				);
+			}
+		}
+		return send(response, 405, { error: "不支持的请求方法" }, request);
+	}
+
+	if (
+		(parts[0] === "projects" || parts[0] === "threads") &&
+		parts[1] !== undefined &&
+		parts.length === 2 &&
+		(request.method === "PATCH" || request.method === "DELETE")
+	) {
+		try {
+			const id = decodeURIComponent(parts[1]);
+			if (parts[0] === "projects") {
+				if (request.method === "DELETE")
+					return send(
+						response,
+						200,
+						await rendering.deleteProject(id, user.id),
+						request,
+					);
+				const body = await readJson(request);
+				const name = typeof body.name === "string" ? body.name : undefined;
+				const pinned =
+					typeof body.pinned === "boolean" ? body.pinned : undefined;
+				if (name === undefined && pinned === undefined)
+					return send(
+						response,
+						400,
+						{ error: "请提供要修改的项目字段" },
+						request,
+					);
+				return send(
+					response,
+					200,
+					await rendering.updateProject(
+						id,
+						{
+							...(name === undefined ? {} : { name }),
+							...(pinned === undefined ? {} : { pinned }),
+						},
+						user.id,
+					),
+					request,
+				);
+			}
+			if (request.method === "DELETE")
+				return send(
+					response,
+					200,
+					await rendering.deleteThread(id, user.id),
+					request,
+				);
+			const body = await readJson(request);
+			const title =
+				body.title === null || typeof body.title === "string"
+					? body.title
+					: undefined;
+			const pinned = typeof body.pinned === "boolean" ? body.pinned : undefined;
+			if (title === undefined && pinned === undefined)
+				return send(
+					response,
+					400,
+					{ error: "请提供要修改的会话字段" },
+					request,
+				);
+			return send(
+				response,
+				200,
+				await rendering.updateThread(
+					id,
+					{
+						...(title === undefined ? {} : { title }),
+						...(pinned === undefined ? {} : { pinned }),
+					},
+					user.id,
+				),
+				request,
+			);
+		} catch (error) {
+			if (error instanceof SyntaxError)
+				return send(response, 400, { error: "请求体不是合法 JSON" }, request);
+			const message = error instanceof Error ? error.message : String(error);
+			return send(
+				response,
+				message.includes("不存在") ? 404 : 409,
+				{ error: message },
+				request,
+			);
+		}
+	}
+
 	if (url.pathname === "/runs" && request.method === "POST") {
 		return streamRun(rendering, request, response, user);
 	}

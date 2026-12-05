@@ -72,6 +72,7 @@ test('uploads a reference and continues in the same conversation across refresh'
       '/api/health': { ok: true, skills: 0 },
       '/api/runs': { runs: submitted ? [current.record, root.record] : [root.record] },
       '/api/runs/active': { runs: [] },
+      '/api/projects': { projects: [] },
       '/api/runs/original': root,
       '/api/runs/revision': current,
       ['/api/attachments/' + attachment.id]: attachment,

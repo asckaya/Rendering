@@ -3,6 +3,7 @@ import type {
   ArtifactInfo,
   ExpertInfo,
   ArtifactManifest as Manifest,
+  ProjectInfo,
   RenderingEvent,
   RunRecord,
   SkillInfo,
@@ -14,6 +15,7 @@ import type {
 export type {
   ActiveRun,
   ExpertInfo,
+  ProjectInfo,
   RenderingEvent,
   RunRecord,
   SkillInfo,

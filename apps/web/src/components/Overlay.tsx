@@ -62,7 +62,8 @@ export function Modal({
     if (!dialog || embedded) return;
     dialog.showModal();
     (initialFocus?.current ?? heading.current)?.focus();
-    return () => dialog.close();
+    // Unmounting removes the element from the document and the top layer. Closing it here
+    // would fire `close` and clear the state that opened the dialog.
   }, [embedded, initialFocus]);
   if (embedded)
     return (
@@ -335,25 +336,38 @@ export function ProjectOverlay({
   onClose,
   projects,
 }: {
-  onCreate: (name: string) => void;
+  onCreate: (name: string) => Promise<void>;
   onClose: () => void;
   projects: string[];
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const project = name
     .trim()
     .toLowerCase()
     .replace(/[^\p{Letter}\p{Number}_-]+/gu, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
+    .slice(0, 40);
   const error =
     name.trim() && !project
       ? t('overlay.project.nameError')
       : projects.includes(project)
         ? t('overlay.project.exists')
         : '';
+  async function submit() {
+    if (!project || error || busy) return;
+    setBusy(true);
+    setSubmitError('');
+    try {
+      await onCreate(project);
+    } catch (reason) {
+      setSubmitError(reason instanceof Error ? reason.message : String(reason));
+      setBusy(false);
+    }
+  }
   return (
     <Modal
       title={t('overlay.project.title')}
@@ -365,7 +379,7 @@ export function ProjectOverlay({
         className="px-5 pb-5 pt-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (project && !error) onCreate(project);
+          void submit();
         }}
       >
         <span className="grid size-10 place-items-center rounded-xl border border-hairline bg-surface-secondary text-muted">
@@ -384,23 +398,23 @@ export function ProjectOverlay({
           ref={input}
           required
           id="project-name"
-          maxLength={48}
+          maxLength={40}
           value={name}
           placeholder={t('overlay.project.placeholder')}
           onChange={(event) => setName(event.target.value)}
           aria-describedby={error ? 'project-error' : undefined}
           className="mt-1.5 h-10 w-full rounded-lg border border-field-border bg-field-background px-3 text-label text-foreground placeholder:text-field-placeholder focus:border-field-border-focus focus:outline-none focus-visible:ring-[3px] focus-visible:ring-focus/12"
         />
-        {error ? (
+        {error || submitError ? (
           <p className="mt-1.5 text-caption text-danger" id="project-error" role="alert">
-            {error}
+            {error || submitError}
           </p>
         ) : null}
         <p className="mt-1.5 text-micro leading-relaxed text-muted">{t('overlay.project.hint')}</p>
         <div className="mt-5 flex justify-end">
           <button
             type="submit"
-            disabled={!project || !!error}
+            disabled={!project || !!error || busy}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-3.5 text-label font-medium text-background transition-opacity hover:opacity-88 disabled:opacity-40"
           >
             {t('overlay.project.create')}
@@ -453,10 +467,14 @@ export function CommandsOverlay({
         run: false,
       })),
     ...runs
-      .filter((run) => `${run.input}${run.project}`.toLowerCase().includes(query.toLowerCase()))
+      .filter((run) =>
+        `${run.threadTitle ?? ''}${run.input}${run.project}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+      )
       .map((run) => ({
         id: run.id,
-        label: run.id === 'demo-airline' ? t('nav.demoAirline') : run.input,
+        label: run.threadTitle ?? (run.id === 'demo-airline' ? t('nav.demoAirline') : run.input),
         icon: Command,
         hint: run.project,
         run: true,
