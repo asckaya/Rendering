@@ -1,4 +1,4 @@
-import { defineConfig } from '@rendering/backend';
+import type { FileConfig } from '@rendering/backend';
 
 /**
  * 工作台配置。改这里，CLI 与 HTTP 一起生效。
@@ -6,7 +6,7 @@ import { defineConfig } from '@rendering/backend';
  * 环境变量覆盖：RENDERING_OUT / RENDERING_DB / RENDERING_TIMEOUT / RENDERING_THINKING
  * 密钥只写环境变量名，明文放 .env.local（已 gitignore）。
  */
-export default defineConfig({
+export default {
   outDir: 'out',
   database: '.rendering/history.db',
   // 一轮完整流程（结构→视觉→实现→校验→返工）实测 20 分钟起，给足预算
@@ -85,4 +85,4 @@ export default defineConfig({
       mcp: [],
     },
   ],
-});
+} satisfies Partial<FileConfig>;

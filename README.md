@@ -17,22 +17,24 @@ pnpm install
 ## Commands
 
 ```sh
-pnpm web              # Vite dev server for the web client
-pnpm serve:source     # server from TypeScript source (second terminal)
-pnpm web:build        # type check and production build of the web client
-pnpm serve            # built server; serves the API and apps/web/dist
+pnpm dev              # API from source + Vite, one command
+pnpm dev:web          # Vite dev server only
+pnpm dev:server       # API from TypeScript source only
+pnpm build            # backend bundle + production web build
+pnpm start            # built server; serves the API and apps/web/dist
 
 pnpm typecheck        # tsc across the workspace
 pnpm lint             # Biome
+pnpm fix              # Biome safe fixes and formatting
 pnpm test             # isolated contract tests, no model calls
 pnpm knip             # unused exports and files
 pnpm check            # typecheck + lint + test + knip
 pnpm test:e2e         # workbench browser tests (first run: pnpm exec playwright install chromium)
-pnpm storybook         # workbench components at http://127.0.0.1:6006
-pnpm storybook:build   # static component preview under .rendering/storybook
+pnpm storybook        # workbench components at http://127.0.0.1:6006
+pnpm storybook:build  # static component preview under .rendering/storybook
 ```
 
-One server process serves the API, the SSE stream and the built client from `apps/web/dist`. Development runs Vite next to `pnpm serve:source`; production runs `pnpm serve` after `pnpm web:build`.
+One server process serves the API, the SSE stream and the built client from `apps/web/dist`. `pnpm dev` runs the API from source and Vite together; production runs `pnpm start` after `pnpm build`.
 
 ## Layout
 

@@ -70,11 +70,12 @@ Run from the repository root; scripts follow the root `package.json`. Structure 
 | Command | Purpose and boundary |
 | --- | --- |
 | `pnpm install` | install the workspace; check lockfile changes |
-| `pnpm web` | Vite dev server for the web client against `pnpm serve:source` |
-| `pnpm --filter @rendering/backend build` | backend bundle (`tsdown` → `dist/`), used by the server |
-| `pnpm web:build` | web client type check and production build |
-| `pnpm serve:source` | server from TypeScript source, no build step |
-| `pnpm serve` | headless server from `dist/` (build first); logs to stderr, see `design/deployment.md` |
+| `pnpm dev` | API from TypeScript source and Vite together |
+| `pnpm dev:web` | Vite dev server only |
+| `pnpm dev:server` | API from TypeScript source only |
+| `pnpm build` | backend bundle (`tsdown` → `dist/`) and production web build |
+| `pnpm start` | headless server from `dist/` (build first); logs to stderr, see `design/deployment.md` |
+| `pnpm --filter @rendering/backend build` | backend bundle only |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm knip` | individual checks; root scripts run the applicable workspaces in parallel |
 | `pnpm test:coverage` | backend coverage report (`coverage/`, gitignored); adapters and entry points are covered end to end, not by unit tests |
 | `pnpm check` | the repository's combined check; report the range it actually covered |

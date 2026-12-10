@@ -39,7 +39,7 @@ Not verified: these browser tests mock `/api/**`; the server tests exercise the 
 | --- | --- |
 | `pnpm typecheck` · `pnpm lint` · `pnpm knip` | clean for root, backend and web |
 | `pnpm test` | backend 71 files / 437 tests, web 8 files / 26 tests |
-| `pnpm web:build` | client type check and production build |
+| `pnpm build` | backend bundle and client production build |
 | `pnpm --filter @rendering/backend build` | 12 files, 412 kB |
 | i18n catalogues | `zh-CN` and `en-US` hold the same 737 keys across all namespaces |
 | Browser layout | Computed padding measured in Chromium: brand row 16/16 and header 20/16; collapsed sidebar keeps the primary action and settings reachable |

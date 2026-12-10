@@ -22,9 +22,10 @@
 		}
 	},
 	"scripts": {
-		"serve": "node dist/modes/http/main.mjs",
+		"dev": "node src/modes/http/main.ts --root ../..",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check --config-path biome.json .",
+		"lint:fix": "biome check --write --config-path biome.json .",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"knip": "knip",

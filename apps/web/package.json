@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check --config-path biome.json src scripts vite.config.ts .storybook",
+    "lint:fix": "biome check --write --config-path biome.json src scripts vite.config.ts .storybook",
     "test": "vitest run --config vitest.config.ts",
     "knip": "knip",
     "brand": "node scripts/brand-assets.mjs",

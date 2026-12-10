@@ -67,4 +67,4 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Build the server and the web client
-        run: pnpm --filter @rendering/backend build && pnpm web:build
+        run: pnpm build

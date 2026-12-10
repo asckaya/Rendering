@@ -52,7 +52,7 @@ This file lives in `apps/web/` and adds client rules to the root [AGENTS.md](../
 
 ## Verification
 
-Run `pnpm web:build` from the repository root and the relevant root checks for the change. The final check happens in a real browser:
+Run `pnpm build` from the repository root and the relevant root checks for the change. The final check happens in a real browser:
 
 - Real mouse: drawer and modal close, splitter drag, file selection and downloads.
 - Real keyboard: Tab/Shift+Tab, arrows, Enter, Esc, shortcuts, IME, focus restore.

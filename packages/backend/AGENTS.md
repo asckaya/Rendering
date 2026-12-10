@@ -75,6 +75,6 @@ Tests verify domain invariants and real boundaries, not a restatement of the imp
 - write or history failures never emitting success; A/B snapshot isolation, asset reads, ZIP bytes, path traversal and corrupt files;
 - skill source and install scope, name conflicts, warnings and partial failures, cancelling waits, directory refresh, reference protection and local modifications.
 
-Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `pnpm check` covers backend types, Biome, Vitest and Knip; run `pnpm web:build` when the client contract changes.
+Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `pnpm check` covers backend types, Biome, Vitest and Knip; run `pnpm build` when the client contract changes.
 
 Report official-API verification, unit/contract tests and real-model E2E separately. Real qwen low-reasoning E2E is deferred by the user and is never triggered automatically; when explicitly requested, record parameters, events, checks and the immutable delivery. Analyse the invariant and root cause when a test fails — do not turn red into green by adding a spare success path.

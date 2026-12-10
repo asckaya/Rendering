@@ -14,7 +14,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'pnpm web --mode e2e --port 5187 --strictPort',
+    command:
+      'pnpm --filter @rendering/web exec vite --host 127.0.0.1 --mode e2e --port 5187 --strictPort',
     port: 5187,
     reuseExistingServer: false,
   },

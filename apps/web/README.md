@@ -6,9 +6,9 @@ Run from `rendering/`:
 
 ```sh
 pnpm install
-pnpm serve:source             # server from TypeScript source (terminal 1)
-pnpm web                      # Vite dev server (terminal 2)
-pnpm web:build                # type check and production build
+pnpm dev                      # API from source + Vite
+# or in two terminals: pnpm dev:server and pnpm dev:web
+pnpm build                    # backend bundle + production web build
 pnpm --filter @rendering/web lint
 ```
 

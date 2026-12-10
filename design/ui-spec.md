@@ -178,9 +178,9 @@ Native details can interpolate open and close. Streaming text never replays an e
 
 This spec is a target, not proof of implementation; results are recorded in [ui-review.md](ui-review.md).
 
-- `pnpm web:build` passes for the client.
+- `pnpm build` passes for the server bundle and the client.
 - `cd apps/web && npx biome check --config-path biome.json src scripts vite.config.ts` reports no diagnostics.
-- Real browser via `pnpm web` with `pnpm serve:source`: home, conversation with preview, settings, expert team, skill library, light and dark, compact sizes.
+- Real browser via `pnpm dev`: home, conversation with preview, settings, expert team, skill library, light and dark, compact sizes.
 - Element comments with a real mouse: selection, keyboard cancel, bubble position, adding and removing drafts, no target leaking across files; message-boundary and task contract tests where relevant.
 - Expert CRUD with temporary drafts, valid fields, reference protection and the save contract; no destructive writes to real user settings.
 - Unverified behaviour is reported as unverified. Static screenshots cannot prove model-level local edits or animation timing.

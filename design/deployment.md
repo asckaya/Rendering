@@ -4,13 +4,12 @@
 
 ```bash
 pnpm install
-pnpm --filter @rendering/backend build
-pnpm web:build
-pnpm serve                       # node packages/backend/dist/modes/http/main.mjs
-# 可选：--host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
+pnpm build
+pnpm start                       # node packages/backend/dist/modes/http/main.mjs
+# 可选：pnpm start -- --host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
 ```
 
-开发时用 `pnpm serve:source` 起后端，再开一个终端 `pnpm web`。
+开发时用 `pnpm dev` 同时起后端和 Vite；需要分开时用 `pnpm dev:server` 和 `pnpm dev:web`。
 
 | 关注点 | 现在的行为 |
 | --- | --- |
@@ -80,7 +79,7 @@ npx @puppeteer/browsers install chrome-headless-shell@stable
 
 ## 进程托管
 
-任务状态在 SQLite，产物在工作区，进程本身不持有不可恢复的状态。所以可以直接用 systemd / launchd / 容器托管 `pnpm serve`，重启后历史仍可读。
+任务状态在 SQLite，产物在工作区，进程本身不持有不可恢复的状态。所以可以直接用 systemd / launchd / 容器托管 `pnpm start`，重启后历史仍可读。
 
 - 单实例：同一 `.rendering` 目录可以有多个 worker，但必须由同一个 cluster 主进程管理，或自行保证 `RENDERING_WORKER_ID` 唯一。
 - 健康检查：`GET /health`。
