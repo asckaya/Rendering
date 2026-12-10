@@ -55,7 +55,8 @@ export function materializeModels(
 		provider.models.push({
 			id: model.modelId,
 			name: model.alias,
-			...(model.input === undefined ? {} : { input: [...model.input] }),
+			// Undeclared capability stays text-only: never claim vision on the user's behalf.
+			input: [...(model.input ?? ["text"])],
 			...(model.reasoning === undefined ? {} : { reasoning: model.reasoning }),
 			...(model.contextWindow === undefined
 				? {}

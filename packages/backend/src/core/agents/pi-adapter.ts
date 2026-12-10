@@ -7,6 +7,7 @@ import {
 	DefaultResourceLoader,
 	getAgentDir,
 	ModelRuntime,
+	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { channel } from "../../utils/channel.ts";
 import { createDesignTools } from "../design/tools/pi-design-tools.ts";
@@ -40,7 +41,8 @@ export interface PiRuntimeOptions {
 /**
  * pi adapter: translates AgentSession events into this project's AgentEvent.
  *
- * Models and credentials come from pi's own configuration (`~/.pi/agent`) and are not reimplemented here.
+ * Credentials always come from pi's agent directory. A task may pass its own model catalog;
+ * otherwise pi's models.json and default-model selection apply.
  * Swapping the kernel (Codex, Claude Code) only requires another AgentRuntime implementation.
  */
 export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
@@ -63,14 +65,23 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 	return {
 		id: "pi",
 		async canReadImages(alias) {
-			const target = resolveModel(options.models ?? [], alias);
-			if (!target) return false;
 			const models = await runtime();
-			return (
-				models
-					.getModel(target.provider, target.modelId)
-					?.input.includes("image") === true
-			);
+			let target: ReturnType<ModelRuntime["getModel"]>;
+			if (options.models === undefined) {
+				target = await resolveCatalogModel(
+					models,
+					alias,
+					options.agentDir ?? getAgentDir(),
+					options.cwd ?? process.cwd(),
+				);
+			} else {
+				const resolved = resolveModel(options.models, alias);
+				target =
+					resolved === undefined
+						? undefined
+						: models.getModel(resolved.provider, resolved.modelId);
+			}
+			return target?.input.includes("image") === true;
 		},
 		async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
 			request.signal?.throwIfAborted();
@@ -153,6 +164,9 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			// Connects the granted servers before the first prompt; tools appear as mcp__<server>__<tool>.
 			await session.bindExtensions({});
 
+			// When no product model is configured, pi selects its own default. `session.model`
+			// is the model that will actually receive the prompt, so it decides vision support.
+			const selectedModel = session.model ?? model;
 			const stream = channel<AgentEvent>();
 			let text = "";
 			let finished = false;
@@ -241,7 +255,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				try {
 					request.signal?.throwIfAborted();
 					const screenshots = request.imagePaths ?? [];
-					const imageCapable = model?.input?.includes("image") === true;
+					const imageCapable = selectedModel?.input?.includes("image") === true;
 					const images = imageCapable
 						? await Promise.all(
 								screenshots.map(async (path) => ({
@@ -295,6 +309,49 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			}
 		},
 	};
+}
+
+/**
+ * Resolve the model pi would use when this project supplies no registry. The settings default
+ * wins when it has a credential; otherwise the first available catalog model matches pi's own
+ * fallback for custom providers.
+ */
+async function resolveCatalogModel(
+	models: ModelRuntime,
+	alias: string | undefined,
+	agentDir: string,
+	cwd: string,
+) {
+	if (alias !== undefined) {
+		const catalog = models.getModels();
+		const exact = catalog.find(
+			(model) =>
+				model.id === alias || `${model.provider}/${model.id}` === alias,
+		);
+		return exact ?? catalog.find((model) => model.name === alias);
+	}
+	const settings = SettingsManager.create(cwd, agentDir);
+	const provider = settings.getDefaultProvider();
+	const modelId = settings.getDefaultModel();
+	if (provider !== undefined && modelId !== undefined) {
+		const found = models.getModel(provider, modelId);
+		if (found !== undefined && models.hasConfiguredAuth(found.provider))
+			return found;
+	}
+	if (modelId !== undefined) {
+		const found = models
+			.getModels()
+			.find(
+				(model) =>
+					model.id === modelId || `${model.provider}/${model.id}` === modelId,
+			);
+		if (found !== undefined && models.hasConfiguredAuth(found.provider))
+			return found;
+	}
+	const snapshot = models.getAvailableSnapshot();
+	if (snapshot.length > 0) return snapshot[0];
+	const available = await models.getAvailable();
+	return available[0];
 }
 
 /**

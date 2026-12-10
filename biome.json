@@ -11,6 +11,7 @@
       "!config/design-systems/eastern/references/official-home",
       "!.agents",
       "!.rendering",
+      "!.pi",
       "!dist",
       "!apps",
       "!packages"

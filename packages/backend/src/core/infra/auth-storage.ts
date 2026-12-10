@@ -59,6 +59,6 @@ export function hasCredential(agentDir: string, provider: string): boolean {
 export function assertCredential(agentDir: string, provider: string): void {
 	if (hasCredential(agentDir, provider)) return;
 	throw new Error(
-		`缺少 provider「${provider}」的凭据。运行：pnpm auth:set ${provider}（写入 ${authPath(agentDir)}）`,
+		`缺少 provider「${provider}」的凭据。请在「设置 → 模型与连接」中填写密钥（写入 ${authPath(agentDir)}）`,
 	);
 }

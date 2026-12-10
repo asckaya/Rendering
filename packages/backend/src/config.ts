@@ -70,6 +70,12 @@ export async function loadConfig(
 	])
 		if (saved[key] === null) saved[key] = undefined;
 	const merged = applyEnv({ ...file, ...saved, ...options.overrides });
+	// Settings deliberately omit the design-provider token. Keep the existing secret when
+	// the selected provider is unchanged instead of dropping it on the next save.
+	merged.designProvider = keepDesignProviderToken(
+		file.designProvider,
+		merged.designProvider,
+	);
 
 	const resolved = fileConfigSchema.parse(merged);
 	const models = resolved.models;
@@ -152,6 +158,16 @@ export async function loadConfig(
 }
 
 type MergedConfig = Partial<FileConfig> & { configDir: string };
+
+function keepDesignProviderToken(
+	base: MergedConfig["designProvider"],
+	next: MergedConfig["designProvider"],
+) {
+	if (next === undefined || next.token !== undefined) return next;
+	if (base === undefined || base.id !== next.id || base.token === undefined)
+		return next;
+	return { ...next, token: base.token };
+}
 
 async function readConfigFile(options: LoadOptions): Promise<MergedConfig> {
 	const explicit = options.configFile;

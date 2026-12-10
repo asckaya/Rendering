@@ -1,8 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
+import { materializeModels } from "../src/core/agents/model-registry.ts";
 
 const dirs: string[] = [];
 
@@ -26,5 +27,42 @@ describe("model configuration", () => {
 			values: { experts: [] },
 		});
 		expect(config.models).toBeUndefined();
+	});
+
+	it("materializes an undeclared model as text-only", async () => {
+		const dir = await root();
+		materializeModels(
+			[
+				{
+					alias: "text",
+					provider: "test",
+					baseUrl: "http://localhost",
+					api: "openai-completions",
+					modelId: "text",
+				},
+			],
+			dir,
+		);
+		const registry = JSON.parse(
+			await readFile(join(dir, "models.json"), "utf8"),
+		);
+		expect(registry.providers.test.models[0].input).toEqual(["text"]);
+	});
+
+	it("keeps the design-provider token when settings save the same provider", async () => {
+		const dir = await root();
+		await writeFile(
+			join(dir, "rendering.config.mjs"),
+			`export default ${JSON.stringify({
+				designProvider: { id: "figma", ref: "file", token: "secret" },
+			})};\n`,
+		);
+		await mkdir(join(dir, ".rendering"), { recursive: true });
+		await writeFile(
+			join(dir, ".rendering/settings.json"),
+			JSON.stringify({ designProvider: { id: "figma", ref: "file" } }),
+		);
+		const config = await loadConfig({ cwd: dir, root: dir });
+		expect(config.designProvider?.token).toBe("secret");
 	});
 });

@@ -18,6 +18,11 @@ const sdk = vi.hoisted(() => ({
 	getModel: vi.fn(),
 	reload: vi.fn(),
 	createSession: vi.fn(),
+	createSettings: vi.fn(),
+	getModels: vi.fn(),
+	getAvailable: vi.fn(),
+	getAvailableSnapshot: vi.fn(),
+	hasConfiguredAuth: vi.fn(),
 	subscribe: vi.fn(),
 	prompt: vi.fn(),
 	abort: vi.fn(),
@@ -29,6 +34,7 @@ const sdk = vi.hoisted(() => ({
 }));
 vi.mock("@earendil-works/pi-coding-agent", () => ({
 	ModelRuntime: { create: sdk.create },
+	SettingsManager: { create: sdk.createSettings },
 	getAgentDir: () => "/test/agent",
 	DefaultResourceLoader: class {
 		constructor(options: Record<string, unknown>) {
@@ -43,8 +49,22 @@ beforeEach(() => {
 	vi.resetAllMocks();
 	sdk.listener = undefined;
 	sdk.loaders.length = 0;
-	sdk.create.mockResolvedValue({ getModel: sdk.getModel });
+	sdk.create.mockResolvedValue({
+		getModel: sdk.getModel,
+		getModels: sdk.getModels,
+		getAvailable: sdk.getAvailable,
+		getAvailableSnapshot: sdk.getAvailableSnapshot,
+		hasConfiguredAuth: sdk.hasConfiguredAuth,
+	});
 	sdk.getModel.mockReturnValue({ id: "physical", provider: "test" });
+	sdk.getModels.mockReturnValue([]);
+	sdk.getAvailable.mockResolvedValue([]);
+	sdk.getAvailableSnapshot.mockReturnValue([]);
+	sdk.hasConfiguredAuth.mockReturnValue(true);
+	sdk.createSettings.mockReturnValue({
+		getDefaultProvider: () => undefined,
+		getDefaultModel: () => undefined,
+	});
 	sdk.reload.mockResolvedValue(undefined);
 	sdk.subscribe.mockImplementation((listener: (event: SdkEvent) => void) => {
 		sdk.listener = listener;
@@ -163,6 +183,66 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 		} finally {
 			await rm(folder, { recursive: true, force: true });
 		}
+	});
+
+	it("uses the session's selected model for vision when no product registry is configured", async () => {
+		const folder = await mkdtemp(join(tmpdir(), "rendering-default-vision-"));
+		try {
+			const screenshot = join(folder, "desktop.png");
+			await writeFile(screenshot, Buffer.from([137, 80, 78, 71]));
+			sdk.createSession.mockResolvedValueOnce({
+				session: {
+					model: {
+						id: "selected",
+						provider: "test",
+						input: ["text", "image"],
+					},
+					subscribe: sdk.subscribe,
+					prompt: sdk.prompt,
+					abort: sdk.abort,
+					bindExtensions: sdk.bindExtensions,
+					dispose: sdk.dispose,
+				},
+			});
+			await collect(
+				createPiRuntime().run({
+					role: "review",
+					prompt: "复核",
+					imagePaths: [screenshot],
+				}),
+			);
+			expect(sdk.prompt).toHaveBeenCalledWith(
+				expect.stringContaining("本次附上当前页面截图"),
+				expect.objectContaining({ images: expect.any(Array) }),
+			);
+		} finally {
+			await rm(folder, { recursive: true, force: true });
+		}
+	});
+
+	it("reports image support from pi's default model when no product registry exists", async () => {
+		sdk.getModels.mockReturnValue([
+			{
+				id: "selected",
+				provider: "test",
+				name: "selected",
+				input: ["text", "image"],
+			},
+		]);
+		sdk.getModel.mockReturnValue({
+			id: "selected",
+			provider: "test",
+			input: ["text", "image"],
+		});
+		sdk.createSettings.mockReturnValue({
+			getDefaultProvider: () => "test",
+			getDefaultModel: () => "selected",
+		});
+		const runtime = createPiRuntime({ agentDir: "/test/agent", cwd: "/task" });
+		const canReadImages = runtime.canReadImages;
+		if (canReadImages === undefined) throw new Error("canReadImages 缺失");
+		await expect(canReadImages()).resolves.toBe(true);
+		await expect(canReadImages("selected")).resolves.toBe(true);
 	});
 
 	it("discloses unavailable visual review without submitting images to text-only models", async () => {

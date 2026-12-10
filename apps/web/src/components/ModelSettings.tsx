@@ -264,6 +264,25 @@ export function ModelSettings({
                       {t('settings.modelPanel.reasoning')}
                     </Checkbox.Content>
                   </Checkbox>
+                  <Checkbox
+                    className="mb-2 text-label"
+                    isSelected={model.input?.includes('image') ?? false}
+                    onChange={(value) =>
+                      change(index, {
+                        input: value ? (['text', 'image'] as const) : (['text'] as const),
+                      })
+                    }
+                  >
+                    <Checkbox.Content>
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                      {t('settings.modelPanel.vision')}
+                    </Checkbox.Content>
+                  </Checkbox>
+                  <p className="-mt-1 mb-2 text-caption leading-relaxed text-muted">
+                    {t('settings.modelPanel.visionHint')}
+                  </p>
                 </div>
               </details>
               <button
