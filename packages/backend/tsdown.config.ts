@@ -15,7 +15,9 @@ export default defineConfig({
 	// The headless server runs on Node >=26; bundle for the oldest supported host.
 	target: "node24",
 	platform: "node",
-	dts: true,
+	// The package is private and exports types from source; skip declaration emit.
+	// This also avoids TypeScript 7.0's deprecated tsgo dts generator.
+	dts: false,
 	clean: true,
 	outDir: "dist",
 });
