@@ -87,7 +87,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   );
   // The effect is keyed by the artifact identity and source mode; none of those values are read
   // in the body, but changing either invalidates the selected element.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the artifact or source view changes
   useEffect(() => {
     setTarget(null);
     setFeedbackNotice('');
@@ -499,7 +498,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
         ) : (
           <div className="min-w-0 flex-1 py-3 font-mono text-micro leading-[1.75]">
             {content.split('\n').map((line, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a source line is keyed by its line number
               <div key={index} className="flex gap-4 px-3 hover:bg-surface-secondary">
                 <span className="w-9 shrink-0 select-none text-right text-muted/60 tabular-nums">
                   {index + 1}

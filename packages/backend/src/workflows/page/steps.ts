@@ -374,7 +374,7 @@ export function createPageSteps(deps: PageStepDeps) {
 
 	function reviewImages(workspace: string): readonly string[] {
 		return ["desktop", "mobile"]
-			.map((name) => join(workspace, "review", "screenshots", name + ".png"))
+			.map((name) => join(workspace, "review", "screenshots", `${name}.png`))
 			.filter((path) => existsSync(path));
 	}
 
@@ -1362,7 +1362,7 @@ export function createPageSteps(deps: PageStepDeps) {
 				).flat(),
 				...(await Promise.all(
 					reviewImages(workspace).map(async (path) => ({
-						name: "review/screenshots/" + basename(path),
+						name: `review/screenshots/${basename(path)}`,
 						kind: "asset" as const,
 						contents: new Uint8Array(await readFile(path)),
 					})),

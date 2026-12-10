@@ -171,7 +171,7 @@ export async function prepareConversation(input: {
 					workspace,
 					file.name === "page.html"
 						? "page.html"
-						: "dist/" + file.name.slice(4),
+						: `dist/${file.name.slice(4)}`,
 				);
 				assertArtifactName(file.name);
 				await mkdir(join(destination, ".."), { recursive: true });

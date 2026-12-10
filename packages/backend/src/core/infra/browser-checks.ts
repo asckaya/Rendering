@@ -148,7 +148,7 @@ export async function runBrowserChecks(
 					if (typeof screenshot.data !== "string")
 						throw new Error("浏览器未返回截图");
 					await writeFile(
-						join(input.screenshotDir, label + ".png"),
+						join(input.screenshotDir, `${label}.png`),
 						Buffer.from(screenshot.data, "base64"),
 					);
 					captured.add(label);

@@ -3,6 +3,7 @@ import { createLogger } from "../src/utils/log.ts";
 
 describe("logger", () => {
 	it("redacts secrets and honours the level", () => {
+		const previous = process.env.RENDERING_LOG;
 		const lines: string[] = [];
 		const original = process.stderr.write.bind(process.stderr);
 		process.stderr.write = ((chunk: string) => {
@@ -19,7 +20,8 @@ describe("logger", () => {
 			expect(lines.join("")).not.toContain("abc123");
 		} finally {
 			process.stderr.write = original;
-			delete process.env.RENDERING_LOG;
+			if (previous === undefined) delete process.env.RENDERING_LOG;
+			else process.env.RENDERING_LOG = previous;
 		}
 	});
 });

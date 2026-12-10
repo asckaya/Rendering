@@ -73,7 +73,7 @@ it("extracts a real text PDF through the server parser", async () => {
 		const offset = Buffer.byteLength(pdf);
 		pdf += `xref\n0 6\n0000000000 65535 f \n${offsets
 			.slice(1)
-			.map((n) => String(n).padStart(10, "0") + " 00000 n \n")
+			.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`)
 			.join(
 				"",
 			)}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${offset}\n%%EOF`;

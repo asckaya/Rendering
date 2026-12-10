@@ -21,6 +21,15 @@
     {
       "includes": ["**/*.md"],
       "formatter": { "enabled": false }
+    },
+    {
+      "includes": ["config/design-systems/**/*.css"],
+      "linter": {
+        "rules": {
+          "complexity": { "noImportantStyles": "off" },
+          "style": { "noDescendingSpecificity": "off" }
+        }
+      }
     }
   ],
   "formatter": {

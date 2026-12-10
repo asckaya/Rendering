@@ -63,7 +63,7 @@ test('uploads a reference and continues in the same conversation across refresh'
       ];
       await route.fulfill({
         contentType: 'text/event-stream',
-        body: events.map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
+        body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''),
       });
       return;
     }
@@ -75,7 +75,7 @@ test('uploads a reference and continues in the same conversation across refresh'
       '/api/projects': { projects: [] },
       '/api/runs/original': root,
       '/api/runs/revision': current,
-      ['/api/attachments/' + attachment.id]: attachment,
+      [`/api/attachments/${attachment.id}`]: attachment,
       '/api/library/evolution/dispatch': { kind: 'page' },
       '/api/experts': { experts: [] },
       '/api/skills': { skills: [] },

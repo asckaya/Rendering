@@ -91,7 +91,7 @@ describe("browser adaptation checks", () => {
 		}
 
 		for (const view of ["desktop", "mobile"]) {
-			const image = await readFile(join(dir, "screenshots", view + ".png"));
+			const image = await readFile(join(dir, "screenshots", `${view}.png`));
 			expect([...image.subarray(0, 8)]).toEqual([
 				137, 80, 78, 71, 13, 10, 26, 10,
 			]);
