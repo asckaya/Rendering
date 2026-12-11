@@ -26,7 +26,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
     "storybook": "pnpm --filter @rendering/web storybook",
     "storybook:build": "pnpm --filter @rendering/web storybook:build",
-    "db:reset": "rm -f .rendering/history.db .rendering/history.db-shm .rendering/history.db-wal",
+    "db:reset": "node -e \"for (const f of ['.rendering/history.db','.rendering/history.db-shm','.rendering/history.db-wal']) require('node:fs').rmSync(f,{force:true})\"",
     "skills:find": "DISABLE_TELEMETRY=1 pnpx skills find",
     "skills:add": "DISABLE_TELEMETRY=1 pnpx skills add",
     "skills:list": "DISABLE_TELEMETRY=1 pnpx skills list",

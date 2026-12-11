@@ -1,7 +1,8 @@
-import { availableParallelism, homedir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import pLimit from "p-limit";
 import type { Browser, BrowserContext, CDPSession } from "puppeteer-core";
+import { capacity } from "../capacity.ts";
 
 /**
  * The CDP surface the checks use, typed by puppeteer's protocol mapping.
@@ -25,16 +26,9 @@ let running: Promise<Browser> | undefined;
 let idle: NodeJS.Timeout | undefined;
 let active = 0;
 
-/**
- * Half the cores, at most four.
- *
- * A check is short and mostly waits on the page; four browsers cover a burst without the
- * per-browser memory adding up for nothing.
- */
-export function defaultBrowserConcurrency(
-	cores: number = availableParallelism(),
-): number {
-	return Math.max(1, Math.min(4, Math.floor(cores / 2)));
+/** Browsers this worker may keep: a check holds a real renderer, so the count follows the cores. */
+export function defaultBrowserConcurrency(cores?: number): number {
+	return capacity(cores).browsers;
 }
 
 /** Every browser in this process goes through one cap: it is per machine, not per run. */

@@ -1,5 +1,4 @@
 import type { ExpertConfig } from "../../core/config/expert-config.ts";
-import type { ThemeDefinition } from "../../core/design/design-tokens.ts";
 import {
 	type Skill,
 	skillDesignSystems,
@@ -33,11 +32,6 @@ export interface SkillInfo {
 	readonly designSystems: readonly string[];
 }
 
-export interface ThemeInfo {
-	readonly id: string;
-	readonly name: string;
-}
-
 export const expertInfo = (expert: ExpertConfig): ExpertInfo => ({
 	id: expert.id,
 	title: expert.title,
@@ -52,9 +46,4 @@ export const skillInfo = (skill: Skill): SkillInfo => ({
 	name: skill.meta.name,
 	description: skill.meta.description,
 	designSystems: skillDesignSystems(skill),
-});
-
-export const themeInfo = (theme: ThemeDefinition): ThemeInfo => ({
-	id: theme.id,
-	name: theme.name,
 });

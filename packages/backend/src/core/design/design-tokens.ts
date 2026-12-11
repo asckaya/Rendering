@@ -48,6 +48,17 @@ export interface ThemeDefinition {
 	readonly tokens: Tokens;
 }
 
+/** A theme as catalogs present it: the id the tasks use and the label the panels render. */
+export interface ThemeInfo {
+	readonly id: string;
+	readonly title: string;
+}
+
+export const themeInfo = ({ id, name }: ThemeDefinition): ThemeInfo => ({
+	id,
+	title: name,
+});
+
 /** Six default themes, matching the blue / violet / slate / red / orange / dark families in the request. */
 export const THEMES: readonly ThemeDefinition[] = [
 	{

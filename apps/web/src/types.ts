@@ -1,6 +1,5 @@
 import type {
   ActiveRun,
-  ArtifactInfo,
   ExpertInfo,
   ArtifactManifest as Manifest,
   ProjectInfo,
@@ -8,7 +7,6 @@ import type {
   RunRecord,
   SkillInfo,
   TaskOptions,
-  ThemeInfo,
   WorkflowSpec,
 } from '@rendering/backend/contracts';
 
@@ -36,18 +34,16 @@ export interface RunView {
     turns: readonly { id: string; input: string; answers: readonly string[] }[];
   };
 }
-export type Artifact = ArtifactInfo;
 export type ArtifactManifest = Manifest & { previewUrl?: string };
 export interface ArtifactScope {
   type: 'runs' | 'projects';
   id: string;
 }
-/** The four catalogs the header reads, merged into the shape the panels render. */
+/** The catalogs the header reads, merged into the shape the panels render. */
 export interface Metadata {
   experts: ExpertInfo[];
   skills: SkillInfo[];
   workflows: WorkflowSpec[];
-  themes: ThemeInfo[];
 }
 
 export function download(name: string, contents: string | Uint8Array, type = 'text/plain') {

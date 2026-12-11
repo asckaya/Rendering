@@ -5,6 +5,7 @@ import {
 	optionalFromNull,
 } from "../core/config/config-schema.ts";
 import type { DesignSystemInfo } from "../core/design/design-system.ts";
+import type { ThemeInfo } from "../core/design/design-tokens.ts";
 
 /** Browser-safe shapes for the settings screen; the service owns the files and validation. */
 
@@ -64,10 +65,7 @@ interface SettingsCatalog {
 	readonly tools: readonly SettingsCatalogTool[];
 	readonly designSystems: readonly DesignSystemInfo[];
 	readonly templates: readonly string[];
-	readonly themes: readonly {
-		readonly id: string;
-		readonly title: string;
-	}[];
+	readonly themes: readonly ThemeInfo[];
 	readonly targets: readonly {
 		readonly id: string;
 		readonly title: string;

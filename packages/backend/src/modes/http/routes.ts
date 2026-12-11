@@ -5,6 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { ExpertProfileError } from "../../core/config/expert-profile.ts";
 import { taskOptionsSchema } from "../../core/config/task-options.ts";
+import { themeInfo } from "../../core/design/design-tokens.ts";
 import {
 	CAPABILITIES,
 	capabilitySummary,
@@ -29,7 +30,7 @@ import {
 } from "../../services/task-attachments.ts";
 import { TaskOptionsError } from "../../services/task-options.ts";
 import type { Auth } from "./auth.ts";
-import { expertInfo, skillInfo, themeInfo } from "./catalog.ts";
+import { expertInfo, skillInfo } from "./catalog.ts";
 import { allowedOrigin, cors, readJson, send, sendFile } from "./respond.ts";
 
 /**

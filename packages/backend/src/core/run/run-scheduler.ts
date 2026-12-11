@@ -1,5 +1,5 @@
-import { availableParallelism } from "node:os";
 import PQueue from "p-queue";
+import { capacity } from "../capacity.ts";
 import { RunCancelled } from "./errors.ts";
 
 interface ScheduledRun<T> {
@@ -26,8 +26,8 @@ export interface RunScheduler {
 	schedule<T>(input: ScheduledRun<T>): Promise<T>;
 }
 
-export function defaultRunConcurrency(cores = availableParallelism()): number {
-	return Math.max(2, cores * 2);
+export function defaultRunConcurrency(cores?: number): number {
+	return capacity(cores).runs;
 }
 
 export function createRunScheduler(limit: number): RunScheduler {

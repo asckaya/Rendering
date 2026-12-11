@@ -22,11 +22,11 @@
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check --config-path biome.json .",
 		"lint:fix": "biome check --write --config-path biome.json .",
-		"test": "NODE_OPTIONS=--disable-warning=ExperimentalWarning RENDERING_LOG=error vitest run",
-		"test:watch": "NODE_OPTIONS=--disable-warning=ExperimentalWarning RENDERING_LOG=error vitest",
+		"test": "vitest run",
+		"test:watch": "vitest",
 		"knip": "knip",
 		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
-		"test:coverage": "NODE_OPTIONS=--disable-warning=ExperimentalWarning RENDERING_LOG=error vitest run --coverage",
+		"test:coverage": "vitest run --coverage",
 		"build": "tsdown"
 	},
 	"dependencies": {

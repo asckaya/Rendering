@@ -1,4 +1,5 @@
 import { Checkbox, CheckboxGroup } from '@heroui/react';
+import type { ArtifactInfo } from '@rendering/backend/contracts';
 import {
   ArrowDown,
   ArrowUpRight,
@@ -16,7 +17,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { duration } from '../lib/format';
 import { combineQuestionAnswers } from '../lib/question-answers';
-import type { Artifact, RenderingEvent, RunView } from '../types';
+import type { RenderingEvent, RunView } from '../types';
 import { BrandMark as Mark } from './BrandMark';
 import { RunActivity } from './RunActivity';
 import { Button, IconButton, Textarea } from './ui';
@@ -261,7 +262,7 @@ function QuestionForm({
 
 interface Props {
   onSelectTurn?: (id: string) => void;
-  artifacts: Artifact[];
+  artifacts: ArtifactInfo[];
   view: RunView;
   onArtifact: (name: string) => void;
   onAnswer: (answers: Record<string, string>) => Promise<void>;

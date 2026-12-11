@@ -1,5 +1,5 @@
 import cluster from "node:cluster";
-import { availableParallelism } from "node:os";
+import { capacity } from "../../core/capacity.ts";
 import { createLogger } from "../../utils/log.ts";
 
 const log = createLogger("cluster");
@@ -15,7 +15,7 @@ export function workerCount(configured: number | undefined): number {
 		return Math.max(1, Math.floor(configured));
 	const raw = Number(process.env.RENDERING_WORKERS);
 	if (Number.isFinite(raw) && raw > 0) return Math.floor(raw);
-	return Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
+	return capacity().workers;
 }
 
 /**

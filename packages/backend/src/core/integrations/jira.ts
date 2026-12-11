@@ -38,9 +38,10 @@ export interface JiraCreated {
 /** The slice of the client we use; lets tests substitute a fake without network. */
 interface JiraClient {
 	readonly issues: {
-		createIssue(args: {
-			fields: Record<string, unknown>;
-		}): Promise<{ readonly key: string }>;
+		createIssue(args: { fields: Record<string, unknown> }): Promise<{
+			/** jira.js types this optional; both REST versions always send it. */
+			readonly key?: string | undefined;
+		}>;
 	};
 }
 
@@ -67,13 +68,13 @@ const loadRealClient: JiraClientLoader = async (config) => {
 					email: auth.email,
 					apiToken: requiredEnv(auth.tokenEnv),
 				},
-			}) as unknown as JiraClient;
+			});
 		}
 		if (auth.type === "bearer")
 			return jira.createCloudClient({
 				host: config.host,
 				auth: { type: "bearer", token: requiredEnv(auth.tokenEnv) },
-			}) as unknown as JiraClient;
+			});
 		throw new Error("Jira Cloud 不支持用户名密码登录，请用 email + API token");
 	}
 
@@ -82,7 +83,7 @@ const loadRealClient: JiraClientLoader = async (config) => {
 		return jira.createServerClient({
 			host: config.host,
 			auth: { type: "bearer", token: requiredEnv(auth.tokenEnv) },
-		}) as unknown as JiraClient;
+		});
 	if (auth.type === "basic" && "username" in auth)
 		return jira.createServerClient({
 			host: config.host,
@@ -91,7 +92,7 @@ const loadRealClient: JiraClientLoader = async (config) => {
 				username: auth.username,
 				password: requiredEnv(auth.passwordEnv),
 			},
-		}) as unknown as JiraClient;
+		});
 	throw new Error(
 		"Jira Data Center 需要用 PAT 或本地账号，不支持邮箱 + API token",
 	);
@@ -118,8 +119,7 @@ export async function createJiraIssue(
 			...(config.labels.length === 0 ? {} : { labels: [...config.labels] }),
 		},
 	});
-	return {
-		key: created.key,
-		url: `${config.host.replace(/\/+$/u, "")}/browse/${created.key}`,
-	};
+	const key = created.key;
+	if (key === undefined) throw new Error("Jira 创建 issue 后没有返回 key");
+	return { key, url: `${config.host.replace(/\/+$/u, "")}/browse/${key}` };
 }

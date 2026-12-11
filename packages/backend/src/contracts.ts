@@ -12,6 +12,7 @@ export {
 export type {
 	FontScale,
 	ThemeDefinition,
+	ThemeInfo,
 } from "./core/design/design-tokens.ts";
 export type {
 	DesignProvider,
@@ -38,7 +39,7 @@ export type {
 	ContractRegistry,
 } from "./core/skills/skill-contracts.ts";
 export type { SkillMeta } from "./core/skills/skill-schema.ts";
-export type { ExpertInfo, SkillInfo, ThemeInfo } from "./modes/http/catalog.ts";
+export type { ExpertInfo, SkillInfo } from "./modes/http/catalog.ts";
 export type {
 	ArtifactInfo,
 	ArtifactManifest,

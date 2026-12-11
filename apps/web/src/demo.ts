@@ -184,7 +184,6 @@ export const demoMetadata: Metadata = {
       })),
     },
   ],
-  themes: [],
 };
 export const demoTokens = JSON.stringify(
   {

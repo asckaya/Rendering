@@ -13,6 +13,9 @@ export interface RunOptions {
 /** Enough for any real log tail; the rest is dropped instead of growing the heap. */
 const OUTPUT_LIMIT = 256 * 1024;
 
+/** A build or install gets this long before the command is killed. */
+const DEFAULT_TIMEOUT_MS = 300_000;
+
 /**
  * Run one command in a directory.
  *
@@ -20,21 +23,15 @@ const OUTPUT_LIMIT = 256 * 1024;
  * a process group; Windows commands are stopped with taskkill /T. Cancellation
  * settles after the process closes, so descendants cannot keep output pipes open.
  */
-export function run(
-	command: string,
-	options: RunOptions | string,
-	timeoutMs = 300_000,
-): Promise<string> {
-	const resolved: RunOptions =
-		typeof options === "string" ? { cwd: options, timeoutMs } : options;
-	const limit = resolved.timeoutMs ?? 300_000;
-	if (resolved.signal?.aborted)
+export function run(command: string, options: RunOptions): Promise<string> {
+	const limit = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+	if (options.signal?.aborted)
 		return Promise.reject(new Error(`命令被取消：${command}`));
 	const windows = process.platform === "win32";
 
 	return new Promise((resolve, reject) => {
 		const child = spawn(command, [], {
-			cwd: resolved.cwd,
+			cwd: options.cwd,
 			stdio: ["ignore", "pipe", "pipe"],
 			shell: windows ? (process.env.ComSpec ?? "cmd.exe") : "bash",
 			detached: !windows,
@@ -56,7 +53,7 @@ export function run(
 			settled = true;
 			clearTimeout(timer);
 			if (onAbort !== undefined)
-				resolved.signal?.removeEventListener("abort", onAbort);
+				options.signal?.removeEventListener("abort", onAbort);
 			if (error) reject(error);
 			else resolve(value ?? "");
 		};
@@ -115,11 +112,11 @@ export function run(
 		onAbort = () => {
 			stop(new Error(`命令被取消：${command}`));
 		};
-		if (resolved.signal?.aborted === true) {
+		if (options.signal?.aborted === true) {
 			onAbort();
 			return;
 		}
-		resolved.signal?.addEventListener("abort", onAbort, { once: true });
+		options.signal?.addEventListener("abort", onAbort, { once: true });
 
 		child.on("error", (error: Error) => {
 			finish(new Error(`命令无法执行：${command}（${error.message}）`));

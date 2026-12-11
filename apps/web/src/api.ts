@@ -196,13 +196,12 @@ export const api = {
       'DELETE',
     ),
   async metadata(): Promise<Metadata> {
-    const [experts, skills, workflows, themes] = await Promise.all([
+    const [experts, skills, workflows] = await Promise.all([
       request<{ experts: ExpertInfo[] }>('/experts'),
       request<{ skills: SkillInfo[] }>('/skills'),
       request<{ workflows: WorkflowSpec[] }>('/workflows'),
-      request<{ themes: Metadata['themes'] }>('/themes'),
     ]);
-    return { ...experts, ...skills, ...workflows, ...themes };
+    return { ...experts, ...skills, ...workflows };
   },
 };
 /** A dropped live stream resumes from its cursor for this long before the 5 s poll takes over. */

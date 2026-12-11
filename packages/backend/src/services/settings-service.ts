@@ -12,7 +12,7 @@ import {
 import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
 import { listDesignSystemCatalog } from "../core/design/design-system.ts";
-import { THEMES } from "../core/design/design-tokens.ts";
+import { THEMES, themeInfo } from "../core/design/design-tokens.ts";
 import {
 	DESIGN_PROVIDERS,
 	UI_KITS,
@@ -182,7 +182,7 @@ export function createSettingsService(rendering: Rendering) {
 				],
 				designSystems,
 				templates,
-				themes: THEMES.map(({ id, name }) => ({ id, title: name })),
+				themes: THEMES.map(themeInfo),
 				targets: TARGETS.map(({ id, title }) => ({ id, title })),
 				uiKits: UI_KITS.map(({ id, title, targets }) => ({
 					id,
