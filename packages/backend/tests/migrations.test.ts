@@ -11,7 +11,7 @@ afterEach(async () => {
 	for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
-/** The runs table as it looked before ownership and multi-user scoping. */
+/** The runs table as an older build wrote it, without run ownership columns. */
 const LEGACY = `
 CREATE TABLE runs (
   id          TEXT PRIMARY KEY,
@@ -32,9 +32,9 @@ INSERT INTO runs (id, project, workflow, input, status, started_at)
 VALUES ('old-1', 'demo', 'page', '设计页面', 'done', 1000);
 `;
 
-describe("schema migration", () => {
-	it("upgrades a pre-ownership database instead of failing on the new index", async () => {
-		const root = await mkdtemp(join(tmpdir(), "rendering-migrate-"));
+describe("schema", () => {
+	it("refuses a database written by an older schema instead of upgrading it", async () => {
+		const root = await mkdtemp(join(tmpdir(), "rendering-schema-"));
 		cleanups.push(() => rm(root, { recursive: true, force: true }));
 		const path = join(root, "history.db");
 
@@ -42,8 +42,15 @@ describe("schema migration", () => {
 		legacy.exec(LEGACY);
 		legacy.close();
 
-		// The old shape has no user_id, and SCHEMA's index would fail if it ran before migrate.
-		const database = openDatabase(path);
+		// No upgrade path: the schema's own index over `user_id` fails on the old table, so the
+		// operator sees the incompatibility immediately rather than a half-migrated file.
+		expect(() => openDatabase(path)).toThrowError(/no such column/i);
+	});
+
+	it("creates the current schema on a fresh file", async () => {
+		const root = await mkdtemp(join(tmpdir(), "rendering-schema-"));
+		cleanups.push(() => rm(root, { recursive: true, force: true }));
+		const database = openDatabase(join(root, "history.db"));
 		const columns = z
 			.array(z.object({ name: z.string() }))
 			.parse(
@@ -58,29 +65,6 @@ describe("schema migration", () => {
 				"cancel_requested",
 				"journal",
 			]),
-		);
-
-		const row = z
-			.object({ user_id: z.string(), status: z.string() })
-			.parse(
-				database
-					.prepare("SELECT user_id, status FROM runs WHERE id = 'old-1'")
-					.get(),
-			);
-		expect(row).toEqual({ user_id: "default", status: "done" });
-
-		const indexes = z
-			.array(z.object({ name: z.string() }))
-			.parse(
-				database
-					.prepare(
-						"SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'runs'",
-					)
-					.all(),
-			)
-			.map((index) => index.name);
-		expect(indexes).toEqual(
-			expect.arrayContaining(["runs_user_idx", "runs_owner_idx"]),
 		);
 		database.close();
 	});

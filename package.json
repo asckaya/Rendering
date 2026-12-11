@@ -12,9 +12,9 @@
     "prepare": "husky",
     "dev": "pnpm --parallel --stream --filter @rendering/backend --filter @rendering/web run dev",
     "dev:web": "pnpm --filter @rendering/web dev",
-    "dev:server": "node packages/backend/src/modes/http/main.ts",
-    "build": "pnpm --filter @rendering/backend build && pnpm --filter @rendering/web build",
-    "start": "node packages/backend/dist/modes/http/main.mjs",
+    "dev:server": "node --watch packages/backend/src/modes/http/main.ts --workers 1",
+    "build": "pnpm --filter @rendering/web build",
+    "start": "node packages/backend/src/modes/http/main.ts",
     "typecheck": "tsc --noEmit && pnpm -r --parallel typecheck",
     "lint": "biome check . && pnpm -r --parallel lint",
     "fix": "biome check --write . && pnpm -r --parallel lint:fix",
@@ -22,7 +22,7 @@
     "test:e2e": "playwright test",
     "test:watch": "pnpm --filter @rendering/backend test:watch",
     "test:coverage": "pnpm --filter @rendering/backend test:coverage",
-    "knip": "pnpm -r --parallel knip",
+    "knip": "knip",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
     "storybook": "pnpm --filter @rendering/web storybook",
     "storybook:build": "pnpm --filter @rendering/web storybook:build",
@@ -33,13 +33,12 @@
     "setup:browser": "npx --yes puppeteer browsers install chrome-headless-shell"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "catalog:",
     "@playwright/test": "1.65.2",
     "@rendering/backend": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "catalog:",
     "husky": "9.1.7",
-    "knip": "^6.49.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "knip": "catalog:",
+    "typescript": "catalog:"
   }
 }

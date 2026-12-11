@@ -73,9 +73,8 @@ Run from the repository root; scripts follow the root `package.json`. Structure 
 | `pnpm dev` | API from TypeScript source and Vite together |
 | `pnpm dev:web` | Vite dev server only |
 | `pnpm dev:server` | API from TypeScript source only |
-| `pnpm build` | backend bundle (`tsdown` → `dist/`) and production web build |
-| `pnpm start` | headless server from `dist/` (build first); logs to stderr, see `design/deployment.md` |
-| `pnpm --filter @rendering/backend build` | backend bundle only |
+| `pnpm build` | production web build; the server runs its TypeScript source directly |
+| `pnpm start` | headless server from `packages/backend/src/` (no build step); logs to stderr, see `design/deployment.md` |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm knip` | individual checks; root scripts run the applicable workspaces in parallel |
 | `pnpm test:coverage` | backend coverage report (`coverage/`, gitignored); adapters and entry points are covered end to end, not by unit tests |
 | `pnpm check` | the repository's combined check; report the range it actually covered |

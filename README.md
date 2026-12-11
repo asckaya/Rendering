@@ -48,7 +48,6 @@ packages/backend/
   src/contracts.ts     browser-safe public contract entry
   tests/               backend and SDK contract tests
 rendering.config.ts    repository defaults
-packages/backend/dist  built ESM output (tsdown), what the headless server runs
 config/                product configuration
   workflows/           expert-team orchestration
   experts/<id>/AGENTS.md  role contract per expert

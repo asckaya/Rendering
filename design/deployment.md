@@ -5,7 +5,7 @@
 ```bash
 pnpm install
 pnpm build
-pnpm start                       # node packages/backend/dist/modes/http/main.mjs
+pnpm start                       # node packages/backend/src/modes/http/main.ts
 # 可选：pnpm start -- --host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
 ```
 

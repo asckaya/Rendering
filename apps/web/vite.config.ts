@@ -71,7 +71,7 @@ function precompress(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [tailwindcss(), react(), demoPreview(), precompress()],
-  // The workspace package is consumed from source in this repository; its dist is a deploy artifact.
+  // The workspace package is consumed from source; the server strips types at runtime, so there is no dist.
   resolve: {
     alias: {
       '@rendering/backend/contracts': resolve(

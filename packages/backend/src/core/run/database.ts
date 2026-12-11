@@ -1,7 +1,83 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { migrate, SCHEMA } from "./migrations.ts";
+
+/**
+ * The one schema.
+ *
+ * Fresh databases get it here; an older file simply fails on the first query that expects a newer
+ * column. There is no upgrade path to maintain, because the product has no released history to keep.
+ */
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS runs (
+  id          TEXT PRIMARY KEY,
+  project     TEXT NOT NULL DEFAULT 'default',
+  user_id     TEXT NOT NULL DEFAULT 'default',
+  workflow    TEXT NOT NULL,
+  input       TEXT NOT NULL,
+  status      TEXT NOT NULL,
+  started_at  INTEGER NOT NULL,
+  ended_at    INTEGER,
+  duration_ms INTEGER,
+  error       TEXT,
+  ok          INTEGER,
+  pass_count  INTEGER,
+  warn_count  INTEGER,
+  fail_count  INTEGER,
+  owner       TEXT,
+  lease_until INTEGER,
+  cancel_requested INTEGER NOT NULL DEFAULT 0,
+  journal     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  run_id  TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  seq     INTEGER NOT NULL,
+  at      INTEGER NOT NULL,
+  type    TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY (run_id, seq)
+);
+
+CREATE TABLE IF NOT EXISTS artifacts (
+  run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  name   TEXT NOT NULL,
+  kind   TEXT NOT NULL,
+  bytes  INTEGER NOT NULL,
+  path   TEXT NOT NULL,
+  PRIMARY KEY (run_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS threads (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,
+  title      TEXT,
+  pinned     INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS preview_keys (
+  key        TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,
+  project    TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  disabled   INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS runs_started_idx ON runs(started_at DESC);
+CREATE INDEX IF NOT EXISTS runs_project_idx ON runs(project, started_at DESC);
+CREATE INDEX IF NOT EXISTS runs_user_idx ON runs(user_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS runs_owner_idx ON runs(owner, status, lease_until);
+CREATE INDEX IF NOT EXISTS events_run_idx ON events(run_id, seq);
+CREATE INDEX IF NOT EXISTS threads_user_idx ON threads(user_id);
+`;
 
 /** Open a SQLite database (creating the schema when needed). WAL + NORMAL is fast and safe enough locally. */
 export function openDatabase(path: string): DatabaseSync {
@@ -15,7 +91,6 @@ export function openDatabase(path: string): DatabaseSync {
 	db.exec("PRAGMA synchronous = NORMAL");
 	db.exec("PRAGMA foreign_keys = ON");
 	db.exec(SCHEMA);
-	migrate(db);
 
 	return db;
 }

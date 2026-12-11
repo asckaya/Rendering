@@ -2,6 +2,15 @@ packages:
   - apps/*
   - packages/*
 
+# One version per shared tool: the web and backend builds cannot drift apart.
+catalog:
+  "@biomejs/biome": ^2.6.9
+  "@types/node": ^26.6.11
+  "@vitest/coverage-v8": ^5.1.2
+  knip: ^6.54.0
+  typescript: ^7.0.2
+  vitest: ^5.1.2
+
 allowBuilds:
   esbuild: true
   "@google/genai": true
