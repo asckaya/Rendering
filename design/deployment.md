@@ -51,6 +51,8 @@ npx @puppeteer/browsers install chrome-headless-shell@stable
 
 实测同一台机器、同一份浏览器检查：完整 Chrome 约占 893 MB RSS、测试 15.0 s；headless shell 约占 272 MB RSS、测试 3.1 s。折叠屏、横竖屏、截图与 axe 检查都仍由同一套 CDP 代码完成。
 
+服务进程只保留一个浏览器：CDP 走 `--remote-debugging-pipe`，每次检查新建一个独立的 browser context（cookie、存储、缓存不跨检查），空闲 5 分钟后退出，每 50 次检查换一个新进程。启动耗时因此只付一次——一次完整检查里启动约占 0.5 s（3.4 s → 2.9 s）；空闲浏览器常驻约 550 MB（完整 Chrome），所以小内存机器仍应装 headless shell。1 GB 以下的内存不要跑完整 Chrome 的常驻池，用 headless shell 或把 `browserConcurrency` 调成 1。
+
 ## 环境变量
 
 | 变量 | 作用 |

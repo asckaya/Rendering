@@ -7,6 +7,7 @@ import { DEFAULT_DEVICES } from "../src/core/design/devices.ts";
 import type { ItSpec } from "../src/core/design/it-spec.ts";
 import { DEFAULT_TIERS, rampPixels } from "../src/core/design/type-scale.ts";
 import { runBrowserChecks } from "../src/core/infra/browser-checks.ts";
+import { closeBrowsers } from "../src/core/infra/cdp.ts";
 
 /**
  * Real Chrome over CDP.
@@ -38,6 +39,8 @@ const PAGE = `<!doctype html>
 const dirs: string[] = [];
 
 afterAll(async () => {
+	// The pool keeps one browser alive for the whole process; the test run owns this one.
+	await closeBrowsers();
 	await Promise.all(
 		dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
 	);
