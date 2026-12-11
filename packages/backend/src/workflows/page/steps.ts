@@ -108,7 +108,14 @@ import {
 	pointerPrompt,
 } from "./design-source.ts";
 import type { PageWorkflowOptions } from "./options.ts";
-import { parseRoute, planSkills, routePrompt, type Stage } from "./prompts.ts";
+import {
+	parseRoute,
+	planSkills,
+	routePrompt,
+	type Stage,
+	wantsStage,
+} from "./prompts.ts";
+
 import { refine } from "./refine.ts";
 import { repairFingerprint } from "./repair-fingerprint.ts";
 import { reviewFindings as scopedReviewFindings } from "./review-findings.ts";
@@ -171,9 +178,8 @@ export function createPageSteps(deps: PageStepDeps) {
 	} = deps;
 	let tokens = deps.initialTokens;
 
-	/** Whether this request asks for a stage at all; internal plumbing is not gated. */
 	const wants = (state: PageState, stage: Stage): boolean =>
-		state.route === undefined || state.route.stages.includes(stage);
+		wantsStage(state.route, stage);
 
 	/** The brief is the one file every later role reads, so it is rewritten after each answer round. */
 	async function syncBrief(ctx: StepContext<PageState>): Promise<void> {
@@ -434,11 +440,7 @@ export function createPageSteps(deps: PageStepDeps) {
 					Object.entries(resolved.byStage)
 						.map(([stage, names]) => `${stage}←${names.join("/")}`)
 						.join("；") || "无"
-				}${
-					resolved.dropped.length === 0
-						? ""
-						: `；忽略 ${resolved.dropped.join("、")}`
-				}`,
+				}${resolved.dropped.length === 0 ? "" : `；忽略 ${resolved.dropped.join("、")}`}`,
 			);
 		}),
 
@@ -580,7 +582,9 @@ export function createPageSteps(deps: PageStepDeps) {
 									await cp(
 										join(reference, "assets"),
 										join(ctx.workspace, output, "../assets"),
-										{ recursive: true },
+										{
+											recursive: true,
+										},
 									);
 								ctx.state.experts.built = output;
 							}

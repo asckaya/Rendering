@@ -27,7 +27,7 @@ import { buildArtifacts } from "./artifacts.ts";
 import { pageChecks } from "./checks.ts";
 import { PAGE_AMENDMENT_POLICY, PAGE_DEFAULT_SCOPE } from "./policy.ts";
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
-import type { Stage } from "./prompts.ts";
+import { type Stage, wantsStage } from "./prompts.ts";
 import { createRoleRequests } from "./role-requests.ts";
 import { initialPageState, type PageState } from "./state.ts";
 
@@ -107,7 +107,7 @@ export function pageWorkflow(
 	const orderOf = (id: string) =>
 		options.spec?.steps.findIndex((item) => item.id === id) ?? 0;
 	const wants = (state: PageState, stage: Stage) =>
-		state.route === undefined || state.route.stages.includes(stage);
+		wantsStage(state.route, stage);
 
 	const execution = createPageSteps({
 		options,

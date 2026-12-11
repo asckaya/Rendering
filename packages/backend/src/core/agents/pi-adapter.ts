@@ -387,7 +387,16 @@ function describeToolTarget(input: unknown): string | undefined {
 		details?.url ??
 		undefined;
 
-	return typeof target === "string" && target.length > 0
-		? target.slice(0, 160)
-		: undefined;
+	if (typeof target !== "string" || target.length === 0) return undefined;
+	const line = target.split("\n")[0]?.trim() ?? "";
+	return (details?.command === target ? commandHead(line) : line).slice(0, 160);
+}
+
+/**
+ * A shell command's leading `NAME=value` words are plumbing the agent sets up; the action is what
+ * follows them. Showing the assignment made every bash chip an unreadable absolute path.
+ */
+function commandHead(line: string): string {
+	const stripped = line.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/u, "");
+	return stripped.length > 0 ? stripped : line;
 }
