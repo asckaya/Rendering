@@ -19,7 +19,7 @@ import {
   Trash2,
   UsersRound,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -124,48 +124,52 @@ function RunEntry({
 }) {
   const { t, i18n } = useTranslation();
   return (
-    <div className="group/entry relative">
-      <button
-        type="button"
-        className={cn(
-          rowBase,
-          'pr-8',
-          nested && 'pl-5 text-caption',
-          selected
-            ? 'bg-surface-tertiary text-foreground'
-            : 'text-muted hover:bg-default hover:text-foreground',
-        )}
-        onClick={() => onSelect(run.id)}
-        title={`${run.input}\n${statusLabel(run.status, t)} · ${new Date(run.startedAt).toLocaleString(i18n.language)}`}
-        aria-current={selected ? 'page' : undefined}
-      >
-        <span
-          role="img"
-          aria-hidden={needsInput ? undefined : true}
-          className={cn('size-1.5 shrink-0 rounded-full border', statusTone[run.status])}
-          aria-label={needsInput ? t('nav.needsYou') : statusLabel(run.status, t)}
-        />
-        <span className="min-w-0 flex-1 truncate">{title(run, t)}</span>
-        {run.threadPinned ? (
-          <Pin size={11} className="shrink-0 text-muted/70" aria-label={t('nav.pinned')} />
-        ) : null}
-        {needsInput ? (
-          <span className="shrink-0 text-micro font-medium text-warning">{t('nav.needsYou')}</span>
-        ) : (
-          <span className="shrink-0 text-micro text-muted">{relativeTime(run.startedAt, t)}</span>
-        )}
-      </button>
-      {demo ? null : (
+    <div className="group/entry" onPointerDown={(event) => event.stopPropagation()}>
+      <div className="relative">
         <button
           type="button"
-          className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
-          onClick={onMenu}
-          aria-label={t('nav.threadActions')}
-          aria-expanded={menuOpen}
+          className={cn(
+            rowBase,
+            'pr-8',
+            nested && 'pl-5 text-caption',
+            selected
+              ? 'bg-surface-tertiary text-foreground'
+              : 'text-muted hover:bg-default hover:text-foreground',
+          )}
+          onClick={() => onSelect(run.id)}
+          title={`${run.input}\n${statusLabel(run.status, t)} · ${new Date(run.startedAt).toLocaleString(i18n.language)}`}
+          aria-current={selected ? 'page' : undefined}
         >
-          <MoreHorizontal size={14} />
+          <span
+            role="img"
+            aria-hidden={needsInput ? undefined : true}
+            className={cn('size-1.5 shrink-0 rounded-full border', statusTone[run.status])}
+            aria-label={needsInput ? t('nav.needsYou') : statusLabel(run.status, t)}
+          />
+          <span className="min-w-0 flex-1 truncate">{title(run, t)}</span>
+          {run.threadPinned ? (
+            <Pin size={11} className="shrink-0 text-muted/70" aria-label={t('nav.pinned')} />
+          ) : null}
+          {needsInput ? (
+            <span className="shrink-0 text-micro font-medium text-warning">
+              {t('nav.needsYou')}
+            </span>
+          ) : (
+            <span className="shrink-0 text-micro text-muted">{relativeTime(run.startedAt, t)}</span>
+          )}
         </button>
-      )}
+        {demo ? null : (
+          <button
+            type="button"
+            className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
+            onClick={onMenu}
+            aria-label={t('nav.threadActions')}
+            aria-expanded={menuOpen}
+          >
+            <MoreHorizontal size={14} />
+          </button>
+        )}
+      </div>
       {!demo && menuOpen ? (
         <div className="mb-1 ml-4 flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface-secondary p-1">
           <button
@@ -235,6 +239,15 @@ export function Sidebar({
   const { t } = useTranslation();
   const [openProject, setOpenProject] = useState<string | null>(null);
   const [menuKey, setMenuKey] = useState<string | null>(null);
+
+  // A run/project action panel stays until something outside it is pressed. Entries stop the
+  // pointerdown themselves, so pressing the trigger again only has to toggle.
+  useEffect(() => {
+    if (menuKey === null) return;
+    const close = () => setMenuKey(null);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menuKey]);
   const selectedProject = allRuns.find((run) => run.id === selectedId)?.project;
   const selectedThread = allRuns.find((run) => run.id === selectedId)?.threadId ?? selectedId;
   const recent = runs.filter((run) => run.project !== openProject);
@@ -403,7 +416,11 @@ export function Sidebar({
                   ? t('nav.defaultProject')
                   : project.name;
               return (
-                <div key={project.slug} className="group/project relative">
+                <div
+                  key={project.slug}
+                  className="group/project relative"
+                  onPointerDown={(event) => event.stopPropagation()}
+                >
                   <div
                     className={cn(
                       rowBase,

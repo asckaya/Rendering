@@ -258,7 +258,7 @@ export function RunActivity({
                             <code
                               key={`${tool.name}-${tool.target}-${tool.ok}`}
                               className={cn(
-                                'rounded-md border border-hairline bg-workspace px-2 py-1 font-mono text-micro',
+                                'max-w-[18rem] truncate rounded-md border border-hairline bg-workspace px-2 py-1 font-mono text-micro',
                                 tool.ok === false ? 'text-danger' : 'text-muted',
                               )}
                               title={tool.target}
