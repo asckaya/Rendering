@@ -424,7 +424,7 @@ export function Sidebar({
                   <div
                     className={cn(
                       rowBase,
-                      'pr-8',
+                      'relative pr-8',
                       selectedProject === project.slug
                         ? 'text-foreground'
                         : 'text-foreground/75 hover:text-foreground',

@@ -9,8 +9,8 @@ import type { FileConfig } from '@rendering/backend/contracts';
 export default {
   outDir: 'out',
   database: '.rendering/history.db',
-  // 一轮完整流程（结构→视觉→实现→校验→返工）实测 20 分钟起，给足预算
-  timeoutMs: 3_600_000,
+  // 实测：设计阶段单独 37 分钟，实现阶段更长；两小时是当前流水线的合理上限
+  timeoutMs: 7_200_000,
   thinkingLevel: 'low',
   // 交付目标：static-html | react-vite | vue-vite | arkts
   target: 'react-vite',

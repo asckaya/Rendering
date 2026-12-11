@@ -47,6 +47,9 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const [width, setWidth] = useState(1440);
   const [bounds, setBounds] = useState({ width: 600, height: 700 });
   const [revision, setRevision] = useState(0);
+  // The frame keeps painting the page it already has until the next delivery is ready:
+  // swapping `src` in place blanks the panel for a frame, which reads as a white flash.
+  const [painted, setPainted] = useState({ key: '', src: '' });
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -445,21 +448,48 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             className="relative shrink-0 overflow-hidden rounded-md bg-white ring-1 ring-black/10 shadow-[0_18px_60px_-24px_rgb(0_0_0/0.35)]"
             style={{ width: frameWidth * scale, height: frameHeight * scale }}
           >
-            <iframe
-              key={key}
-              ref={frame}
-              onLoad={() => configureFeedback()}
-              title={t('artifact.iframeTitle')}
-              sandbox="allow-scripts"
-              referrerPolicy="no-referrer"
-              src={src}
-              style={{
-                width: frameWidth,
-                height: frameHeight,
-                transform: `scale(${scale})`,
-                transformOrigin: 'top left',
-              }}
-            />
+            {painted.src ? (
+              <iframe
+                key={painted.key}
+                ref={frame}
+                title={t('artifact.iframeTitle')}
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
+                src={painted.src}
+                style={{
+                  width: frameWidth,
+                  height: frameHeight,
+                  transform: `scale(${scale})`,
+                  transformOrigin: 'top left',
+                }}
+              />
+            ) : null}
+            {ready && src && painted.key !== key ? (
+              <iframe
+                key={key}
+                title={t('artifact.iframeTitle')}
+                tabIndex={-1}
+                aria-hidden
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
+                src={src}
+                onLoad={() => {
+                  setPainted({ key, src });
+                  configureFeedback();
+                }}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  width: frameWidth,
+                  height: frameHeight,
+                  transform: `scale(${scale})`,
+                  transformOrigin: 'top left',
+                  opacity: 0,
+                  pointerEvents: 'none',
+                }}
+              />
+            ) : null}
             {target && commenting && feedbackSource ? (
               <FeedbackComment
                 key={`${key}/${target.path}`}
