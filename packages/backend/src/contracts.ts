@@ -30,7 +30,8 @@ export type {
 	RunStatus,
 	RunSummary,
 } from "./core/run/run-store.ts";
-export type { TraceEntry } from "./core/run/workflow.ts";
+export type { ActiveRun, ProjectInfo } from "./core/run/run-views.ts";
+export type { TraceEntry } from "./core/run/trace.ts";
 export type { StepSpec, WorkflowSpec } from "./core/run/workflow-spec.ts";
 export type {
 	ContractAssessment,
@@ -44,20 +45,16 @@ export type {
 	Snapshot,
 } from "./services/artifact-service.ts";
 export type {
-	ActiveRun,
-	ProjectInfo,
-} from "./services/rendering-service.ts";
-export type {
 	EditableSettings,
 	SettingsSnapshot,
-} from "./services/settings-service.ts";
+} from "./services/settings-types.ts";
 export type {
 	SkillAssistantResult,
 	SkillAssistantService,
 	SkillUpdateProposal,
-} from "./services/skill-assistant-service.ts";
-export type { ContractChangeReport } from "./services/skill-contract-service.ts";
-export type { SkillEvolutionService } from "./services/skill-evolution-service.ts";
+} from "./services/skill-assistant-types.ts";
+export type { ContractChangeReport } from "./services/skill-contract-types.ts";
+export type { SkillEvolutionService } from "./services/skill-evolution-types.ts";
 export type {
 	LibraryInstalledSkill,
 	LibraryInstallRequest,
@@ -68,5 +65,5 @@ export type {
 	LibraryResolvedSource,
 	LibrarySearchResponse,
 	LibrarySearchSkill,
-} from "./services/skill-library-service.ts";
+} from "./services/skill-library-types.ts";
 export type { TaskAttachment } from "./services/task-attachments.ts";

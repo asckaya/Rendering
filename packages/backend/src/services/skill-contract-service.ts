@@ -21,6 +21,7 @@ import {
 } from "../core/skills/skill-ontology.ts";
 import { packageFiles, packageHash } from "../core/skills/skill-package.ts";
 import type { Rendering } from "./rendering-service.ts";
+import type { ContractChangeReport } from "./skill-contract-types.ts";
 import { SkillEvolutionError } from "./skill-evolution-service.ts";
 
 const planSchema = z.object({
@@ -32,9 +33,6 @@ const planSchema = z.object({
 	requestText: z.string().max(20000).optional(),
 });
 type Plan = z.infer<typeof planSchema>;
-export type ContractChangeReport = Awaited<
-	ReturnType<ReturnType<typeof createSkillContractService>["evaluate"]>
->;
 
 export function createSkillContractService(rendering: Rendering) {
 	const root = rendering.configuration().rootDir;
@@ -127,7 +125,10 @@ export function createSkillContractService(rendering: Rendering) {
 			),
 		};
 	}
-	function report(plan: Plan, ctx: Awaited<ReturnType<typeof context>>) {
+	function report(
+		plan: Plan,
+		ctx: Awaited<ReturnType<typeof context>>,
+	): ContractChangeReport {
 		const candidate = validateContractRegistry(plan.candidate);
 		references(candidate, ctx);
 		const assessments = candidate.bindings.map((b) =>

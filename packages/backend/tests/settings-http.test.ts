@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import type { FileConfig } from "../src/core/config/config-schema.ts";
 import { serve } from "../src/modes/http/index.ts";
-import type { SettingsSnapshot } from "../src/services/settings-service.ts";
+import type { SettingsSnapshot } from "../src/services/settings-types.ts";
 
 let root: string;
 let server: Awaited<ReturnType<typeof serve>>;

@@ -25,10 +25,8 @@ import {
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
 import type { Rendering } from "../src/services/rendering-service.ts";
-import {
-	createSkillLibraryService,
-	type SkillLibraryService,
-} from "../src/services/skill-library-service.ts";
+import { createSkillLibraryService } from "../src/services/skill-library-service.ts";
+import type { SkillLibraryService } from "../src/services/skill-library-types.ts";
 
 const directories: string[] = [];
 const services: SkillLibraryService[] = [];

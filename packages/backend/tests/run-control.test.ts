@@ -9,12 +9,10 @@ import { openDatabase } from "../src/core/run/database.ts";
 import { RunCancelled } from "../src/core/run/errors.ts";
 import type { Answers, QuestionForm } from "../src/core/run/questions.ts";
 import type { RunRecord } from "../src/core/run/run-store.ts";
+import type { ActiveRun } from "../src/core/run/run-views.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { serve } from "../src/modes/http/index.ts";
-import {
-	type ActiveRun,
-	createRendering,
-} from "../src/services/rendering-service.ts";
+import { createRendering } from "../src/services/rendering-service.ts";
 
 const control = vi.hoisted(() => ({
 	executions: 0,

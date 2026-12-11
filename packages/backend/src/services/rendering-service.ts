@@ -35,6 +35,7 @@ import type {
 	RunStore,
 	StoredEvent,
 } from "../core/run/run-store.ts";
+import type { ActiveRun, ProjectInfo } from "../core/run/run-views.ts";
 import { statePaths } from "../core/run/state-paths.ts";
 import { snapshotEnterpriseSkills } from "../core/skills/skill-package.ts";
 import { loadSkillRoots, type Skill } from "../core/skills/skill-registry.ts";
@@ -81,23 +82,6 @@ export interface RunHandle {
 	/** Flat event stream; each frame carries its store position once persisted. */
 	readonly events: AsyncIterable<StreamedEvent>;
 	readonly result: Promise<RunOutcome>;
-}
-
-export interface ActiveRun {
-	readonly id: string;
-	readonly project: string;
-	readonly userId: string;
-	readonly status: "queued" | "running" | "paused";
-	readonly cancelRequested: boolean;
-}
-
-/** A project as the sidebar sees it: directory identity plus display choices. */
-export interface ProjectInfo {
-	readonly slug: string;
-	readonly name: string;
-	readonly pinned: boolean;
-	readonly updatedAt: string;
-	readonly runs: number;
 }
 
 /** A run belongs to one user; an omitted user means "any" for internal callers. */

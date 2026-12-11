@@ -119,11 +119,12 @@ export type {
 	RunStore,
 	RunSummary,
 } from "./core/run/run-store.ts";
+export type { ActiveRun, ProjectInfo } from "./core/run/run-views.ts";
 export { SqliteRunStore } from "./core/run/sqlite-run-store.ts";
+export type { TraceEntry } from "./core/run/trace.ts";
 export type {
 	RunOptions,
 	RunResult,
-	TraceEntry,
 	Workflow,
 } from "./core/run/workflow.ts";
 export { defineWorkflow, runWorkflow } from "./core/run/workflow.ts";
@@ -159,20 +160,23 @@ export {
 	projectPreviewKey,
 } from "./services/artifact-service.ts";
 export type {
-	ActiveRun,
 	Rendering,
 	RunHandle,
 	RunOutcome,
 } from "./services/rendering-service.ts";
 export { createRendering } from "./services/rendering-service.ts";
-export type {
-	EditableSettings,
-	SettingsSnapshot,
-} from "./services/settings-service.ts";
 export {
 	createSettingsService,
 	SettingsError,
 } from "./services/settings-service.ts";
+export type {
+	EditableSettings,
+	SettingsSnapshot,
+} from "./services/settings-types.ts";
+export {
+	createSkillLibraryService,
+	LibraryError,
+} from "./services/skill-library-service.ts";
 export type {
 	LibraryInstalledSkill,
 	LibraryInstallRequest,
@@ -184,11 +188,7 @@ export type {
 	LibrarySearchResponse,
 	LibrarySearchSkill,
 	SkillLibraryService,
-} from "./services/skill-library-service.ts";
-export {
-	createSkillLibraryService,
-	LibraryError,
-} from "./services/skill-library-service.ts";
+} from "./services/skill-library-types.ts";
 export {
 	type TaskOptions,
 	TaskOptionsError,

@@ -13,6 +13,7 @@ This file lives in `packages/backend/` and adds domain, service and HTTP rules t
 
 - The HTTP entry composes the same services. Shared resource roots are injected once from the entry; configuration, skills, workflows and run directories are never guessed from package depth.
 - The backend never depends on `apps/web`. Cross-package access goes through explicit exports and public contracts, not long `../../../src` chains.
+- `src/contracts.ts` is type-checked as part of the web build, so everything it reaches must stay dependency-light: browser-facing DTOs live in `src/services/*-types.ts` or light `src/core/` modules, and the services implement those shapes. Never derive a public type as `ReturnType<typeof createService>` or `Awaited<ReturnType<...["method"]>>` — that pulls the whole implementation graph (model SDKs, browser pool, `jira.js`) into the client type check and was measured at 6742 files / 1.2 GB for a browser build.
 - Every state has one owner. Persisted records, the active-run table and events are reconciled in services; clients and the HTTP adapter do not each infer the terminal state.
 - Multi-agent, configurable experts are not optional. Workflows may be fixed, dynamic, parallel, conditionally skipped or repairing; step counts are not a domain invariant.
 

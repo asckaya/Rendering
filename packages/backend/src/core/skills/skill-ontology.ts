@@ -56,6 +56,25 @@ const schema = z.object({
 	dependencies: z.array(z.object({ skill: z.string(), dependsOn: z.string() })),
 });
 export type SkillOntology = z.infer<typeof schema>;
+
+/** One concept-to-skill binding as stored in the ontology file. */
+type OntologyBinding = SkillOntology["bindings"][number];
+
+/** Concepts and stage bindings a request matched; `version` is "none" without an ontology file. */
+export interface SkillOntologyMatch {
+	readonly version: string;
+	readonly concepts: readonly string[];
+	readonly byStage: Readonly<Record<string, readonly string[]>>;
+	readonly semanticConcepts: readonly string[];
+	readonly unknownConcepts: readonly string[];
+}
+
+/** A skill that a set of changed concepts can affect, with the reasons it matched. */
+export interface OntologyImpactEntry {
+	readonly skill: string;
+	readonly reasons: readonly string[];
+	readonly bindings: readonly OntologyBinding[];
+}
 type Binding = SkillOntology["bindings"][number];
 interface Node {
 	next: Map<string, Node>;
@@ -210,7 +229,7 @@ export function matchOntology(
 	input: string,
 	includeBrand: boolean,
 	semanticConcepts: readonly string[] = [],
-) {
+): SkillOntologyMatch {
 	const byStage: Record<string, string[]> = {};
 	if (!graph)
 		return {
@@ -264,7 +283,7 @@ export function matchOntology(
 export function ontologyImpact(
 	graph: SkillOntology | undefined,
 	changes: readonly string[],
-) {
+): OntologyImpactEntry[] {
 	if (!graph) return [];
 	const index = indexOntology(graph);
 	const signals = new Set(

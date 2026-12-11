@@ -8,6 +8,7 @@ This file lives in `apps/web/` and adds client rules to the root [AGENTS.md](../
 - The client accesses the server through one typed API entry. Components know nothing about credential storage, the filesystem or backend internals.
 - The server owns application services. The client never opens a second business implementation or infers run state from transport behaviour.
 - `App` composes layout and views. It must not become the state container for every form, install job and request; use components and hooks by responsibility and never store derived domain values twice.
+- Import server shapes only through `@rendering/backend/contracts` and the other explicit browser-safe entries. Never map a bare `@rendering/backend` path to `src/index.ts` in `tsconfig.json` or `vite.config.ts`: that entry composes every service and drags the server implementation into the client type check and build.
 
 ## Modern UI baseline
 

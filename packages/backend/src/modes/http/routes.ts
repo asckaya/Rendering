@@ -20,10 +20,8 @@ import {
 	type createSettingsService,
 	SettingsError,
 } from "../../services/settings-service.ts";
-import {
-	LibraryError,
-	type SkillLibraryService,
-} from "../../services/skill-library-service.ts";
+import { LibraryError } from "../../services/skill-library-service.ts";
+import type { SkillLibraryService } from "../../services/skill-library-types.ts";
 import {
 	saveTaskAttachment,
 	taskAttachment,

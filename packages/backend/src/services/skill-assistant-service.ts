@@ -18,14 +18,19 @@ import {
 import { packageFiles, packageHash } from "../core/skills/skill-package.ts";
 import { proposeContractUpdate } from "./contract-assistant.ts";
 import type { Rendering } from "./rendering-service.ts";
-import { createSkillContractService } from "./skill-contract-service.ts";
 import {
-	SkillEvolutionError,
-	type SkillEvolutionService,
-} from "./skill-evolution-service.ts";
+	proposalSchema,
+	type SkillAssistantResult,
+	type SkillAssistantService,
+	type SkillUpdateProposal,
+	type SkillUpdateReceipt,
+	targetName,
+} from "./skill-assistant-types.ts";
+import { createSkillContractService } from "./skill-contract-service.ts";
+import { SkillEvolutionError } from "./skill-evolution-service.ts";
+import type { SkillEvolutionService } from "./skill-evolution-types.ts";
 
 const inputSchema = z.object({ text: z.string().trim().min(1).max(20000) });
-const targetName = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const planSchema = z.object({
 	intent: z.enum([
 		"skill-update",
@@ -56,59 +61,6 @@ const generatedSchema = z.object({
 		)
 		.min(1),
 });
-const changeSchema = z.object({
-	name: targetName,
-	description: z.string(),
-	before: z.string(),
-	after: z.string(),
-	reason: z.string(),
-	summary: z.string(),
-	expectedHash: z.string().regex(/^[a-f0-9]{64}$/u),
-	concepts: z.array(z.string()),
-	stages: z.array(z.enum(ontologyStages)),
-	previous: z.object({
-		description: z.string(),
-		concepts: z.array(z.string()).min(1),
-		stages: z.array(z.enum(ontologyStages)).min(1),
-	}),
-});
-const impactSchema = z.array(
-	z.object({
-		skill: z.string(),
-		direct: z.boolean(),
-		path: z.array(z.string()),
-		concepts: z.array(z.string()),
-		checks: z.array(z.string()),
-		experts: z.array(z.string()),
-	}),
-);
-const proposalSchema = z.object({
-	id: z.string().uuid(),
-	text: z.string(),
-	summary: z.string(),
-	concepts: z.array(z.string()),
-	createdAt: z.string(),
-	changes: z.array(changeSchema).min(1),
-	contextRevision: z.string(),
-	impact: impactSchema,
-	reverts: z.string().uuid().optional(),
-});
-export type SkillUpdateProposal = z.infer<typeof proposalSchema>;
-export type SkillAssistantResult =
-	| { kind: "proposal"; proposal: SkillUpdateProposal }
-	| Awaited<ReturnType<typeof proposeContractUpdate>>
-	| { kind: "clarification"; message: string };
-export interface SkillUpdateReceipt {
-	id: string;
-	savedAt: string;
-	contextRevision: string;
-	skills: readonly {
-		name: string;
-		version: string;
-		path: string;
-		hash: string;
-	}[];
-}
 const receiptSchema = z.object({
 	id: z.string().uuid(),
 	savedAt: z.string(),
@@ -184,7 +136,7 @@ export function createSkillAssistantService(
 	rendering: Rendering,
 	evolution: SkillEvolutionService,
 	contracts = createSkillContractService(rendering),
-) {
+): SkillAssistantService {
 	const root = rendering.configuration().rootDir;
 	const drafts = statePaths(root).skillDrafts;
 	async function context() {
@@ -687,6 +639,3 @@ export function createSkillAssistantService(
 		},
 	};
 }
-export type SkillAssistantService = ReturnType<
-	typeof createSkillAssistantService
->;

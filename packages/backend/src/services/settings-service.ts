@@ -31,25 +31,12 @@ import {
 } from "../core/skills/skill-registry.ts";
 import { pageWorkflow } from "../workflows/page/index.ts";
 import type { Rendering } from "./rendering-service.ts";
+import {
+	type EditableSettings,
+	type SettingsSnapshot,
+	settingsSchema,
+} from "./settings-types.ts";
 
-const settingsSchema = fileConfigSchema
-	.omit({
-		database: true,
-		skillPolicy: true,
-		agentDir: true,
-		workspaceRoot: true,
-		outDir: true,
-		workflowDir: true,
-		designProvider: true,
-	})
-	.extend({
-		designProvider: fileConfigSchema.shape.designProvider
-			.unwrap()
-			.omit({ token: true })
-			.optional(),
-	})
-	.strict();
-export type EditableSettings = import("zod").output<typeof settingsSchema>;
 export class SettingsError extends Error {
 	readonly status: number;
 	constructor(message: string, status = 400) {
@@ -132,7 +119,7 @@ export function createSettingsService(rendering: Rendering) {
 			}),
 		);
 	}
-	async function snapshot() {
+	async function snapshot(): Promise<SettingsSnapshot> {
 		const config = rendering.configuration();
 		const settings = fields(rendering);
 		const [designSystems, templates, workflows] = await Promise.all([
@@ -459,6 +446,3 @@ export function createSettingsService(rendering: Rendering) {
 		},
 	};
 }
-export type SettingsSnapshot = Awaited<
-	ReturnType<ReturnType<typeof createSettingsService>["snapshot"]>
->;

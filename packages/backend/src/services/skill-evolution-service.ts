@@ -18,6 +18,7 @@ import {
 } from "../core/skills/skill-package.ts";
 import { parseSkill } from "../core/skills/skill-registry.ts";
 import type { Rendering } from "./rendering-service.ts";
+import type { SkillEvolutionService } from "./skill-evolution-types.ts";
 
 const name = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const saveSchema = z.object({
@@ -41,7 +42,9 @@ export class SkillEvolutionError extends Error {
 		this.status = status;
 	}
 }
-export function createSkillEvolutionService(rendering: Rendering) {
+export function createSkillEvolutionService(
+	rendering: Rendering,
+): SkillEvolutionService {
 	const root = rendering.configuration().rootDir;
 	const ontology = async () => {
 		const policy = rendering.configuration().skillPolicy;
@@ -205,6 +208,3 @@ export function createSkillEvolutionService(rendering: Rendering) {
 		},
 	};
 }
-export type SkillEvolutionService = ReturnType<
-	typeof createSkillEvolutionService
->;
