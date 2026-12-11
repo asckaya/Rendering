@@ -168,7 +168,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     return () => {
       disposed = true;
     };
-    // biome-ignore lint/correctness/useExhaustiveDependencies: `key` covers active/scope/mtime
   }, [key, file]);
   function refresh() {
     setRevision((value) => value + 1);
