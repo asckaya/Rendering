@@ -9,7 +9,7 @@ import {
 import { join } from "node:path";
 
 /** pi credential format: one record per provider. */
-export interface Credential {
+interface Credential {
 	readonly type: "api_key" | "oauth";
 	readonly key?: string;
 }
@@ -17,7 +17,7 @@ export interface Credential {
 export type AuthFile = Record<string, Credential>;
 
 /** Credential location matches pi: <agentDir>/auth.json. */
-export function authPath(agentDir: string): string {
+function authPath(agentDir: string): string {
 	return join(agentDir, "auth.json");
 }
 
@@ -53,12 +53,4 @@ export function setCredential(
 export function hasCredential(agentDir: string, provider: string): boolean {
 	const entry = readAuth(agentDir)[provider];
 	return entry !== undefined && (entry.key ?? "").length > 0;
-}
-
-/** Startup check: missing credentials name exactly which entry to add. */
-export function assertCredential(agentDir: string, provider: string): void {
-	if (hasCredential(agentDir, provider)) return;
-	throw new Error(
-		`缺少 provider「${provider}」的凭据。请在「设置 → 模型与连接」中填写密钥（写入 ${authPath(agentDir)}）`,
-	);
 }

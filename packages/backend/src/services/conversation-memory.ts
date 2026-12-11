@@ -9,6 +9,7 @@ import { assertArtifactName } from "../core/run/artifacts.ts";
 import type { RunState } from "../core/run/run-state.ts";
 import type { RunStore } from "../core/run/run-store.ts";
 import { statePaths } from "../core/run/state-paths.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import type { createArtifactService } from "./artifact-service.ts";
 import { stageTaskAttachments } from "./task-attachments.ts";
 
@@ -31,7 +32,7 @@ async function readOptional(path: string): Promise<unknown | undefined> {
 	try {
 		return JSON.parse(await readFile(path, "utf8"));
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+		if (isMissingPath(error)) return undefined;
 		throw error;
 	}
 }

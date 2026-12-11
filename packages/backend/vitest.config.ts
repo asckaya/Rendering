@@ -13,7 +13,6 @@ export default defineConfig({
 				import.meta.dirname,
 				"src/core/infra/preview-feedback.ts",
 			),
-			"@rendering/backend": resolve(import.meta.dirname, "src/index.ts"),
 		},
 	},
 	test: {

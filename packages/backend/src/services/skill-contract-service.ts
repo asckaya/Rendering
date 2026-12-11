@@ -20,6 +20,7 @@ import {
 	loadOntology,
 } from "../core/skills/skill-ontology.ts";
 import { packageFiles, packageHash } from "../core/skills/skill-package.ts";
+import { hasCode, isMissingPath } from "../utils/errors.ts";
 import type { Rendering } from "./rendering-service.ts";
 import type { ContractChangeReport } from "./skill-contract-types.ts";
 import { SkillEvolutionError } from "./skill-evolution-service.ts";
@@ -287,7 +288,7 @@ export function createSkillContractService(rendering: Rendering) {
 				JSON.parse(await readFile(join(folder, `${id}.json`), "utf8")),
 			);
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT")
+			if (isMissingPath(error))
 				throw new SkillEvolutionError("变更评估不存在", 404);
 			throw error;
 		}
@@ -374,7 +375,7 @@ export function createSkillContractService(rendering: Rendering) {
 				try {
 					lock = await open(lockPath, "wx");
 				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code === "EEXIST")
+					if (hasCode(error, "EEXIST"))
 						throw new SkillEvolutionError(
 							"契约更新已被锁定；如进程曾中断，请先核查锁文件再恢复",
 							409,
@@ -402,7 +403,7 @@ export function createSkillContractService(rendering: Rendering) {
 						JSON.parse(await readFile(paths.contractCurrent, "utf8")),
 					);
 				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+					if (!isMissingPath(error)) throw error;
 				}
 				if (active?.planId === id && active.revision === next)
 					return { id, revision: next, alreadyActive: true };
@@ -430,7 +431,7 @@ export function createSkillContractService(rendering: Rendering) {
 						{ flag: "wx" },
 					);
 				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+					if (!hasCode(error, "EEXIST")) throw error;
 					if (
 						contractFingerprint(
 							JSON.parse(await readFile(destination, "utf8")),

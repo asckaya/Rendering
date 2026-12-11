@@ -14,11 +14,6 @@ import {
 import { TARGETS } from "../core/design/target.ts";
 import type { Skill } from "../core/skills/skill-registry.ts";
 
-export {
-	type TaskOptions,
-	taskOptionsSchema,
-} from "../core/config/task-options.ts";
-
 export class TaskOptionsError extends Error {}
 
 /** Per-send options are a snapshot; they never mutate application preferences. */

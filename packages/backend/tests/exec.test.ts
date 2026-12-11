@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../src/core/infra/exec.ts";
+import { hasCode, isMissingPath } from "../src/utils/errors.ts";
 
 const directories: string[] = [];
 const children = new Set<number>();
@@ -12,7 +13,7 @@ afterEach(async () => {
 		try {
 			process.kill(pid, "SIGKILL");
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+			if (!hasCode(error, "ESRCH")) throw error;
 		}
 	}
 	children.clear();
@@ -48,7 +49,7 @@ async function grandchild(cwd: string) {
 			children.add(pid);
 			return pid;
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+			if (!isMissingPath(error)) throw error;
 			await wait(20);
 		}
 	}
@@ -59,7 +60,7 @@ async function expectStopped(pid: number) {
 		try {
 			process.kill(pid, 0);
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+			if (!hasCode(error, "ESRCH")) throw error;
 			children.delete(pid);
 			return;
 		}

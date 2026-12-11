@@ -17,6 +17,7 @@ import {
 	savePackage,
 } from "../core/skills/skill-package.ts";
 import { parseSkill } from "../core/skills/skill-registry.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import type { Rendering } from "./rendering-service.ts";
 import type { SkillEvolutionService } from "./skill-evolution-types.ts";
 
@@ -64,7 +65,7 @@ export function createSkillEvolutionService(
 				join(root, "config/skills", skillName),
 			);
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+			if (isMissingPath(error)) return;
 			throw error;
 		}
 	}

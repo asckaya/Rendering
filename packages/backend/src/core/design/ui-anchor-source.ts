@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { parse } from "@babel/parser";
+import { isMissingPath } from "../../utils/errors.ts";
 
 const TAGS = new Set([
 	"header",
@@ -161,7 +162,7 @@ export async function annotateSourceDirectory(
 	try {
 		entries = await readdir(root, { recursive: true });
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+		if (isMissingPath(error)) return 0;
 		throw error;
 	}
 	let changed = 0;

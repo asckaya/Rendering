@@ -52,7 +52,7 @@ describe("model configuration", () => {
 	it("keeps the design-provider token when settings save the same provider", async () => {
 		const dir = await root();
 		await writeFile(
-			join(dir, "rendering.config.mjs"),
+			join(dir, "rendering.config.ts"),
 			`export default ${JSON.stringify({
 				designProvider: { id: "figma", ref: "file", token: "secret" },
 			})};\n`,

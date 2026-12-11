@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { createPiRuntime } from "../core/agents/pi-adapter.ts";
 import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
+import type { TaskOptions } from "../core/config/task-options.ts";
 import { loadDeviceProfiles } from "../core/design/devices.ts";
 import type { Artifact } from "../core/run/artifacts.ts";
 import {
@@ -49,11 +50,7 @@ import {
 import { stageRunPreview } from "./run-preview.ts";
 import type { QuestionDesk } from "./run-questions.ts";
 import { formIdFor } from "./run-questions.ts";
-import {
-	type TaskOptions,
-	taskConfiguration,
-	taskInput,
-} from "./task-options.ts";
+import { taskConfiguration, taskInput } from "./task-options.ts";
 
 /**
  * One execution attempt: takes the run's journal in, hands it back when the workflow pauses.

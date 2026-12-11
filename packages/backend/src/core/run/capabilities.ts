@@ -306,7 +306,7 @@ export const CAPABILITIES: readonly Capability[] = [
 	},
 ];
 
-export function capabilitiesByStatus(): Readonly<
+function capabilitiesByStatus(): Readonly<
 	Record<CapabilityStatus, readonly Capability[]>
 > {
 	return {

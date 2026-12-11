@@ -1,5 +1,6 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { isMissingPath } from "../../utils/errors.ts";
 
 /**
  * Design-system package.
@@ -84,7 +85,7 @@ export async function loadDesignSystem(
 	const manifest = await readFile(join(dir, "references.json"), "utf8")
 		.then((raw) => JSON.parse(raw) as ReferenceManifest)
 		.catch((error: unknown) => {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+			if (isMissingPath(error)) return undefined;
 			throw error;
 		});
 
@@ -92,8 +93,7 @@ export async function loadDesignSystem(
 	for (const path of manifest?.inject ?? []) {
 		const content = await readFile(join(dir, path), "utf8").catch(
 			(error: unknown) => {
-				if ((error as NodeJS.ErrnoException).code === "ENOENT")
-					return undefined;
+				if (isMissingPath(error)) return undefined;
 				throw error;
 			},
 		);

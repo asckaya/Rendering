@@ -1,5 +1,9 @@
 import type { z } from "zod";
-import { fileConfigSchema } from "../core/config/config-schema.ts";
+import {
+	designProviderSchema,
+	fileConfigSchema,
+	optionalFromNull,
+} from "../core/config/config-schema.ts";
 import type { DesignSystemInfo } from "../core/design/design-system.ts";
 
 /** Browser-safe shapes for the settings screen; the service owns the files and validation. */
@@ -15,10 +19,9 @@ export const settingsSchema = fileConfigSchema
 		designProvider: true,
 	})
 	.extend({
-		designProvider: fileConfigSchema.shape.designProvider
-			.unwrap()
-			.omit({ token: true })
-			.optional(),
+		designProvider: optionalFromNull(
+			designProviderSchema.omit({ token: true }),
+		),
 	})
 	.strict();
 

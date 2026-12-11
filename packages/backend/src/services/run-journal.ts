@@ -16,6 +16,7 @@ import { loadContractRelease } from "../core/skills/contract-release.ts";
 import { contractRegistrySchema } from "../core/skills/skill-contracts.ts";
 import type { Skill } from "../core/skills/skill-registry.ts";
 import { skillMetaSchema } from "../core/skills/skill-schema.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import {
 	type ConversationMemory,
 	conversationMemorySchema,
@@ -137,7 +138,7 @@ export async function importJournals(
 	try {
 		ids = await readdir(paths.runs);
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+		if (isMissingPath(error)) return;
 		throw error;
 	}
 	for (const id of ids) {
@@ -146,7 +147,7 @@ export async function importJournals(
 		try {
 			text = await readFile(path, "utf8");
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+			if (isMissingPath(error)) continue;
 			throw error;
 		}
 		store.importJournal(id, journalSchema.parse(JSON.parse(text)));
@@ -183,7 +184,7 @@ export async function freezeExecution(input: {
 				{ recursive: true },
 			);
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+			if (!isMissingPath(error)) throw error;
 		}
 	}
 	try {
@@ -192,7 +193,7 @@ export async function freezeExecution(input: {
 			join(assetRoot, "config/devices.json"),
 		);
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		if (!isMissingPath(error)) throw error;
 	}
 	const skills = await Promise.all(
 		input.skills.map(async (skill) => {

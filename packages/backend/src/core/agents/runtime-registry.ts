@@ -24,7 +24,7 @@ export function registerRuntime(kind: string, factory: RuntimeFactory): void {
 	factories.set(kind, factory);
 }
 
-export function listRuntimes(): readonly string[] {
+function listRuntimes(): readonly string[] {
 	return [...factories.keys()].sort();
 }
 

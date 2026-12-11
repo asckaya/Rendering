@@ -1,4 +1,4 @@
-import type { FileConfig } from '@rendering/backend';
+import type { FileConfig } from '@rendering/backend/contracts';
 
 /**
  * 工作台配置。改这里，CLI 与 HTTP 一起生效。

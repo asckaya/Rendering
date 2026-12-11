@@ -16,6 +16,7 @@ import {
 	skillUpdateImpact,
 } from "../core/skills/skill-ontology.ts";
 import { packageFiles, packageHash } from "../core/skills/skill-package.ts";
+import { hasCode, isMissingPath } from "../utils/errors.ts";
 import { proposeContractUpdate } from "./contract-assistant.ts";
 import type { Rendering } from "./rendering-service.ts";
 import {
@@ -183,7 +184,7 @@ export function createSkillAssistantService(
 		try {
 			raw = await readFile(join(drafts, `${id}.json`), "utf8");
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT")
+			if (isMissingPath(error))
 				throw new SkillEvolutionError("技能修改建议不存在，请重新生成", 404);
 			throw error;
 		}
@@ -519,7 +520,7 @@ export function createSkillAssistantService(
 			try {
 				lock = await open(lockPath, "wx");
 			} catch (error) {
-				if ((error as NodeJS.ErrnoException).code === "EEXIST")
+				if (hasCode(error, "EEXIST"))
 					throw new SkillEvolutionError(
 						"另一份 Skill 修改正在保存；如进程中断，请先核查更新锁再恢复",
 						409,

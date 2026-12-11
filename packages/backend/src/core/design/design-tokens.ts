@@ -26,7 +26,7 @@ const BASE_SPACE = {
 	xl: "64px",
 } as const;
 
-export const baseTokens: Tokens = {
+const baseTokens: Tokens = {
 	color: {
 		"brand-primary": "#0b318f",
 		"brand-accent": "#e60012",

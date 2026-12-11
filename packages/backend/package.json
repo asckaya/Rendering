@@ -8,10 +8,6 @@
 		"node": ">=26.13.1"
 	},
 	"exports": {
-		".": {
-			"types": "./src/index.ts",
-			"default": "./dist/index.mjs"
-		},
 		"./contracts": {
 			"types": "./src/contracts.ts",
 			"default": "./dist/contracts.mjs"

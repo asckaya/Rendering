@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
+import { hasCode } from "../../utils/errors.ts";
 
 export interface RunOptions {
 	readonly cwd: string;
@@ -90,7 +91,7 @@ export function run(
 				try {
 					process.kill(-child.pid, "SIGKILL");
 				} catch (cause) {
-					if ((cause as NodeJS.ErrnoException).code !== "ESRCH")
+					if (!hasCode(cause, "ESRCH"))
 						finish(new Error(`无法终止命令进程组：${command}`, { cause }));
 				}
 			}

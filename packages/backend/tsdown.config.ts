@@ -6,14 +6,13 @@ import { defineConfig } from "tsdown";
  */
 export default defineConfig({
 	entry: [
-		"src/index.ts",
 		"src/contracts.ts",
 		"src/core/infra/preview-feedback.ts",
 		"src/modes/http/main.ts",
 	],
 	format: ["esm"],
-	// The headless server runs on Node >=26; bundle for the oldest supported host.
-	target: "node24",
+	// The headless server runs on Node >=26; keep the output on the same APIs it ships with.
+	target: "node26",
 	platform: "node",
 	// The package is private and exports types from source; skip declaration emit.
 	// This also avoids TypeScript 7.0's deprecated tsgo dts generator.

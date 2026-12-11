@@ -70,7 +70,7 @@ export function cors(
 	response.setHeader("vary", "origin");
 	response.setHeader(
 		"access-control-allow-headers",
-		"content-type, authorization, x-rendering-token",
+		"content-type, authorization",
 	);
 	response.setHeader(
 		"access-control-allow-methods",

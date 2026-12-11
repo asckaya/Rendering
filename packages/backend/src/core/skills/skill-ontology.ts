@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
+import { isMissingPath } from "../../utils/errors.ts";
 import type { Skill } from "./skill-registry.ts";
 
 export const ontologyStages = [
@@ -158,7 +159,7 @@ export async function loadOntology(
 	try {
 		text = await readFile(join(root, file), "utf8");
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+		if (isMissingPath(error)) return;
 		throw error;
 	}
 	const graph = schema.parse(parse(text));

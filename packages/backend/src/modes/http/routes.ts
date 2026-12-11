@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join, relative, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { ExpertProfileError } from "../../core/config/expert-profile.ts";
+import { taskOptionsSchema } from "../../core/config/task-options.ts";
 import {
 	CAPABILITIES,
 	capabilitySummary,
@@ -26,13 +27,10 @@ import {
 	saveTaskAttachment,
 	taskAttachment,
 } from "../../services/task-attachments.ts";
-import {
-	TaskOptionsError,
-	taskOptionsSchema,
-} from "../../services/task-options.ts";
+import { TaskOptionsError } from "../../services/task-options.ts";
 import type { Auth } from "./auth.ts";
 import { expertInfo, skillInfo, themeInfo } from "./catalog.ts";
-import { cors, readJson, send, sendFile } from "./respond.ts";
+import { allowedOrigin, cors, readJson, send, sendFile } from "./respond.ts";
 
 /**
  * Route table. Protocol mapping only; all behaviour lives in Rendering.
@@ -692,7 +690,7 @@ export async function route(
 		const since =
 			cursorParam === null || cursorParam === "" ? -1 : Number(cursorParam);
 		let cursor = Number.isFinite(since) ? Math.max(-1, Math.floor(since)) : -1;
-		const sse = openSse(response);
+		const sse = openSse(response, request);
 		let closed = false;
 		let idle = 0;
 		response.on("close", () => {
@@ -751,12 +749,15 @@ interface SseWriter {
 }
 
 /** One SSE connection: frames, backpressure and the live-only delta policy live here. */
-function openSse(response: ServerResponse): SseWriter {
+function openSse(
+	response: ServerResponse,
+	request: IncomingMessage,
+): SseWriter {
 	response.writeHead(200, {
 		"content-type": "text/event-stream; charset=utf-8",
 		"cache-control": "no-cache",
 		connection: "keep-alive",
-		"access-control-allow-origin": "*",
+		"access-control-allow-origin": allowedOrigin(request),
 	});
 	let open = true;
 	response.on("close", () => {
@@ -833,7 +834,7 @@ async function streamRun(
 		(outcome) => ({ outcome }),
 		(error: unknown) => ({ error }),
 	);
-	const sse = openSse(response);
+	const sse = openSse(response, request);
 	await sse.write({ type: "run:id", id: handle.id });
 
 	// A model turn can stay silent for minutes; proxies and fetch clients drop an idle stream.

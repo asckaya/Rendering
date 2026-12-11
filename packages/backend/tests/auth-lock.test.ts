@@ -34,9 +34,6 @@ describe("service token", () => {
 		expect(
 			authorized(withHeader({ authorization: `Bearer ${token}` }), token),
 		).toBe(true);
-		expect(authorized(withHeader({ "x-rendering-token": token }), token)).toBe(
-			true,
-		);
 		expect(
 			authorized(
 				withHeader({ authorization: "Bearer wrong-token-value" }),

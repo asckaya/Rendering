@@ -8,6 +8,7 @@ import {
 	writeArtifacts,
 } from "../core/run/artifacts.ts";
 import { statePaths } from "../core/run/state-paths.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import type { Snapshot } from "./artifact-service.ts";
 /** A content-addressed, immutable draft. It never changes history status or the project-latest pointer. */
 export async function stageRunPreview(input: {
@@ -47,7 +48,7 @@ export async function stageRunPreview(input: {
 	try {
 		existing = await readFile(join(directory, "delivery.json"), "utf8");
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		if (!isMissingPath(error)) throw error;
 	}
 	if (existing !== undefined && existing !== body)
 		throw new Error("草稿快照校验不一致");

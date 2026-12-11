@@ -15,12 +15,9 @@ import type { RenderingConfig } from "./core/config/spec.ts";
 import { defaultBrowserConcurrency } from "./core/infra/cdp.ts";
 import { defaultRunConcurrency } from "./core/run/run-scheduler.ts";
 import { statePaths } from "./core/run/state-paths.ts";
+import { isMissingPath } from "./utils/errors.ts";
 
-const CONFIG_FILES = [
-	"rendering.config.ts",
-	"rendering.config.js",
-	"rendering.config.mjs",
-];
+const CONFIG_FILE = "rendering.config.ts";
 
 export interface LoadOptions {
 	readonly values?: Partial<FileConfig>;
@@ -53,31 +50,20 @@ export async function loadConfig(
 		);
 		if (!saved || Array.isArray(saved) || typeof saved !== "object")
 			throw new Error("设置文件必须是对象");
-		// `orchestrator` was removed with the strategy switch; old settings files must still load.
-		delete (saved as Record<string, unknown>).orchestrator;
 		for (const key of Object.keys(saved))
 			if (!(key in fileConfigSchema.shape))
 				throw new Error(`未知设置项：${key}`);
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		if (!isMissingPath(error)) throw error;
 	}
-	for (const key of [
-		"designProvider",
-		"template",
-		"uiKit",
-		"designSource",
-		"tools",
-	])
-		if (saved[key] === null) saved[key] = undefined;
 	const merged = applyEnv({ ...file, ...saved, ...options.overrides });
+	const resolved = fileConfigSchema.parse(merged);
 	// Settings deliberately omit the design-provider token. Keep the existing secret when
 	// the selected provider is unchanged instead of dropping it on the next save.
-	merged.designProvider = keepDesignProviderToken(
+	resolved.designProvider = keepDesignProviderToken(
 		file.designProvider,
-		merged.designProvider,
+		resolved.designProvider,
 	);
-
-	const resolved = fileConfigSchema.parse(merged);
 	const models = resolved.models;
 	if (models !== undefined)
 		materializeModels(models, absolute(merged.configDir, resolved.agentDir));
@@ -154,9 +140,9 @@ export async function loadConfig(
 type MergedConfig = Partial<FileConfig> & { configDir: string };
 
 function keepDesignProviderToken(
-	base: MergedConfig["designProvider"],
-	next: MergedConfig["designProvider"],
-) {
+	base: FileConfig["designProvider"],
+	next: FileConfig["designProvider"],
+): FileConfig["designProvider"] {
 	if (next === undefined || next.token !== undefined) return next;
 	if (base === undefined || base.id !== next.id || base.token === undefined)
 		return next;
@@ -167,11 +153,9 @@ async function readConfigFile(options: LoadOptions): Promise<MergedConfig> {
 	const explicit = options.configFile;
 	const path = explicit
 		? resolve(options.cwd, explicit)
-		: CONFIG_FILES.map((name) => join(options.cwd, name)).find((candidate) =>
-				existsSync(candidate),
-			);
+		: join(options.cwd, CONFIG_FILE);
 
-	if (!path || !existsSync(path)) return { configDir: options.cwd };
+	if (!existsSync(path)) return { configDir: options.cwd };
 
 	const module = (await import(
 		`${pathToFileURL(path).href}?t=${Date.now()}`
@@ -212,11 +196,6 @@ function applyEnv(config: MergedConfig): MergedConfig {
 
 function absolute(base: string, path: string): string {
 	return isAbsolute(path) ? path : resolve(base, path);
-}
-
-/** Type helper for configuration files: types only, no runtime processing. */
-export function defineConfig(config: Partial<FileConfig>): Partial<FileConfig> {
-	return config;
 }
 
 /** The role contract lives next to the configuration, one directory per expert. */

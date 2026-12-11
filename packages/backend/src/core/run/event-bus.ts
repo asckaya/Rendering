@@ -210,7 +210,7 @@ export type StepEvent =
 			readonly reason: string;
 	  };
 
-export type RenderingListener = (event: RenderingEvent) => void;
+type RenderingListener = (event: RenderingEvent) => void;
 
 export interface EventBus {
 	emit(event: RenderingEvent): void;

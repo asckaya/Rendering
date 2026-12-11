@@ -1,6 +1,28 @@
 import { z } from "zod";
 import { MANAGED_SKILL_DIR, PRODUCT_DIRS } from "./product-dirs.ts";
 
+/** Settings files write `null` for "not set"; the schema folds it back into an absent key. */
+export function optionalFromNull<T extends z.ZodType>(schema: T) {
+	return z.preprocess(
+		(value) => (value === null ? undefined : value),
+		schema.optional(),
+	);
+}
+
+/** A design-source provider: which tool, which file, and the token only the server keeps. */
+export const designProviderSchema = z.object({
+	id: z.string(),
+	ref: z.string(),
+	baseUrl: z.string().optional(),
+	token: z.string().optional(),
+});
+
+/** Imported tokens: one DTCG file, resolved relative to the configuration. */
+export const designSourceSchema = z.object({
+	kind: z.literal("tokens-json"),
+	path: z.string(),
+});
+
 const modelSchema = z.object({
 	alias: z.string().min(1),
 	provider: z.string().min(1),
@@ -84,22 +106,15 @@ export const fileConfigSchema = z.object({
 	/** Runs that may execute at once; 0 disables the queue. */
 	maxConcurrentRuns: z.number().int().nonnegative().optional(),
 	/** Which tool provides the design source (figma / penpot / opendesign); empty lets the model design. */
-	designProvider: z
-		.object({
-			id: z.string(),
-			ref: z.string(),
-			baseUrl: z.string().optional(),
-			token: z.string().optional(),
-		})
-		.optional(),
+	designProvider: optionalFromNull(designProviderSchema),
 	/** Colour mode: light / dark / auto (follow the system). */
 	themeMode: z.enum(["light", "dark", "auto"]).default("light"),
 	/** Design-system package id (config/design-systems/<id>), which fixes the brand language. */
 	designSystem: z.string().default(""),
 	/** Design template id (config/design-templates/<id>); empty picks one from request keywords. */
-	template: z.string().optional(),
+	template: optionalFromNull(z.string()),
 	/** Component library for the implementation stage (antd / element-plus / vant / arkui). */
-	uiKit: z.string().optional(),
+	uiKit: optionalFromNull(z.string()),
 	thinkingLevel: z
 		.enum(["off", "minimal", "low", "medium", "high"])
 		.default("low"),
@@ -107,13 +122,11 @@ export const fileConfigSchema = z.object({
 	/** Delivery target: static-html | react-vite | vue-vite | arkts */
 	target: z.string().default("react-vite"),
 	/** Design source: imported Figma Variables / DTCG tokens override built-in theme entries. */
-	designSource: z
-		.object({ kind: z.literal("tokens-json"), path: z.string() })
-		.optional(),
+	designSource: optionalFromNull(designSourceSchema),
 	theme: z.string().default("brand-blue"),
 	/** Font scale step: sm | md | lg. */
 	fontScale: z.enum(["sm", "md", "lg"]).default("md"),
-	tools: z.array(z.string()).optional(),
+	tools: optionalFromNull(z.array(z.string())),
 	skillPolicy: skillPolicySchema.default({
 		namespace: "",
 		publisher: "",

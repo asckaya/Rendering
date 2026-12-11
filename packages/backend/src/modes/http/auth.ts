@@ -39,11 +39,8 @@ export function readToken(workspaceRoot: string): string | undefined {
 	}
 }
 
-/** Read the token from `Authorization: Bearer` or `x-rendering-token`. */
+/** Read the token from `Authorization: Bearer`. */
 export function presentedToken(request: IncomingMessage): string | undefined {
-	const header = request.headers["x-rendering-token"];
-	if (typeof header === "string" && header.length > 0) return header;
-
 	const authorization = request.headers.authorization;
 	if (typeof authorization === "string") {
 		const match = /^Bearer\s+(.+)$/iu.exec(authorization);

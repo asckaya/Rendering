@@ -52,6 +52,10 @@ import {
 
 export type { RunOutcome } from "./run-execution.ts";
 
+import {
+	type TaskOptions,
+	taskOptionsSchema,
+} from "../core/config/task-options.ts";
 import { PAGE_AMENDMENT_POLICY } from "../workflows/page/policy.ts";
 import {
 	conversationView,
@@ -71,13 +75,9 @@ import {
 	createQuestionDesk,
 	formIdFor,
 } from "./run-questions.ts";
-import {
-	type TaskOptions,
-	taskConfiguration,
-	taskOptionsSchema,
-} from "./task-options.ts";
+import { taskConfiguration } from "./task-options.ts";
 
-export interface RunHandle {
+interface RunHandle {
 	readonly id: string;
 	/** Flat event stream; each frame carries its store position once persisted. */
 	readonly events: AsyncIterable<StreamedEvent>;

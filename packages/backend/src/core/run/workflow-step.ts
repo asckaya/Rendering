@@ -1,4 +1,3 @@
-import pLimit from "p-limit";
 import type { AgentRuntime } from "../agents/agent-runtime.ts";
 import type { ResolvedRules } from "../config/rule-resolver.ts";
 
@@ -65,29 +64,4 @@ export function step<S>(
 		optional: options.optional ?? false,
 	};
 	return options.when === undefined ? built : { ...built, when: options.when };
-}
-
-/**
- * Parallel steps share one state object and each writes only its own keys.
- * A deliberate trade-off: no immutable state machinery for the skeleton, with conflicts reduced to disjoint writes.
- */
-export function parallel<S>(
-	id: string,
-	title: string,
-	steps: readonly Step<S>[],
-	options: { readonly concurrency?: number } = {},
-): Step<S> {
-	return {
-		id,
-		title,
-		optional: false,
-		async run(context) {
-			const limit = pLimit(options.concurrency ?? 4);
-			const results = await Promise.allSettled(
-				steps.map((child) => limit(() => child.run(context))),
-			);
-			const failure = results.find((result) => result.status === "rejected");
-			if (failure?.status === "rejected") throw failure.reason;
-		},
-	};
 }

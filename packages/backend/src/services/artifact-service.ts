@@ -10,6 +10,7 @@ import {
 } from "../core/run/artifacts.ts";
 import type { RunStore } from "../core/run/run-store.ts";
 import { statePaths } from "../core/run/state-paths.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import { mimeOf } from "../utils/mime.ts";
 
 const snapshotSchema = z
@@ -87,7 +88,7 @@ export function previewHeaders(
 	};
 }
 function missing(error: unknown) {
-	return (error as NodeJS.ErrnoException).code === "ENOENT";
+	return isMissingPath(error);
 }
 function safeName(name: string) {
 	try {

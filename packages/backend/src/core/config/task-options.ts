@@ -4,7 +4,7 @@ import {
 	ELEMENT_TEXT_MAX,
 	isElementPath,
 } from "../design/element-path.ts";
-import { fileConfigSchema } from "./config-schema.ts";
+import { designSourceSchema, fileConfigSchema } from "./config-schema.ts";
 
 /** Missing task fields inherit preferences; they must never inject schema defaults. */
 export const taskOptionsSchema = z
@@ -61,10 +61,7 @@ export const taskOptionsSchema = z
 			.strict()
 			.nullable()
 			.optional(),
-		designSource: fileConfigSchema.shape.designSource
-			.unwrap()
-			.nullable()
-			.optional(),
+		designSource: designSourceSchema.nullable().optional(),
 		additionalSkills: z.array(z.string().min(1)).max(100).optional(),
 		instructions: z
 			.array(z.string().trim().min(1).max(2000))

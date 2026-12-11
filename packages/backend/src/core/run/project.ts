@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isMissingPath } from "../../utils/errors.ts";
 
 /**
  * A project is a long-lived working directory.
@@ -60,7 +61,7 @@ export async function readProjectManifest(
 	try {
 		text = await readFile(join(dir, "project.json"), "utf8");
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+		if (isMissingPath(error)) return undefined;
 		throw error;
 	}
 	const parsed: unknown = JSON.parse(text);
@@ -107,7 +108,7 @@ export async function listProjectDirs(
 ): Promise<readonly ProjectManifest[]> {
 	const entries = await readdir(root, { withFileTypes: true }).catch(
 		(error: unknown) => {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+			if (isMissingPath(error)) return [];
 			throw error;
 		},
 	);
@@ -137,7 +138,7 @@ export async function listProjectDirs(
 export async function migrateProjects(root: string): Promise<number> {
 	const entries = await readdir(root, { withFileTypes: true }).catch(
 		(error: unknown) => {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+			if (isMissingPath(error)) return [];
 			throw error;
 		},
 	);
@@ -152,7 +153,7 @@ export async function migrateProjects(root: string): Promise<number> {
 			await rename(join(root, entry.name), to);
 			moved += 1;
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+			if (!isMissingPath(error)) throw error;
 		}
 	}
 	return moved;

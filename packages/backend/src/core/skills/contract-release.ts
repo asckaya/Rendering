@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
+import { isMissingPath } from "../../utils/errors.ts";
 import { statePaths } from "../run/state-paths.ts";
 import {
 	contractFingerprint,
@@ -21,7 +22,7 @@ export async function loadContractRelease(root: string) {
 	try {
 		pointerText = await readFile(statePaths(root).contractCurrent, "utf8");
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		if (!isMissingPath(error)) throw error;
 		try {
 			return validateContractRegistry(
 				parse(
@@ -29,8 +30,7 @@ export async function loadContractRelease(root: string) {
 				),
 			);
 		} catch (missing) {
-			if ((missing as NodeJS.ErrnoException).code === "ENOENT")
-				return undefined;
+			if (isMissingPath(missing)) return undefined;
 			throw missing;
 		}
 	}
