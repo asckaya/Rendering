@@ -9,7 +9,15 @@ import {
   PanelRightOpen,
   Search,
 } from 'lucide-react';
-import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArtifactPane } from './components/ArtifactPane';
 import { Composer, ErrorBanner } from './components/Composer';
@@ -23,10 +31,21 @@ import {
   type Theme,
   WorkflowOverlay,
 } from './components/Overlay';
-import { SettingsPanel } from './components/SettingsPanel';
+
+/* Panel-sized screens are their own chunks: the shell pays for them only when opened. */
+const SettingsPanel = lazy(() =>
+  import('./components/SettingsPanel').then((module) => ({ default: module.SettingsPanel })),
+);
+
 import { Sidebar } from './components/Sidebar';
 import { SkillAssistantDialog } from './components/SkillAssistantDialog';
-import { SkillLibraryPanel } from './components/SkillLibraryPanel';
+
+const SkillLibraryPanel = lazy(() =>
+  import('./components/SkillLibraryPanel').then((module) => ({
+    default: module.SkillLibraryPanel,
+  })),
+);
+
 import { StudioHome } from './components/StudioHome';
 import { TaskOptionsPanel, type TaskSection } from './components/TaskOptionsPanel';
 import { IconButton, Segmented } from './components/ui';
@@ -417,18 +436,20 @@ export function App() {
         );
       case 'settings':
         return (
-          <SettingsPanel
-            key={modal}
-            state={settings}
-            theme={theme}
-            setTheme={setTheme}
-            tech={tech}
-            setTech={setTech}
-            onSaved={() => {
-              void catalog.refresh();
-            }}
-            onClose={() => surface.closeModal('settings')}
-          />
+          <Suspense fallback={null}>
+            <SettingsPanel
+              key={modal}
+              state={settings}
+              theme={theme}
+              setTheme={setTheme}
+              tech={tech}
+              setTech={setTech}
+              onSaved={() => {
+                void catalog.refresh();
+              }}
+              onClose={() => surface.closeModal('settings')}
+            />
+          </Suspense>
         );
       case 'task':
         return (
@@ -486,14 +507,16 @@ export function App() {
         );
       case 'library':
         return (
-          <SkillLibraryPanel
-            key={modal}
-            onClose={() => surface.closeModal('library')}
-            onChanged={() => {
-              void catalog.refresh();
-              void settings.refresh();
-            }}
-          />
+          <Suspense fallback={null}>
+            <SkillLibraryPanel
+              key={modal}
+              onClose={() => surface.closeModal('library')}
+              onChanged={() => {
+                void catalog.refresh();
+                void settings.refresh();
+              }}
+            />
+          </Suspense>
         );
     }
   }
@@ -667,14 +690,16 @@ export function App() {
         ) : page === 'workflow' ? (
           <WorkflowOverlay {...catalogProps} embedded onClose={() => surface.showRun()} />
         ) : page === 'library' ? (
-          <SkillLibraryPanel
-            embedded
-            onClose={() => surface.showRun()}
-            onChanged={() => {
-              void catalog.refresh();
-              void settings.refresh();
-            }}
-          />
+          <Suspense fallback={null}>
+            <SkillLibraryPanel
+              embedded
+              onClose={() => surface.showRun()}
+              onChanged={() => {
+                void catalog.refresh();
+                void settings.refresh();
+              }}
+            />
+          </Suspense>
         ) : (
           <div className="@container relative flex min-h-0 flex-1 overflow-hidden">
             <div

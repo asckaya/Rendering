@@ -41,6 +41,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends poppler-utils
           pdftotext -v
+      - name: Install chrome-headless-shell
+        run: pnpm setup:browser
       - name: Check types, lint, tests and unused code
         run: pnpm check
       - name: Install Chromium for Playwright
@@ -66,5 +68,5 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build the server and the web client
+      - name: Build the web client
         run: pnpm build
