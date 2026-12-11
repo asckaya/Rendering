@@ -11,9 +11,9 @@ export interface CheckOwners {
 	/** Owns the delivered document: semantics, structure, markup. */
 	readonly designer: string;
 	/** Owns information architecture, flow, block order and breakpoints. */
-	readonly ux: string;
+	readonly ux?: string;
 	/** Owns colour, type, spacing and component specs. */
-	readonly ui: string;
+	readonly ui?: string;
 }
 
 export function pageChecks(
@@ -21,8 +21,10 @@ export function pageChecks(
 	fileBased = false,
 ): readonly Check<PageState>[] {
 	const designerRole = owners.designer;
-	const brandRole = owners.ui;
-	const requiredExperts = [owners.ux, owners.ui, owners.designer];
+	const brandRole = owners.ui ?? designerRole;
+	const requiredExperts = [owners.ux, owners.ui, owners.designer].filter(
+		(id): id is string => id !== undefined,
+	);
 	return [
 		check<PageState>("token-source", "颜色来自 token", ({ html }) => {
 			const stripped = html.replace(
@@ -83,7 +85,7 @@ export function pageChecks(
 						{
 							check: "响应式断点",
 							level: "fail",
-							owner: owners.ux,
+							owner: owners.ux ?? designerRole,
 							message: "缺少 viewport meta",
 							evidence: "页面在移动端会按桌面宽度渲染",
 						},
@@ -176,7 +178,9 @@ export function pageChecks(
 				});
 			}
 
-			for (const role of [owners.ux, owners.ui]) {
+			for (const role of [owners.ux, owners.ui].filter(
+				(id): id is string => id !== undefined,
+			)) {
 				if (!experts[role]?.trim())
 					findings.push({
 						check: "专家产出符合职责",

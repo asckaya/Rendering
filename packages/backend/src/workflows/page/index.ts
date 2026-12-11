@@ -90,14 +90,20 @@ export function pageWorkflow(
 		const all = await loadTemplates(templateRoot);
 		return pickTemplate(all, input);
 	};
-	const checks = pageChecks(
-		{ designer: designerRole, ux: agents.ux, ui: agents.ui },
-		target.id !== "static-html",
-	).filter((check) => target.checks.includes(check.id));
-
 	const enabled = (id: string) =>
 		options.spec === undefined ||
 		options.spec.steps.some((item) => item.id === id && item.enabled);
+
+	// A team without a structure or visual expert must not be judged on their output: solo has
+	// one designer, so demanding ux/ui deliverables would warn on every single delivery.
+	const checks = pageChecks(
+		{
+			designer: designerRole,
+			...(enabled("ux") ? { ux: agents.ux } : {}),
+			...(enabled("ui") ? { ui: agents.ui } : {}),
+		},
+		target.id !== "static-html",
+	).filter((check) => target.checks.includes(check.id));
 	const orderOf = (id: string) =>
 		options.spec?.steps.findIndex((item) => item.id === id) ?? 0;
 	const wants = (state: PageState, stage: Stage) =>
