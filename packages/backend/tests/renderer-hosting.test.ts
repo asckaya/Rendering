@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadConfig } from "../src/config.ts";
@@ -18,10 +19,11 @@ beforeEach(async () => {
 	await mkdir(join(renderer, "assets"), { recursive: true });
 	await writeFile(join(renderer, "index.html"), "<!doctype html><div id=root>");
 	await writeFile(join(renderer, "assets/app.js"), "console.log(1)");
-	await writeFile(
-		join(renderer, "assets/big.js"),
-		"console.log(1);".repeat(400),
-	);
+	const big = "console.log(1);".repeat(400);
+	await writeFile(join(renderer, "assets/big.js"), big);
+	// The client build writes the compressed twins; the server never encodes on the fly.
+	await writeFile(join(renderer, "assets/big.js.gz"), gzipSync(big));
+	await writeFile(join(renderer, "assets/big.js.br"), brotliCompressSync(big));
 	const config = await loadConfig({ cwd: root, root, values: { experts: [] } });
 	server = await serve({ config, port: 0, rendererDir: renderer });
 });
@@ -160,7 +162,7 @@ describe("renderer hosting", () => {
 		).toContain("id=root");
 	});
 
-	it("compresses text assets and keeps the shell revalidating", async () => {
+	it("serves the build's precompressed twins and keeps the shell revalidating", async () => {
 		const big = "console.log(1);".repeat(400);
 		const gzip = await fetch(`${server.url}/assets/big.js`, {
 			headers: { "accept-encoding": "gzip" },
@@ -188,11 +190,12 @@ describe("renderer hosting", () => {
 			(await fetch(`${server.url}/assets/app.js`)).headers.get("cache-control"),
 		).toContain("immutable");
 
-		// A 14-byte asset gains nothing from an encoding header.
+		// An asset the build did not precompress is served as it is: no runtime encoder.
 		const small = await fetch(`${server.url}/assets/app.js`, {
 			headers: { "accept-encoding": "gzip" },
 		});
 		expect(small.headers.get("content-encoding")).toBeNull();
+		expect(await small.text()).toBe("console.log(1)");
 	});
 
 	it("stores uploaded design tokens where the backend can read them", async () => {

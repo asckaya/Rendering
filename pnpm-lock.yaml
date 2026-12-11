@@ -309,9 +309,6 @@ importers:
       '@langchain/langgraph-checkpoint':
         specifier: ^1.2.3
         version: 1.2.3(@langchain/core@1.5.1(openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))
-      '@polka/compression':
-        specifier: 1.0.0-next.25
-        version: 1.0.0-next.25
       axe-core:
         specifier: 4.14.1
         version: 4.14.1
@@ -1356,10 +1353,6 @@ packages:
     resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
     engines: {node: '>=20'}
     hasBin: true
-
-  '@polka/compression@1.0.0-next.25':
-    resolution: {integrity: sha512-UlVkoSGRig87riHSn8QOxd2DzGhadRpNSj5Ukqj+Bt7WTE4Es+sE3ju3OYbe8SiV2OwA+8tDcSuHWUh5S3jCBQ==}
-    engines: {node: '>=6'}
 
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
@@ -4300,8 +4293,6 @@ snapshots:
   '@playwright/test@1.65.2':
     dependencies:
       playwright: 1.65.2
-
-  '@polka/compression@1.0.0-next.25': {}
 
   '@polka/url@1.0.0-next.29': {}
 

@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import compression from "@polka/compression";
 import sirv from "sirv";
 
 /** Backend roots; a renderer must never answer these, even without the `/api` prefix. */
@@ -19,9 +18,6 @@ const API_ROOTS = new Set([
 	"import",
 ]);
 
-/** Below this, the encoding header costs more than the saved bytes. */
-const MIN_BYTES = 1024;
-
 /**
  * Serves the built renderer and reports whether it answered.
  *
@@ -32,6 +28,8 @@ const MIN_BYTES = 1024;
 export function serveRenderer(
 	root: string,
 ): (request: IncomingMessage, response: ServerResponse) => Promise<boolean> {
+	// The client build writes a `.br` and a `.gz` next to every text asset, so the cost of
+	// compression is paid once at build time instead of on every request.
 	const assets = sirv(root, {
 		etag: true,
 		immutable: true,
@@ -44,21 +42,13 @@ export function serveRenderer(
 				response.setHeader("cache-control", "no-store");
 		},
 	});
-	const encode = compression({ threshold: MIN_BYTES, brotli: true });
-
 	return (request, response) => {
 		const pathname = new URL(request.url ?? "/", "http://renderer.localhost")
 			.pathname;
 		if (isApiPath(pathname)) return Promise.resolve(false);
-		return new Promise((resolve, reject) => {
+		return new Promise((resolve) => {
 			response.once("finish", () => resolve(true));
-			encode(request, response, (error?: unknown) => {
-				if (error) {
-					reject(error);
-					return;
-				}
-				assets(request, response, () => resolve(false));
-			});
+			assets(request, response, () => resolve(false));
 		});
 	};
 }

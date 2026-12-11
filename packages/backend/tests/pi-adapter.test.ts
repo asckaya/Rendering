@@ -43,6 +43,7 @@ vi.mock("@earendil-works/pi-coding-agent", () => ({
 		reload = sdk.reload;
 	},
 	createAgentSession: sdk.createSession,
+	createMcpExtension: () => () => undefined,
 }));
 
 beforeEach(() => {

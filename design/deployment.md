@@ -42,14 +42,15 @@ pdftotext -v
 
 ## 浏览器
 
-浏览器检查只需要 Blink 的渲染、布局和 CDP，不需要完整 Chrome 的界面。优先安装 `chrome-headless-shell`，用 `CHROME_HEADLESS_SHELL_PATH` 指向它；没有时回退到本机 Chrome：
+浏览器检查只需要 Blink 的渲染、布局和 CDP，不需要完整 Chrome 的界面，因此服务默认使用 `chrome-headless-shell`（`pnpm setup:browser` 安装到 `@puppeteer/browsers` 缓存，服务会自动发现该缓存里最新的构建）。显式指定时用 `CHROME_HEADLESS_SHELL_PATH`，只有找不到 shell 时才回退到本机 Chrome：
 
 ```bash
-npx @puppeteer/browsers install chrome-headless-shell@stable
-# 把输出目录里的 chrome-headless-shell 填到 CHROME_HEADLESS_SHELL_PATH
+pnpm setup:browser          # npx @puppeteer/browsers install chrome-headless-shell@stable --path <缓存目录>
 ```
 
 实测同一台机器、同一份浏览器检查：完整 Chrome 约占 893 MB RSS、测试 15.0 s；headless shell 约占 272 MB RSS、测试 3.1 s。折叠屏、横竖屏、截图与 axe 检查都仍由同一套 CDP 代码完成。
+
+服务默认使用无头 shell 后，本仓库实测：常驻进程从 7 个、545 MB 降到 2 个、85 MB；只做导航加截图的一次检查从 225 ms 降到 95 ms；含 7 个设备配置、横竖屏、样式审计与截图的完整检查从约 1050 ms 降到约 990 ms（结论一致：12 条发现、1 条 fail）。
 
 服务进程只保留一个浏览器：CDP 走 `--remote-debugging-pipe`，每次检查新建一个独立的 browser context（cookie、存储、缓存不跨检查），空闲 5 分钟后退出，每 50 次检查换一个新进程。启动耗时因此只付一次——一次完整检查里启动约占 0.5 s（3.4 s → 2.9 s）；空闲浏览器常驻约 550 MB（完整 Chrome），所以小内存机器仍应装 headless shell。1 GB 以下的内存不要跑完整 Chrome 的常驻池，用 headless shell 或把 `browserConcurrency` 调成 1。
 
@@ -63,7 +64,7 @@ npx @puppeteer/browsers install chrome-headless-shell@stable
 | `RENDERING_RUNS` | 每个 worker 的并发运行上限（`maxConcurrentRuns`） |
 | `RENDERING_IMPECCABLE_BINARY` | 可选，预装的 Impeccable 4.13.0 检测器可执行文件的绝对路径。专家复核前扫描本轮构建的 HTML，把发现交给质量专家核实。未配置或执行失败时，任务记录会说明原因并继续专家复核。 |
 | `RENDERING_BROWSERS` | 每个 worker 的浏览器池上限（`browserConcurrency`） |
-| `CHROME_PATH` / `CHROME_HEADLESS_SHELL_PATH` | 浏览器可执行文件；优先用 `chrome-headless-shell`，没有时回退到本机 Chrome |
+| `CHROME_PATH` / `CHROME_HEADLESS_SHELL_PATH` | 浏览器可执行文件；默认用 `chrome-headless-shell`（含 `@puppeteer/browsers` 缓存自动发现），没有时回退到本机 Chrome |
 | `RENDERING_DB` / `RENDERING_OUT` | 数据库与工作区位置 |
 | `RENDERING_LOG` | 日志级别 |
 

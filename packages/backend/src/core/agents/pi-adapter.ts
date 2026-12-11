@@ -1,13 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-	type CreateAgentSessionOptions,
-	createAgentSession,
-	createMcpExtension,
-	DefaultResourceLoader,
-	getAgentDir,
+import type {
+	CreateAgentSessionOptions,
 	ModelRuntime,
-	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { channel } from "../../utils/channel.ts";
 import { createDesignTools } from "../design/tools/pi-design-tools.ts";
@@ -20,6 +15,19 @@ import type {
 import { selectMcpServers } from "./mcp-servers.ts";
 import { type ModelConfig, resolveModel } from "./model-registry.ts";
 import { workspaceSearchGuard } from "./workspace-search.ts";
+
+/**
+ * The agent SDK is the heaviest dependency in the server and only a run needs it. Importing it at
+ * module scope made every process pay ~700 ms of loading and its whole graph in RSS before the
+ * first request; the promise keeps later calls on the same instance.
+ */
+type AgentSdk = typeof import("@earendil-works/pi-coding-agent");
+let sdk: Promise<AgentSdk> | undefined;
+
+function agentSdk(): Promise<AgentSdk> {
+	sdk ??= import("@earendil-works/pi-coding-agent");
+	return sdk;
+}
 
 export interface PiRuntimeOptions {
 	/** Working directory, which decides project-level resource discovery. Defaults to process.cwd(). */
@@ -50,15 +58,17 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 
 	/** One ModelRuntime per adapter instance: it owns credentials and the model catalog. */
 	const runtime = (): Promise<ModelRuntime> => {
-		cached ??= ModelRuntime.create({
-			...(options.agentDir === undefined
-				? {}
-				: {
-						authPath: join(options.agentDir, "auth.json"),
-						modelsPath:
-							options.modelsPath ?? join(options.agentDir, "models.json"),
-					}),
-		});
+		cached ??= agentSdk().then(({ ModelRuntime }) =>
+			ModelRuntime.create({
+				...(options.agentDir === undefined
+					? {}
+					: {
+							authPath: join(options.agentDir, "auth.json"),
+							modelsPath:
+								options.modelsPath ?? join(options.agentDir, "models.json"),
+						}),
+			}),
+		);
 		return cached;
 	};
 
@@ -71,7 +81,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				target = await resolveCatalogModel(
 					models,
 					alias,
-					options.agentDir ?? getAgentDir(),
+					options.agentDir ?? (await agentSdk()).getAgentDir(),
 					options.cwd ?? process.cwd(),
 				);
 			} else {
@@ -85,7 +95,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 		},
 		async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
 			request.signal?.throwIfAborted();
-			const agentDir = options.agentDir ?? getAgentDir();
+			const agentDir = options.agentDir ?? (await agentSdk()).getAgentDir();
 			// Only the servers this expert was granted; empty means MCP stays off for this call.
 			const mcp =
 				request.mcp === undefined || request.mcp.length === 0
@@ -115,6 +125,8 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				throw new Error(`模型未注册：${target.provider}/${target.modelId}`);
 
 			const cwd = request.cwd ?? options.cwd ?? process.cwd();
+			const { createAgentSession, createMcpExtension, DefaultResourceLoader } =
+				await agentSdk();
 			const resourceLoader = new DefaultResourceLoader({
 				cwd,
 				agentDir,
@@ -330,6 +342,7 @@ async function resolveCatalogModel(
 		);
 		return exact ?? catalog.find((model) => model.name === alias);
 	}
+	const { SettingsManager } = await agentSdk();
 	const settings = SettingsManager.create(cwd, agentDir);
 	const provider = settings.getDefaultProvider();
 	const modelId = settings.getDefaultModel();

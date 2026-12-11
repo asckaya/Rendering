@@ -155,9 +155,11 @@ export async function runBrowserChecks(
 				}
 
 				// Rotation is a real device event, so test it as one: same device, swapped axes.
+				// Only the sideways scroll is asserted, so the rotated pass reads two numbers instead
+				// of repeating the full clipped-text and tap-target sweep.
 				if (profile.kind !== "desktop") {
 					const flipped = rotated(profile);
-					const rotatedAudit = await auditProfile(session, flipped);
+					const rotatedAudit = await auditOverflow(session, flipped);
 					const label = `${profile.width}×${profile.height} → ${flipped.width}×${flipped.height}`;
 					if (rotatedAudit.scrollWidth > rotatedAudit.clientWidth + 1)
 						rotationFailures.push(
@@ -485,6 +487,27 @@ interface StyleAudit {
 	readonly glass: readonly string[];
 }
 
+/**
+ * The rotation pass only asks whether the swapped layout still fits. Reading two numbers keeps
+ * the per-element style sweep for the orientation that is actually reported.
+ */
+async function auditOverflow(
+	session: ChromeSession,
+	profile: DeviceProfile,
+): Promise<{ readonly scrollWidth: number; readonly clientWidth: number }> {
+	await applyProfile(session, profile);
+	return evaluate<{
+		readonly scrollWidth: number;
+		readonly clientWidth: number;
+	}>(
+		session,
+		`(() => {
+      const root = document.documentElement;
+      return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
+    })()`,
+	);
+}
+
 async function auditProfile(
 	session: ChromeSession,
 	profile: DeviceProfile,
@@ -542,7 +565,28 @@ async function applyProfile(
 		enabled: profile.pointer === "coarse",
 		maxTouchPoints: profile.pointer === "coarse" ? 5 : 1,
 	});
-	await sleep(160);
+	await settleViewport(session);
+}
+
+/**
+ * Give the renderer the two frames it needs to lay the new viewport out. The metric override is
+ * acknowledged by the compositor, so a frame budget replaces the blind 160 ms sleep; the deadline
+ * only exists so a wedged renderer cannot hang the check.
+ */
+async function settleViewport(session: ChromeSession): Promise<void> {
+	await evaluate<boolean>(
+		session,
+		`new Promise((done) => {
+      const deadline = performance.now() + 1000;
+      let frames = 0;
+      const tick = () => {
+        if (++frames >= 2) return done(true);
+        if (performance.now() > deadline) return done(false);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })`,
+	);
 }
 
 async function clearEmulation(session: ChromeSession): Promise<void> {

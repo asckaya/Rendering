@@ -1,6 +1,6 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
@@ -54,21 +54,96 @@ const LAUNCH_FLAGS = [
 	"--disable-dev-shm-usage",
 ];
 
-const CANDIDATES = [
-	// The headless shell is the same Blink engine without the browser UI: smaller and faster
-	// for screenshots, layout and accessibility checks. Full Chrome remains the fallback.
-	process.env.CHROME_HEADLESS_SHELL_PATH,
-	process.env.CHROME_PATH,
-	"/opt/chrome-headless-shell/chrome-headless-shell",
-	"/usr/bin/chrome-headless-shell",
-	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-	"/Applications/Chromium.app/Contents/MacOS/Chromium",
-	"/usr/bin/google-chrome",
-	"/usr/bin/chromium",
-].filter((path): path is string => typeof path === "string" && path.length > 0);
+function candidates(): readonly string[] {
+	return [
+		// An explicit choice wins over discovery.
+		process.env.CHROME_HEADLESS_SHELL_PATH,
+		process.env.CHROME_PATH,
+		// `@puppeteer/browsers install chrome-headless-shell` needs no further configuration: the
+		// shell lives in a predictable cache and the newest build is used.
+		...cachedHeadlessShells(),
+		"/opt/chrome-headless-shell/chrome-headless-shell",
+		"/usr/bin/chrome-headless-shell",
+		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+		"/Applications/Chromium.app/Contents/MacOS/Chromium",
+		"/usr/bin/google-chrome",
+		"/usr/bin/chromium",
+	].filter(
+		(path): path is string => typeof path === "string" && path.length > 0,
+	);
+}
+
+/**
+ * Where `@puppeteer/browsers` writes the browser it downloads: an explicit
+ * `PUPPETEER_CACHE_DIR`, then the per-platform default puppeteer cache. The setup script uses
+ * the same list, so an install and the runtime never disagree about the location.
+ */
+function browserCacheRoots(): readonly string[] {
+	const localAppData = process.env.LOCALAPPDATA;
+	return [
+		process.env.PUPPETEER_CACHE_DIR,
+		join(homedir(), ".cache", "puppeteer"),
+		join(homedir(), "Library", "Caches", "puppeteer"),
+		localAppData === undefined ? undefined : join(localAppData, "puppeteer"),
+	].filter(
+		(root): root is string => typeof root === "string" && root.length > 0,
+	);
+}
+
+/**
+ * Headless shells installed by `@puppeteer/browsers`, newest first.
+ *
+ * The shell is the same Blink engine without the browser UI, so it starts faster and needs no
+ * `--headless` switch; a machine that installed it should never fall back to full Chrome.
+ */
+function cachedHeadlessShells(): readonly string[] {
+	const binary =
+		process.platform === "win32"
+			? "chrome-headless-shell.exe"
+			: "chrome-headless-shell";
+	const roots = browserCacheRoots();
+	const found: {
+		readonly version: readonly number[];
+		readonly path: string;
+	}[] = [];
+	for (const root of roots) {
+		const base = join(root, "chrome-headless-shell");
+		if (!existsSync(base)) continue;
+		for (const build of readdirSync(base, { withFileTypes: true })) {
+			if (!build.isDirectory()) continue;
+			// Build directories are `<platform>-<version>`, e.g. `mac_arm-159.0.8154.59`.
+			const version = (build.name.split("-").at(-1) ?? "")
+				.split(".")
+				.map(Number);
+			if (version.length === 0 || version.some((part) => Number.isNaN(part)))
+				continue;
+			const directory = join(base, build.name);
+			for (const entry of readdirSync(directory, { withFileTypes: true })) {
+				if (
+					!entry.isDirectory() ||
+					!entry.name.startsWith("chrome-headless-shell-")
+				)
+					continue;
+				const path = join(directory, entry.name, binary);
+				if (existsSync(path)) found.push({ version, path });
+			}
+		}
+	}
+	return found
+		.sort((a, b) => compareVersions(b.version, a.version))
+		.map((item) => item.path);
+}
+
+function compareVersions(a: readonly number[], b: readonly number[]): number {
+	for (let index = 0; index < Math.max(a.length, b.length); index++) {
+		const difference = (a[index] ?? 0) - (b[index] ?? 0);
+		if (difference !== 0) return difference;
+	}
+	return 0;
+}
 
 function findChrome(executable?: string): string {
-	const found = [executable, ...CANDIDATES]
+	const found = [executable, ...candidates()]
 		.filter((path): path is string => !!path)
 		.find((path) => existsSync(path));
 	if (!found)
@@ -108,7 +183,8 @@ const live = new Set<BrowserHost>();
 
 class BrowserHost {
 	static async start(executable: string): Promise<BrowserHost> {
-		const profile = mkdtempSync(join(tmpdir(), "wb-chrome-"));
+		sweepOrphans();
+		const profile = mkdtempSync(join(tmpdir(), `wb-chrome-${process.pid}-`));
 		const child = spawn(
 			executable,
 			[
@@ -339,7 +415,7 @@ class BrowserHost {
 		if (!method) return;
 
 		if (method === "Target.detachedFromTarget") {
-			const detached = params?.["sessionId"];
+			const detached = params?.sessionId;
 			if (typeof detached === "string")
 				this.#failSession(detached, "页面已被分离");
 		}
@@ -427,6 +503,68 @@ function killGroup(child: ChildProcess): void {
 		process.kill(-child.pid, "SIGKILL");
 	} catch {
 		child.kill("SIGKILL");
+	}
+}
+
+let swept = false;
+
+/**
+ * Browsers this process starts are cleaned up on exit, but a SIGKILL, an OOM kill or a crashed
+ * test worker leaves the detached group and its throwaway profile behind. Every profile carries
+ * the pid that created it, so the next run can tell a live owner from a dead one and finish the
+ * job: kill whatever still points at that profile, then delete it.
+ */
+function sweepOrphans(): void {
+	if (swept) return;
+	swept = true;
+	let names: string[];
+	try {
+		names = readdirSync(tmpdir());
+	} catch {
+		return;
+	}
+	for (const name of names) {
+		if (!name.startsWith("wb-chrome-")) continue;
+		const owner = Number(name.split("-")[2]);
+		if (owner === process.pid || isAlive(owner)) continue;
+		const profile = join(tmpdir(), name);
+		killProfileUsers(profile);
+		removeProfile(profile);
+	}
+}
+
+function isAlive(pid: number): boolean {
+	if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+/** Chrome records its profile in the command line, so the leftover group is findable by path. */
+function killProfileUsers(profile: string): void {
+	if (process.platform === "win32") return;
+	let listing: string;
+	try {
+		listing = execFileSync("ps", ["-Ao", "pid=,command="], {
+			encoding: "utf8",
+			timeout: 5000,
+		});
+	} catch {
+		return;
+	}
+	const marker = `--user-data-dir=${profile}`;
+	for (const line of listing.split("\n")) {
+		if (!line.includes(marker)) continue;
+		const pid = Number(line.trim().split(/\s+/u)[0]);
+		if (!Number.isSafeInteger(pid) || pid === process.pid) continue;
+		try {
+			process.kill(pid, "SIGKILL");
+		} catch {
+			// Already gone.
+		}
 	}
 }
 
