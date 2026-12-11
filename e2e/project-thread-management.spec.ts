@@ -169,8 +169,11 @@ test('renames, pins and deletes projects and conversations from the sidebar', as
 test('fits the project actions and rename dialog in the mobile drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockManagement(page);
+  // A compact viewport always renders the trigger; waiting for it is the deterministic
+  // form of "open the drawer if it is closed".
   const expand = page.getByRole('button', { name: /展开侧栏/ });
-  if (await expand.isVisible()) await expand.click();
+  await expect(expand).toBeVisible();
+  await expand.click();
   await page.getByRole('button', { name: '项目操作' }).click();
   await page.screenshot({ path: 'design/qa/project-thread-management-mobile-menu.png' });
   await page.getByRole('button', { name: '重命名', exact: true }).click();
