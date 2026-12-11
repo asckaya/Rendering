@@ -119,7 +119,8 @@ steps:
 		);
 		const build = solo.steps.find((step) => step.id === "implement");
 
-		expect(solo.steps.filter((step) => step.kind === "agent")).toHaveLength(1);
+		// One expert writes the page; the reviewer is a second, independent reading.
+		expect(solo.steps.filter((step) => step.kind === "agent")).toHaveLength(2);
 		expect(build?.role).toBe("page-designer");
 		expect(build?.skills).toEqual(
 			expect.arrayContaining([
@@ -129,6 +130,9 @@ steps:
 				"visual-design-foundations",
 				"layout-grid",
 			]),
+		);
+		expect(solo.steps.find((step) => step.id === "review")?.role).toBe(
+			"page-checker",
 		);
 	});
 });

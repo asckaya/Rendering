@@ -60,6 +60,13 @@ steps:
       - 有局部修改意见时只改对应区块，保留其余部分与 data-ui-id。
       - 文件较长时分段写，不要试图一次写完。
 
+  - id: spec
+    title: 固化设计源
+    kind: internal
+    # 只用装配阶段定下的 tokens，不依赖多专家的 design/*.md，所以单专家也能交付 design.json。
+    dependsOn:
+      - implement
+
   - id: build
     title: 构建
     kind: internal
@@ -75,6 +82,25 @@ steps:
   - id: verify-browser
     title: 浏览器校验
     kind: browser
+
+  - id: review
+    title: 专家复核
+    kind: agent
+    role: page-checker
+    tools:
+      - read
+      - write
+      - bash
+    read:
+      - dist/index.html
+      - ledger/task.md
+    write:
+      - review/review.md
+    instructions:
+      - 单专家已经做完结构与实现，你只负责挑毛病：按影响排序，每条一行，问题 → 证据 → 建议。
+      - 不要重写页面，也不要修改 data-ui-id。
+    dependsOn:
+      - verify-browser
 
   - id: refine
     title: 按检查返工
