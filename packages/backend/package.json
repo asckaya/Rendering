@@ -23,11 +23,13 @@
 	"dependencies": {
 		"@babel/parser": "8.1.5",
 		"@earendil-works/pi-coding-agent": "^1.7.0",
+		"@hono/node-server": "^2.1.11",
 		"@langchain/langgraph": "^1.7.5",
 		"@langchain/langgraph-checkpoint": "^1.2.3",
 		"@puppeteer/browsers": "^3.3.2",
 		"axe-core": "4.14.1",
 		"fflate": "^0.8.3",
+		"hono": "^5.0.1",
 		"jira.js": "6.4.0",
 		"p-limit": "^7.3.3",
 		"p-queue": "^10.0.0",

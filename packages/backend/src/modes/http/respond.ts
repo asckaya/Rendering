@@ -1,5 +1,17 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage } from "node:http";
+import type { HttpBindings } from "@hono/node-server";
+import type { Context, Next } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import type { User } from "../../core/auth/users.ts";
 import { mimeOf } from "../../utils/mime.ts";
+
+/** The Node request and response behind a Hono context, plus the authenticated caller. */
+export interface HttpEnv {
+	readonly Bindings: HttpBindings;
+	readonly Variables: {
+		readonly user: User;
+	};
+}
 
 /**
  * CORS for the local service: only local origins are allowed.
@@ -16,86 +28,67 @@ export function allowedOrigin(request?: IncomingMessage): string {
 	return "http://127.0.0.1";
 }
 
-/** A request-level failure the transport can answer without a stack trace. */
-export class HttpError extends Error {
-	readonly status: number;
-	readonly code: string;
-
-	constructor(status: number, code: string, message: string) {
-		super(message);
-		this.name = "HttpError";
-		this.status = status;
-		this.code = code;
-	}
-}
-
 /** A JSON body larger than this is a mistake or an attack, not a document. */
 const DEFAULT_JSON_LIMIT = 256 * 1024;
+export const ATTACHMENT_JSON_LIMIT = 25 * 1024 * 1024;
+export const IMPORTED_TOKENS_JSON_LIMIT = 4 * 1024 * 1024;
 
+/** Apply the same origin policy to every API response. */
+export function cors(c: Context<HttpEnv>, next: Next): Promise<void> {
+	c.header("access-control-allow-origin", allowedOrigin(c.env.incoming));
+	c.header("vary", "origin");
+	c.header("access-control-allow-headers", "content-type, authorization");
+	c.header("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
+	return next();
+}
+
+/** JSON response with the transport's one error/success shape. */
 export function send(
-	response: ServerResponse,
+	c: Context<HttpEnv>,
 	status: number,
-	body: unknown,
-	request?: IncomingMessage,
-): void {
-	if (body === undefined) {
-		response.writeHead(status).end();
-		return;
-	}
-	response.writeHead(status, {
-		"content-type": "application/json; charset=utf-8",
-		"access-control-allow-origin": allowedOrigin(request),
-	});
-	response.end(JSON.stringify(body));
+	body?: unknown,
+): Response {
+	const headers = new Headers(c.res.headers);
+	if (body === undefined) return new Response(null, { status, headers });
+	headers.set("content-type", "application/json; charset=utf-8");
+	return new Response(JSON.stringify(body), { status, headers });
 }
 
 export function sendFile(
-	response: ServerResponse,
+	c: Context<HttpEnv>,
 	name: string,
 	contents: string | Buffer,
-	request?: IncomingMessage,
-): void {
-	response.writeHead(200, {
-		"content-type": mimeOf(name),
-		"access-control-allow-origin": allowedOrigin(request),
-	});
-	response.end(contents);
+): Response {
+	const headers = new Headers(c.res.headers);
+	headers.set("content-type", mimeOf(name));
+	return new Response(contents, { status: 200, headers });
 }
 
-export function cors(
-	response: ServerResponse,
-	request?: IncomingMessage,
-): void {
-	response.setHeader("access-control-allow-origin", allowedOrigin(request));
-	response.setHeader("vary", "origin");
-	response.setHeader(
-		"access-control-allow-headers",
-		"content-type, authorization",
-	);
-	response.setHeader(
-		"access-control-allow-methods",
-		"GET, POST, DELETE, OPTIONS",
-	);
+/** Reject an oversized body before reading it into memory. */
+export function jsonBodyLimit(
+	maxSize = DEFAULT_JSON_LIMIT,
+	tooLargeStatus: 400 | 413 = 413,
+): ReturnType<typeof bodyLimit> {
+	return bodyLimit({
+		maxSize,
+		onError: (c) =>
+			send(c, tooLargeStatus, {
+				error: `请求体超过 ${Math.round(maxSize / 1024)} KiB`,
+				...(tooLargeStatus === 413 ? { code: "PAYLOAD_TOO_LARGE" } : {}),
+			}),
+	});
+}
+
+export function isJsonObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export async function readJson(
-	request: IncomingMessage,
-	limit = DEFAULT_JSON_LIMIT,
+	c: Context<HttpEnv>,
 ): Promise<Record<string, unknown>> {
-	let size = 0;
-	const chunks: Buffer[] = [];
-	for await (const chunk of request) {
-		size += (chunk as Buffer).byteLength;
-		// Refuse while reading: buffering first and checking later is the same out-of-memory bug.
-		if (size > limit)
-			throw new HttpError(
-				413,
-				"PAYLOAD_TOO_LARGE",
-				`请求体超过 ${Math.round(limit / 1024)} KiB`,
-			);
-		chunks.push(chunk as Buffer);
-	}
-	const raw = Buffer.concat(chunks).toString("utf8");
+	const raw = await c.req.text();
 	if (raw.trim().length === 0) return {};
-	return JSON.parse(raw) as Record<string, unknown>;
+	const parsed: unknown = JSON.parse(raw);
+	if (!isJsonObject(parsed)) throw new SyntaxError("请求体必须是 JSON 对象");
+	return parsed;
 }
