@@ -11,17 +11,12 @@
     "skillLibrary": "Skill Library",
     "experts": "Expert Team",
     "workflows": "Workflows",
-    "exitDemo": "Exit Demo",
-    "enterDemo": "Enter Demo",
-    "demoBadge": "Demo Mode",
     "collapseSidebar": "Collapse Sidebar",
     "needsYou": "Needs You",
     "justNow": "Just now",
     "minutesAgo": "{{count}}m",
     "hoursAgo": "{{count}}h",
     "daysAgo": "{{count}}d",
-    "demoAirline": "China Eastern Airline Homepage",
-    "demoQuestion": "Personal Portfolio",
     "noRunsInProject": "No designs in this project yet.",
     "syncing": "Syncing tasks…",
     "noRuns": "New designs will show up here.",
@@ -57,7 +52,6 @@
       "exploreIdea": "Explore a New Concept",
       "exploreIdeaPrompt": "I have a new product idea and want to explore a few UI directions. Please help clarify target users and key use cases."
     },
-    "seeExample": "Explore a Complete Design",
     "processPill": "Design · Build · Review",
     "headline": [
       "Ideas, made tangible.",
@@ -75,7 +69,6 @@
     "searchTasks": "Search Tasks & Commands ⌘K",
     "conversation": "Conversation",
     "preview": "Preview",
-    "seeExample": "Explore Example",
     "toggleArtifact": "Toggle Artifact View",
     "opening": "Opening design…",
     "openError": "Unable to open this task.",
@@ -91,7 +84,6 @@
     "feedbackAttached": "{{count}} region feedback attached",
     "removeFeedback": "Remove feedback on {{target}}",
     "defaultFeedbackPrompt": "Please update this design according to the region feedback.",
-    "demoReadOnly": "Demo mode is read-only. Return to your workspace to design.",
     "placeholderBusy": "Designing in progress — you can keep refining the brief.",
     "inputLabel": "Design brief",
     "newProject": "New project…",
@@ -116,7 +108,6 @@
   },
   "conversation": {
     "designPartner": "Ideas, made tangible",
-    "demoIndicator": "Demo Task · No model calls or API credits used",
     "waitingAnswer": "Before we begin, a few quick choices to align on.",
     "answeringHelp": "Your choices help define the design direction.",
     "optional": "(Optional)",
@@ -155,7 +146,6 @@
     "checkReport": "Audit Report",
     "conflictNotes": "Conflicts",
     "designSource": "Design Source",
-    "demoAirlineConclusion": "Using China Eastern red as an accent, with airy white space and natural tones to balance flight booking and travel inspiration.",
     "doneConclusion": "This round of design and verification is complete. Open deliverables to inspect or tell me what to refine next.",
     "closingPrompt": "Open preview to explore. When you're ready to refine, tell me below.",
     "multiChoiceHelp": "Choose any options, add your own answer, or do both.",
@@ -165,23 +155,6 @@
     "busyIntro": "The team is working through the brief and building the interface and specs.",
     "retryHint": "Adjust the brief and start a new round.",
     "noCacheEvents": "No cache events yet.",
-    "highlights": "What this design focused on",
-    "highlight": {
-      "brand": {
-        "title": "Brand, held back.",
-        "body": "China Eastern red stays on the key actions so the identity still reads instantly."
-      },
-      "booking": {
-        "title": "Booking in one move.",
-        "body": "Search moved up front, cutting the work before a flight is found."
-      },
-      "journey": {
-        "title": "A little anticipation.",
-        "body": "Destination cards tie the task to the trip people are planning."
-      }
-    },
-    "demoRequestAirline": "Design a China Eastern Airlines homepage that follows the brand guidelines: calm, premium, and focused on flight search and destinations.",
-    "demoRequestPortfolio": "Design a quiet personal portfolio homepage that shows I work on product design.",
     "memory": "Continuing {{count}} previous turns · View requirements and answers",
     "controlHelp": "Choose an action below, then use the button at the bottom. Additional notes are optional; no confirmation phrase is needed.",
     "planSummary": "View the plan and retained requirements",
@@ -289,9 +262,6 @@
     "meetTeam": "Meet your team",
     "startingPoints": "A place to begin",
     "draftOnly": "Choose a direction, then make it yours",
-    "exampleTitle": "From an idea to a finished design",
-    "exampleBadge": "Demo",
-    "exampleDescription": "See how experts explore, design, and deliver work you can inspect.",
     "footer": "Rendering · Every idea leaves a trace.",
     "expertsDescription": "Different perspectives. Better design. Give each expert a role and bring their skills around your idea.",
     "directions": {
@@ -320,9 +290,6 @@
     "collapse": "Show less",
     "all": "All {{count}} activities",
     "interrupted": "Interrupted",
-    "demoLive": "Live collaboration demo",
-    "demoLiveHint": "Example event replay. No model calls.",
-    "replay": "Replay collaboration",
     "notCompleted": "Nothing completed",
     "toolExecuting": "Executing: {{name}}",
     "toolWaiting": "The tool has not returned; this does not indicate new page progress. You can stop the task or keep waiting."

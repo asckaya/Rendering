@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/utils';
 import type { Metadata } from '../types';
-import type { DemoExpertsState } from '../useDemoExperts';
 import type { SettingsState } from '../useSettings';
 import { type EditableExpert, ExpertSettings } from './ExpertSettings';
 import { Button } from './ui';
@@ -11,15 +10,11 @@ import { Button } from './ui';
 export function ExpertTeamContents({
   data,
   state,
-  demo,
-  demoState,
   onSaved,
   onLibrary,
 }: {
   data: Metadata;
   state: SettingsState;
-  demo: boolean;
-  demoState: DemoExpertsState;
   onSaved: () => void;
   onLibrary: () => void;
 }) {
@@ -31,35 +26,14 @@ export function ExpertTeamContents({
   );
   const form = useRef<HTMLFormElement>(null);
   const panelId = useId();
-  // Demo experts are a draft baseline, so they need the editable shape: mutable lists, no nulls.
-  const demoMembers: EditableExpert[] = data.experts.map((expert) => ({
-    id: expert.id,
-    title: expert.title,
-    brief: expert.brief,
-    model: expert.model ?? undefined,
-    skills: [...expert.skills],
-    mcp: [...expert.mcp],
-  }));
-  const catalog = demo
-    ? { skills: data.skills, designProviders: [], builtinSkillRoot: '' }
-    : state.snapshot?.catalog;
-  const experts = demo
-    ? (demoState.draft ?? demoState.baseline ?? demoMembers)
-    : (state.draft?.experts ?? []);
-  const dirty = demo
-    ? JSON.stringify(experts) !== JSON.stringify(demoState.baseline ?? demoMembers)
-    : state.dirty;
-  const saving = !demo && state.saving;
-  const error = demo ? '' : state.error;
-  const notice = demo ? demoState.notice : state.notice;
+  const catalog = state.snapshot?.catalog;
+  const experts = state.draft?.experts ?? [];
+  const dirty = state.dirty;
+  const saving = state.saving;
+  const error = state.error;
+  const notice = state.notice;
   const usage: Record<string, string[]> = {};
-  const references = demo
-    ? data.workflows.flatMap((workflow) =>
-        [...new Set(workflow.steps.flatMap((step) => (step.role ? [step.role] : [])))].map(
-          (expertId) => ({ expertId, workflowTitle: workflow.title }),
-        ),
-      )
-    : (state.snapshot?.catalog.expertReferences ?? []);
+  const references = state.snapshot?.catalog.expertReferences ?? [];
   for (const reference of references) {
     usage[reference.expertId] ??= [];
     usage[reference.expertId].push(reference.workflowTitle);
@@ -80,9 +54,7 @@ export function ExpertTeamContents({
     }
   }, [validation, t]);
   function change(value: EditableExpert[]) {
-    if (demo) {
-      demoState.update(value);
-    } else state.update('experts', value);
+    state.update('experts', value);
   }
   async function save() {
     const invalid = experts.find((expert) => !expert.title.trim() || !expert.brief.trim());
@@ -93,17 +65,9 @@ export function ExpertTeamContents({
       return;
     }
     if (!form.current?.reportValidity()) return;
-    if (demo) {
-      demoState.apply(experts);
-    } else if (await state.save()) onSaved();
+    if (await state.save()) onSaved();
   }
-  const footerMessage = dirty
-    ? demo
-      ? t('experts.footer.dirtyDemo')
-      : t('experts.footer.dirty')
-    : demo
-      ? t('experts.footer.demoIdle')
-      : t('experts.footer.idle');
+  const footerMessage = dirty ? t('experts.footer.dirty') : t('experts.footer.idle');
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -152,9 +116,7 @@ export function ExpertTeamContents({
             </button>
           ))}
         </div>
-        <p className="min-w-0 truncate text-caption text-muted">
-          {demo ? t('experts.demoHint') : t('experts.hint')}
-        </p>
+        <p className="min-w-0 truncate text-caption text-muted">{t('experts.hint')}</p>
       </div>
       <form
         ref={form}
@@ -179,7 +141,7 @@ export function ExpertTeamContents({
           aria-labelledby={`${panelId}-tab-${tab}`}
           inert={saving}
         >
-          {!catalog || (!demo && !state.draft) ? (
+          {!catalog || !state.draft ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 py-16 text-center">
               {state.loading ? (
                 <p
@@ -202,20 +164,12 @@ export function ExpertTeamContents({
             </div>
           ) : tab === 'experts' ? (
             <ExpertSettings
-              key={demo ? 'demo' : state.editVersion}
+              key={state.editVersion}
               experts={experts}
-              models={
-                demo
-                  ? [
-                      ...new Set(
-                        demoMembers.flatMap((expert) => (expert.model ? [expert.model] : [])),
-                      ),
-                    ].map((alias) => ({ alias }))
-                  : (state.draft?.models ?? [])
-              }
+              models={state.draft?.models ?? []}
               catalog={catalog}
               onChange={change}
-              skillRoots={demo ? [] : (state.draft?.skillRoots ?? [])}
+              skillRoots={state.draft?.skillRoots ?? []}
               onSkillRoots={(roots) => state.update('skillRoots', roots)}
               onLibrary={onLibrary}
               selected={selected}
@@ -224,7 +178,6 @@ export function ExpertTeamContents({
                 setValidation(null);
               }}
               workflowUsage={usage}
-              demo={demo}
             />
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
@@ -312,8 +265,7 @@ export function ExpertTeamContents({
               isDisabled={saving}
               icon={<RotateCcw size={14} aria-hidden="true" />}
               onPress={() => {
-                if (demo) demoState.reset();
-                else state.reset();
+                state.reset();
                 setValidation(null);
               }}
             >
@@ -324,13 +276,9 @@ export function ExpertTeamContents({
             type="submit"
             variant="ink"
             size="sm"
-            isDisabled={!dirty || saving || (!demo && !state.draft)}
+            isDisabled={!dirty || saving || !state.draft}
           >
-            {saving
-              ? t('experts.footer.saving')
-              : demo
-                ? t('experts.footer.saveDemo')
-                : t('experts.footer.save')}
+            {saving ? t('experts.footer.saving') : t('experts.footer.save')}
           </Button>
         </footer>
       </form>

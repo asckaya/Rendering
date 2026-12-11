@@ -1,11 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
-import { demoRun } from '../apps/web/src/demo';
-import type { ProjectInfo } from '../apps/web/src/types';
+import type { ProjectInfo, RunRecord } from '../apps/web/src/types';
 
 async function mockManagement(page: Page) {
   const state: {
     projects: ProjectInfo[];
-    runs: (typeof demoRun.record & {
+    runs: (RunRecord & {
       threadId: string;
       threadInput: string;
       threadTitle: string;
@@ -24,13 +23,20 @@ async function mockManagement(page: Page) {
     ],
     runs: [
       {
-        ...demoRun.record,
         id: 'root-run',
         threadId: 'root-run',
         threadInput: '首页改版',
         threadTitle: '首页改版',
         project: 'alpha',
+        userId: 'default',
+        workflow: 'page',
+        input: '首页改版',
         status: 'done',
+        startedAt: Date.now(),
+        endedAt: Date.now(),
+        durationMs: 1000,
+        error: null,
+        summary: null,
       },
     ],
     patches: [],

@@ -22,7 +22,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/utils';
 import type { Metadata, RunRecord } from '../types';
-import type { DemoExpertsState } from '../useDemoExperts';
 import type { SettingsState } from '../useSettings';
 import { ExpertTeamContents } from './ExpertTeamContents';
 import { IconButton, Kbd } from './ui';
@@ -117,7 +116,6 @@ interface CatalogProps {
   data: Metadata | null;
   loading: boolean;
   error: string;
-  demo: boolean;
   onRefresh: () => void;
   onClose: () => void;
 }
@@ -156,16 +154,13 @@ export function ExpertsOverlay({
   data,
   loading,
   error,
-  demo,
   onRefresh,
   onClose,
   state,
-  demoState,
   onSaved,
   onLibrary,
 }: CatalogProps & {
   state: SettingsState;
-  demoState: DemoExpertsState;
   onSaved: () => void;
   onLibrary: () => void;
 }) {
@@ -181,14 +176,7 @@ export function ExpertsOverlay({
       {loading || error || !data ? (
         <CatalogState loading={loading} error={error} onRefresh={onRefresh} />
       ) : (
-        <ExpertTeamContents
-          data={data}
-          state={state}
-          demo={demo}
-          demoState={demoState}
-          onSaved={onSaved}
-          onLibrary={onLibrary}
-        />
+        <ExpertTeamContents data={data} state={state} onSaved={onSaved} onLibrary={onLibrary} />
       )}
     </Modal>
   );
@@ -198,7 +186,6 @@ export function WorkflowOverlay({
   data,
   loading,
   error,
-  demo,
   onRefresh,
   onClose,
   embedded,
@@ -262,11 +249,6 @@ export function WorkflowOverlay({
                           count: workflow.steps.filter((step) => step.enabled).length,
                         })}
                       </span>
-                      {demo ? (
-                        <span className="rounded-md bg-accent-soft px-2 py-1 text-micro text-accent">
-                          {t('overlay.workflow.demoConfig')}
-                        </span>
-                      ) : null}
                     </div>
                   </div>
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-secondary text-muted">
@@ -474,7 +456,7 @@ export function CommandsOverlay({
       )
       .map((run) => ({
         id: run.id,
-        label: run.threadTitle ?? (run.id === 'demo-airline' ? t('nav.demoAirline') : run.input),
+        label: run.threadTitle ?? run.input,
         icon: Command,
         hint: run.project,
         run: true,

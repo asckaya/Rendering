@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { cn } from '../lib/utils';
 import { download, type RunView } from '../types';
-import { type ArtifactsState, demoContents } from '../useArtifacts';
+import type { ArtifactsState } from '../useArtifacts';
 import { DesignDocument, ReportDocument } from './ArtifactDocument';
 import { FeedbackComment, type FeedbackTarget } from './FeedbackComment';
 import { MarkdownContent } from './MarkdownContent';
@@ -71,7 +71,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     'design.json': t('preview.source'),
   };
   const viewport = useRef<HTMLDivElement>(null);
-  const demo = view.record.id.startsWith('demo-');
   const file = files.find((item) => item.name === active);
   const key = `${view.record.id}/${scope.type}/${scope.id}/${active}/${file?.mtime ?? 0}/${revision}`;
   const page = active.endsWith('.html') && !source;
@@ -152,7 +151,8 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     let disposed = false;
     setDocument((previous) => ({ ...previous, key, error: '', loading: true }));
     setCopyError('');
-    void (demo ? Promise.resolve(demoContents[active]) : api.artifact(scope, active))
+    void api
+      .artifact(scope, active)
       .then((text) => {
         if (!disposed) setDocument({ key, content: text, error: '', loading: false });
       })
@@ -180,8 +180,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const delivered = manifest?.previewUrl
     ? `${manifest.previewUrl}?v=${file?.mtime ?? 0}-${revision}`
     : undefined;
-  // The demo run has no delivered file; its page ships as a document of its own.
-  const src = demo ? new URL('demo/page.html', window.location.href).href : delivered;
+  const src = delivered;
 
   // Load the fresh delivery into the frame nobody is looking at.
   useEffect(() => {

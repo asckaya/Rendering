@@ -3,7 +3,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  FlaskConical,
   Folder,
   FolderPlus,
   GitBranch,
@@ -30,10 +29,8 @@ import type { OverlayName } from './Overlay';
 import { IconButton, Kbd } from './ui';
 import { LanguageSwitcher } from './ui/LanguageSwitcher';
 
-function title(run: RunRecord, t: TFunction) {
+function title(run: RunRecord) {
   if (run.threadTitle) return run.threadTitle;
-  if (run.id === 'demo-airline') return t('nav.demoAirline');
-  if (run.id === 'demo-question') return t('nav.demoQuestion');
   return (
     run.input
       .replace(/^(?:帮我)?(?:设计|做|生成)一个/, '')
@@ -79,7 +76,6 @@ interface Props {
   projects: ProjectInfo[];
   collapsed: boolean;
   drawer: boolean;
-  demo: boolean;
   loading: boolean;
   activePage: PageName;
   onSelect: (id: string | null) => void;
@@ -92,8 +88,6 @@ interface Props {
   onRenameThread: (run: RunRecord) => void;
   onDeleteThread: (run: RunRecord) => void;
   onPinThread: (run: RunRecord) => void;
-  onDemo: () => void;
-  onExitDemo: () => void;
   onLibrary: () => void;
 }
 
@@ -102,7 +96,6 @@ function RunEntry({
   selected,
   needsInput,
   nested = false,
-  demo,
   menuOpen,
   onMenu,
   onSelect,
@@ -114,7 +107,6 @@ function RunEntry({
   selected: boolean;
   needsInput: boolean;
   nested?: boolean;
-  demo: boolean;
   menuOpen: boolean;
   onMenu: () => void;
   onSelect: (id: string) => void;
@@ -146,7 +138,7 @@ function RunEntry({
             className={cn('size-1.5 shrink-0 rounded-full border', statusTone[run.status])}
             aria-label={needsInput ? t('nav.needsYou') : statusLabel(run.status, t)}
           />
-          <span className="min-w-0 flex-1 truncate">{title(run, t)}</span>
+          <span className="min-w-0 flex-1 truncate">{title(run)}</span>
           {run.threadPinned ? (
             <Pin size={11} className="shrink-0 text-muted/70" aria-label={t('nav.pinned')} />
           ) : null}
@@ -158,19 +150,17 @@ function RunEntry({
             <span className="shrink-0 text-micro text-muted">{relativeTime(run.startedAt, t)}</span>
           )}
         </button>
-        {demo ? null : (
-          <button
-            type="button"
-            className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
-            onClick={onMenu}
-            aria-label={t('nav.threadActions')}
-            aria-expanded={menuOpen}
-          >
-            <MoreHorizontal size={14} />
-          </button>
-        )}
+        <button
+          type="button"
+          className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
+          onClick={onMenu}
+          aria-label={t('nav.threadActions')}
+          aria-expanded={menuOpen}
+        >
+          <MoreHorizontal size={14} />
+        </button>
       </div>
-      {!demo && menuOpen ? (
+      {menuOpen ? (
         <div className="mb-1 ml-4 flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface-secondary p-1">
           <button
             type="button"
@@ -209,7 +199,6 @@ export function Sidebar({
   projects,
   collapsed,
   drawer,
-  demo,
   loading,
   activePage,
   onSelect,
@@ -222,8 +211,6 @@ export function Sidebar({
   onRenameThread,
   onDeleteThread,
   onPinThread,
-  onDemo,
-  onExitDemo,
   onLibrary,
 }: Props) {
   const runs = allRuns
@@ -255,16 +242,14 @@ export function Sidebar({
   const rest = recent.filter((run) => !run.threadPinned).slice(0, 16);
   const waiting = rest.filter((run) => needsInput.includes(run.id));
   const unpinned = rest.filter((run) => !needsInput.includes(run.id));
-  const groups = demo
-    ? [{ label: t('nav.demoBadge'), runs: recent.slice(0, 16) }]
-    : [
-        ...(pinned.length ? [{ label: t('nav.pinned'), runs: pinned }] : []),
-        ...(waiting.length ? [{ label: t('nav.needsYou'), runs: waiting }] : []),
-        ...[t('nav.today'), t('nav.yesterday'), t('nav.earlier')].map((label) => ({
-          label,
-          runs: unpinned.filter((run) => dayGroup(run, t) === label),
-        })),
-      ].filter((group) => group.runs.length);
+  const groups = [
+    ...(pinned.length ? [{ label: t('nav.pinned'), runs: pinned }] : []),
+    ...(waiting.length ? [{ label: t('nav.needsYou'), runs: waiting }] : []),
+    ...[t('nav.today'), t('nav.yesterday'), t('nav.earlier')].map((label) => ({
+      label,
+      runs: unpinned.filter((run) => dayGroup(run, t) === label),
+    })),
+  ].filter((group) => group.runs.length);
 
   const navRow = (active: boolean) =>
     cn(
@@ -285,7 +270,6 @@ export function Sidebar({
         selected={selectedThread === root}
         needsInput={needsInput.includes(run.id)}
         nested={nested}
-        demo={demo}
         menuOpen={menuKey === key}
         onMenu={() => setMenuKey(menuKey === key ? null : key)}
         onSelect={onSelect}
@@ -453,19 +437,17 @@ export function Sidebar({
                         {project.runs}
                       </span>
                     </button>
-                    {demo ? null : (
-                      <button
-                        type="button"
-                        className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
-                        onClick={() => setMenuKey(menu ? null : `project:${project.slug}`)}
-                        aria-label={t('nav.projectActions')}
-                        aria-expanded={menu}
-                      >
-                        <MoreHorizontal size={14} />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground focus-visible:bg-surface-tertiary"
+                      onClick={() => setMenuKey(menu ? null : `project:${project.slug}`)}
+                      aria-label={t('nav.projectActions')}
+                      aria-expanded={menu}
+                    >
+                      <MoreHorizontal size={14} />
+                    </button>
                   </div>
-                  {!demo && menu ? (
+                  {menu ? (
                     <div className="mb-1 ml-4 flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface-secondary p-1">
                       <button
                         type="button"
@@ -564,15 +546,6 @@ export function Sidebar({
       <div className="shrink-0 border-t border-hairline px-2.5 py-2.5">
         <div className="mb-1.5 flex items-center justify-between gap-1">
           <LanguageSwitcher />
-          <button
-            type="button"
-            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-micro text-muted transition-colors hover:bg-default hover:text-foreground"
-            onClick={demo ? onExitDemo : onDemo}
-            title={demo ? t('nav.exitDemo') : t('nav.enterDemo')}
-          >
-            <FlaskConical size={12} strokeWidth={1.8} />
-            <span>{demo ? t('nav.exitDemo') : t('nav.enterDemo')}</span>
-          </button>
         </div>
         <button
           type="button"

@@ -20,7 +20,7 @@ export type {
   TaskOptions,
   WorkflowSpec,
 };
-export type ComposerActivity = 'idle' | 'submitting' | 'running' | 'stopping' | 'demo';
+export type ComposerActivity = 'idle' | 'submitting' | 'running' | 'stopping';
 export type StreamEvent =
   | RenderingEvent
   | { type: 'run:id'; id: string }

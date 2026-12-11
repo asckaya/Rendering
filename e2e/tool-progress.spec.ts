@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { demoRun } from '../apps/web/src/demo';
 import type { RunView } from '../apps/web/src/types';
 
 test('shows a waiting tool before completion and keeps one call after refresh', async ({
@@ -7,12 +6,17 @@ test('shows a waiting tool before completion and keeps one call after refresh', 
 }) => {
   const view: RunView = {
     record: {
-      ...demoRun.record,
       id: 'tool-progress',
+      project: 'default',
+      userId: 'default',
+      workflow: 'page',
       input: '工具等待状态验证',
       status: 'running',
+      startedAt: Date.now(),
       endedAt: null,
       durationMs: null,
+      error: null,
+      summary: null,
     },
     events: [
       { type: 'step:start', step: 'implement', title: '生成页面' },

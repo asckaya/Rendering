@@ -49,7 +49,6 @@ This file lives in `apps/web/` and adds client rules to the root [AGENTS.md](../
 - The default view is this run's immutable delivery. Missing snapshots are explained; only an explicit user switch moves to the project-latest files, and provenance stays visible.
 - Manifest, files, preview, source, documents and ZIP share one scope. Late responses from another scope, read failures and copy failures never present old content as success.
 - The skill market is a full flow of search, source inspection, download, real installation and management. If an API is not connected, say it is unavailable instead of wiring empty buttons; download state comes from the service, and closing the view does not cancel the job.
-- Demo data and real requests are strictly isolated. Entering or leaving the demo never touches real configuration, history or drafts and never calls a model.
 
 ## Verification
 

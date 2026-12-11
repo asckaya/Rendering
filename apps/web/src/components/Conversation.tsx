@@ -292,7 +292,6 @@ export function Conversation({
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const { record, events } = view;
-  const demo = record.id.startsWith('demo-');
   const question = events.findLast(
     (event): event is QuestionEvent => event.type === 'question:asked',
   );
@@ -389,13 +388,6 @@ export function Conversation({
           ref={content}
           className="scene-enter mx-auto w-full max-w-[748px] px-8 pb-[calc(28px_+_var(--composer-dock,0px))] pt-7"
         >
-          {demo ? (
-            <div className="mb-6 flex items-center gap-1.5 text-micro text-muted">
-              <span className="size-1 rounded-full bg-accent" />
-              {t('conversation.demoIndicator')}
-            </div>
-          ) : null}
-
           {view.conversation?.turns
             .filter((turn) => turn.id !== record.id)
             .map((turn, index) => (
@@ -428,13 +420,7 @@ export function Conversation({
               </details>
             ))}
           <div className="mb-8 rounded-xl border border-hairline bg-surface-secondary px-5 py-4">
-            <p className="whitespace-pre-wrap text-body text-foreground">
-              {record.id === 'demo-airline'
-                ? t('conversation.demoRequestAirline')
-                : record.id === 'demo-question'
-                  ? t('conversation.demoRequestPortfolio')
-                  : record.input}
-            </p>
+            <p className="whitespace-pre-wrap text-body text-foreground">{record.input}</p>
           </div>
 
           {view.conversation?.task?.attachmentIds?.length ? (
@@ -456,7 +442,7 @@ export function Conversation({
             </h2>
             {record.status === 'done' && hasFiles ? (
               <p className="mt-2 max-w-[620px] text-pretty text-body leading-[1.75] text-muted">
-                {demo ? t('conversation.demoAirlineConclusion') : t('conversation.doneConclusion')}
+                {t('conversation.doneConclusion')}
               </p>
             ) : busy ? (
               <p className="mt-2 max-w-[620px] text-pretty text-body leading-[1.75] text-muted">
@@ -496,25 +482,6 @@ export function Conversation({
 
             {record.status === 'done' && hasFiles ? (
               <>
-                {demo ? (
-                  <div className="mt-6">
-                    <h3 className="text-label font-medium">{t('conversation.highlights')}</h3>
-                    <ul className="mt-2.5 flex flex-col gap-1.5">
-                      {(['brand', 'booking', 'journey'] as const).map((item) => (
-                        <li
-                          key={item}
-                          className="relative pl-3.5 text-body leading-[1.85] text-muted before:absolute before:left-0 before:top-[0.62em] before:size-[3px] before:rounded-full before:bg-muted/50"
-                        >
-                          <strong className="font-medium text-foreground">
-                            {t(`conversation.highlight.${item}.title`)}
-                          </strong>{' '}
-                          {t(`conversation.highlight.${item}.body`)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
                 <button
                   type="button"
                   className="group mt-5 flex w-full items-center gap-3.5 rounded-xl border border-hairline bg-surface p-3 text-left transition-[background-color,border-color] duration-150 hover:border-hairline-strong hover:bg-surface-secondary"
@@ -525,11 +492,7 @@ export function Conversation({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-label font-medium">
-                      {demo
-                        ? t('nav.demoAirline')
-                        : primaryFile?.endsWith('.html')
-                          ? t('conversation.openPreview')
-                          : primaryFile}
+                      {primaryFile?.endsWith('.html') ? t('conversation.openPreview') : primaryFile}
                     </span>
                     <small className="mt-0.5 flex items-center gap-1.5 text-micro text-muted">
                       <span>{primaryFile}</span>

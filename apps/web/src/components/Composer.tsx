@@ -63,8 +63,7 @@ export function Composer({
   const canSend =
     (value.trim().length > 0 || feedback.length > 0 || attachmentIds.length > 0) &&
     !busy &&
-    !uploading &&
-    activity !== 'demo';
+    !uploading;
   const label = workflowLabel || t('workspace.team');
 
   return (
@@ -130,17 +129,10 @@ export function Composer({
             />
           ) : null}
           <TextArea
-            readOnly={activity === 'demo'}
             id="design-input"
             rows={home ? 3 : 2}
             value={value}
-            placeholder={
-              activity === 'demo'
-                ? t('composer.demoReadOnly')
-                : busy
-                  ? t('composer.placeholderBusy')
-                  : t('composer.placeholder')
-            }
+            placeholder={busy ? t('composer.placeholderBusy') : t('composer.placeholder')}
             aria-label={t('composer.inputLabel')}
             maxLength={16000}
             onChange={(event) => onChange(event.target.value)}

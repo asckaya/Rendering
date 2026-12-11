@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { demoRun } from '../apps/web/src/demo';
 import type { RunView } from '../apps/web/src/types';
 
 test('uploads a reference and continues in the same conversation across refresh', async ({
@@ -14,12 +13,19 @@ test('uploads a reference and continues in the same conversation across refresh'
   };
   const root: RunView = {
     record: {
-      ...demoRun.record,
       id: 'original',
       threadId: 'original',
       threadInput: '原始页面',
       input: '原始页面',
       project: 'default',
+      userId: 'default',
+      workflow: 'page',
+      status: 'done',
+      startedAt: Date.now(),
+      endedAt: Date.now(),
+      durationMs: 1000,
+      error: null,
+      summary: null,
     },
     events: [],
     conversation: {

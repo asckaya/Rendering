@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { demoRun } from '../apps/web/src/demo';
 import type { RunView } from '../apps/web/src/types';
 
 for (const action of [
@@ -13,12 +12,16 @@ for (const action of [
     const formId = `${action.gate}-approval-0-pending`;
     const view: RunView = {
       record: {
-        ...demoRun.record,
         id: 'pending-approval',
+        project: 'default',
+        userId: 'default',
+        workflow: 'page',
         input: '等待人工确认的页面',
         status: 'paused',
+        startedAt: Date.now(),
         endedAt: null,
         durationMs: null,
+        error: null,
         summary: null,
       },
       events: [

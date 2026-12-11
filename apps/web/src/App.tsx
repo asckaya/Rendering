@@ -1,6 +1,5 @@
 import type { ElementFeedback } from '@rendering/backend/contracts';
 import {
-  ArrowUpRight,
   BookOpen,
   ChevronRight,
   Palette,
@@ -49,11 +48,9 @@ const SkillLibraryPanel = lazy(() =>
 import { StudioHome } from './components/StudioHome';
 import { TaskOptionsPanel, type TaskSection } from './components/TaskOptionsPanel';
 import { IconButton, Segmented } from './components/ui';
-import { demoMetadata, demoRun } from './demo';
 import { cn } from './lib/utils';
 import type { ProjectInfo, RunRecord } from './types';
 import { useArtifacts } from './useArtifacts';
-import { useDemoExperts } from './useDemoExperts';
 import { useCompactNavigation } from './useLayout';
 import { useMetadata } from './useMetadata';
 import { useRendering } from './useRendering';
@@ -76,7 +73,6 @@ export function App() {
   const rendering = useRendering();
   const [project, setProject] = useState('default');
   const settings = useSettings(rendering.connected);
-  const demoExperts = useDemoExperts();
   const taskDraft = useTaskDraft(
     `${rendering.selectedId ?? 'new'}:${project}`,
     rendering.view?.conversation?.task,
@@ -94,9 +90,6 @@ export function App() {
   const [deleteTarget, setDeleteTarget] = useState<
     { kind: 'project'; project: ProjectInfo } | { kind: 'thread'; run: RunRecord } | null
   >(null);
-  const [demo, setDemo] = useState(() => new URLSearchParams(location.search).get('demo') === '1');
-  const [demoFeedback, setDemoFeedback] = useState<ElementFeedback[]>([]);
-  const realProject = useRef(project);
   const [collapsed, setCollapsed] = useState(() => readPreference('collapsed', false));
   const compactNavigation = useCompactNavigation();
   const [navigationDrawer, setNavigationDrawer] = useState(false);
@@ -106,9 +99,7 @@ export function App() {
     if (compactNavigation) setNavigationDrawer((value) => !value);
     else setCollapsed((value) => !value);
   }
-  const [preview, setPreview] = useState(
-    () => new URLSearchParams(location.search).get('demo') === '1',
-  );
+  const [preview, setPreview] = useState(false);
   const [activeArtifact, setActiveArtifact] = useState('');
   const surface = useSurface();
   const page = surface.page === 'run' ? null : surface.page;
@@ -140,7 +131,7 @@ export function App() {
     void catalog.refresh();
     void settings.refresh();
   });
-  const runs = demo ? rendering.demoRuns : rendering.runs;
+  const runs = rendering.runs;
   const projectNames = Array.from(
     new Set([
       ...runs.map((run) => run.project),
@@ -173,10 +164,9 @@ export function App() {
   const home = rendering.selectedId === null;
   const modalOpen = surface.modals.length > 0;
   const catalogProps = {
-    data: demo ? demoMetadata : catalog.data,
-    loading: !demo && catalog.loading,
-    error: demo ? '' : catalog.error || (!rendering.connected ? rendering.connectionError : ''),
-    demo,
+    data: catalog.data,
+    loading: catalog.loading,
+    error: catalog.error || (!rendering.connected ? rendering.connectionError : ''),
     onRefresh: () => {
       void rendering.refresh();
       void catalog.refresh();
@@ -251,12 +241,11 @@ export function App() {
 
   function select(id: string | null) {
     surface.showRun();
-    if (id !== rendering.selectedId) setDemoFeedback([]);
     setActiveArtifact('');
     if (!id) taskDraft.newTask(project);
     setNavigationDrawer(false);
     void rendering.select(id);
-    if (!id || id === 'demo-question') setPreview(false);
+    if (!id) setPreview(false);
     if (id) {
       const run = runs.find((item) => item.id === id);
       if (run) setProject(run.project);
@@ -267,19 +256,10 @@ export function App() {
     if (name === 'experts' || name === 'workflow') surface.showPage(name);
     else surface.openModal(name);
   }
-  function showDemo() {
-    if (!demo) realProject.current = project;
-    setDemo(true);
-    select(demoRun.record.id);
-    setProject(demoRun.record.project);
-    setActiveArtifact('');
-    setPreview(true);
-  }
   async function send() {
     if (
       (!draft.trim() && !feedback.length && !taskDraft.options.attachmentIds?.length) ||
       rendering.busyId ||
-      demo ||
       skillAssistant.busy
     )
       return;
@@ -316,20 +296,11 @@ export function App() {
               ],
             }
           : {}),
-        ...(rendering.view && rendering.view.record.project === project && !demo
+        ...(rendering.view && rendering.view.record.project === project
           ? { conversation: 'continue', parentRunId: rendering.view.record.id }
           : { conversation: 'new' }),
       },
     );
-  }
-  function exitDemo() {
-    setDemo(false);
-    setDemoFeedback([]);
-    setProject(realProject.current);
-    taskDraft.newTask(realProject.current);
-    void rendering.select(null);
-    setPreview(false);
-    setNavigationDrawer(false);
   }
   function taskOptions(section: TaskSection) {
     setTaskSection(section);
@@ -339,12 +310,10 @@ export function App() {
     setActiveArtifact(name);
     setPreview(true);
   }
-  const feedback = demo ? demoFeedback : (taskDraft.options.feedback ?? []);
+  const feedback = taskDraft.options.feedback ?? [];
   function addFeedback(item: ElementFeedback) {
     if (feedback.length >= 10) return false;
-    const next = [...feedback, item];
-    if (demo) setDemoFeedback(next);
-    else taskDraft.setOptions({ ...taskDraft.options, feedback: next });
+    taskDraft.setOptions({ ...taskDraft.options, feedback: [...feedback, item] });
     if (workspace.current && workspace.current.getBoundingClientRect().width <= 960)
       setPreview(false);
     requestAnimationFrame(() => document.getElementById('design-input')?.focus());
@@ -364,7 +333,7 @@ export function App() {
       value={draft}
       onChange={setDraft}
       onSend={send}
-      activity={demo ? 'demo' : skillAssistant.busy ? 'submitting' : rendering.activity}
+      activity={skillAssistant.busy ? 'submitting' : rendering.activity}
       onStop={skillAssistant.busy ? skillAssistant.close : rendering.stop}
       project={project}
       projects={projects}
@@ -374,9 +343,10 @@ export function App() {
       home={home}
       feedback={feedback}
       onRemoveFeedback={(index) => {
-        const next = feedback.filter((_, position) => position !== index);
-        if (demo) setDemoFeedback(next);
-        else taskDraft.setOptions({ ...taskDraft.options, feedback: next });
+        taskDraft.setOptions({
+          ...taskDraft.options,
+          feedback: feedback.filter((_, position) => position !== index),
+        });
       }}
       workflowLabel={
         settings.snapshot?.catalog.workflows.find(
@@ -420,7 +390,6 @@ export function App() {
             key={modal}
             {...catalogProps}
             state={settings}
-            demoState={demoExperts}
             onSaved={() => void catalog.refresh()}
             onLibrary={() => surface.openModal('library')}
             onClose={() => surface.closeModal('experts')}
@@ -458,7 +427,6 @@ export function App() {
             snapshot={settings.snapshot}
             loading={settings.loading}
             error={settings.error}
-            demo={demo}
             options={taskDraft.options}
             onChange={taskDraft.setOptions}
             initialSection={taskSection}
@@ -475,7 +443,7 @@ export function App() {
             onClose={() => surface.closeModal('project')}
             onCreate={async (name) => {
               let slug = name;
-              if (rendering.connected && !demo) slug = (await rendering.createProject(name)).slug;
+              if (rendering.connected) slug = (await rendering.createProject(name)).slug;
               setLocalProjects((previous) =>
                 previous.includes(slug) ? previous : [...previous, slug],
               );
@@ -492,7 +460,7 @@ export function App() {
         return (
           <CommandsOverlay
             key={modal}
-            hasMore={!demo && rendering.hasMoreHistory}
+            hasMore={rendering.hasMoreHistory}
             onLoadMore={rendering.loadMoreHistory}
             runs={runs}
             onSelect={select}
@@ -544,7 +512,6 @@ export function App() {
         projects={projects}
         collapsed={!navigationVisible}
         drawer={compactNavigation}
-        demo={demo}
         loading={rendering.initialLoading}
         activePage={surface.page}
         onSelect={select}
@@ -560,7 +527,6 @@ export function App() {
         onRenameProject={(project) => setRenameTarget({ kind: 'project', project })}
         onDeleteProject={(project) => setDeleteTarget({ kind: 'project', project })}
         onPinProject={(project) => {
-          if (demo) return;
           void rendering
             .updateProject(project.slug, { pinned: !project.pinned })
             .catch(reportActionError);
@@ -568,13 +534,10 @@ export function App() {
         onRenameThread={(run) => setRenameTarget({ kind: 'thread', run })}
         onDeleteThread={(run) => setDeleteTarget({ kind: 'thread', run })}
         onPinThread={(run) => {
-          if (demo) return;
           void rendering
             .updateThread(run.threadId ?? run.id, { pinned: !run.threadPinned })
             .catch(reportActionError);
         }}
-        onDemo={showDemo}
-        onExitDemo={exitDemo}
         onLibrary={() => {
           surface.showPage('library');
           setNavigationDrawer(false);
@@ -624,11 +587,7 @@ export function App() {
               </span>
             ) : (
               <h1 className="min-w-0 truncate text-label font-medium tracking-[-0.01em]">
-                {view?.record.id === 'demo-airline'
-                  ? t('nav.demoAirline')
-                  : view?.record.id === 'demo-question'
-                    ? t('nav.demoQuestion')
-                    : view?.record.threadTitle || view?.record.input || t('nav.newDesign')}
+                {view?.record.threadTitle || view?.record.input || t('nav.newDesign')}
               </h1>
             )}
           </div>
@@ -651,16 +610,7 @@ export function App() {
                 ]}
               />
             ) : null}
-            {demo && home ? (
-              <button
-                type="button"
-                className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-caption text-muted transition-colors duration-150 hover:bg-default hover:text-foreground"
-                onClick={showDemo}
-              >
-                {t('workspace.seeExample')}
-                <ArrowUpRight size={13} />
-              </button>
-            ) : !page && !home ? (
+            {!page && !home ? (
               <IconButton
                 aria-label={t('workspace.toggleArtifact')}
                 title={t('workspace.toggleArtifact')}
@@ -682,7 +632,6 @@ export function App() {
             {...catalogProps}
             embedded
             state={settings}
-            demoState={demoExperts}
             onSaved={() => void catalog.refresh()}
             onLibrary={() => surface.openModal('library')}
             onClose={() => surface.showRun()}
@@ -721,7 +670,6 @@ export function App() {
                     setDraft(text);
                     document.getElementById('design-input')?.focus();
                   }}
-                  onDemo={showDemo}
                   onExperts={() => navigate('experts')}
                 />
               ) : (
@@ -746,7 +694,7 @@ export function App() {
                       }}
                       showTech={tech}
                       previewOpen={preview}
-                      controllable={rendering.controllable || demo}
+                      controllable={rendering.controllable}
                     />
                   ) : (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center text-caption text-muted">

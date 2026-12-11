@@ -11,7 +11,6 @@
   "workflow": {
     "title": "Collaboration flow",
     "description": "How the team is configured and who does what. Live progress appears in the conversation.",
-    "demoConfig": "Demo config",
     "disabled": "Disabled",
     "steps": "{{count}} active steps",
     "empty": "No collaboration flow configured yet.",

@@ -11,6 +11,5 @@
   "credentialSaved": "Connection key saved.",
   "artifactRead": "Delivery files are unavailable right now.",
   "draftMissing": "The pending request draft no longer exists.",
-  "desktopOnly": "Skill sources are available in the desktop app.",
-  "demoApplied": "Demo change applied for this example session only."
+  "desktopOnly": "Skill sources are available in the desktop app."
 }

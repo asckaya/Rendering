@@ -27,15 +27,13 @@ Development and build need Node.js ≥ 26.13.1. There is no desktop shell and no
 
 Shortcuts: `⌘N` new design, `⌘K` search, `⌘B` sidebar, `⌘,` settings, `⌘Enter` send, `⌘.` stop. In narrow windows `Esc` closes the drawer.
 
-The demo workspace only uses clearly labelled front-end fixtures; it never writes real history or spends model budget.
-
 ## Services and configuration
 
 The client talks to the server over HTTP and consumes the SSE event stream; the server owns every use case. Delivered pages are served from the server's preview origin inside an isolated iframe.
 
 `rendering.config.ts` holds defaults; saved settings go to `.rendering/settings.json` and credentials to `.pi/agent/auth.json`, which the browser never sees. History lives in `.rendering/history.db`, project workspaces in `.rendering/projects/`, and per-round immutable deliveries in `.rendering/runs/<runId>/`.
 
-The Vite loopback proxy reads the service token so keys never reach React. `http://127.0.0.1:5173/?demo=1` opens the demo directly.
+The Vite loopback proxy reads the service token so keys never reach React.
 
 The workflow panel shows the real configuration; a step kind the executor does not implement fails explicitly and cannot be selected in settings.
 

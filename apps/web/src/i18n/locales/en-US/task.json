@@ -77,6 +77,5 @@
     "reset": "Restore defaults",
     "cancel": "Cancel",
     "apply": "Apply options"
-  },
-  "demoUnavailable": "The demo does not read task options. Real tasks choose delivery target, brand, template, team and skill rules here."
+  }
 }

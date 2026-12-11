@@ -60,21 +60,8 @@ export function RunActivity({
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const [replay, setReplay] = useState<number | null>(null);
-  useEffect(() => {
-    if (replay === null) return;
-    const timer = setTimeout(
-      () => setReplay(replay >= view.events.length ? null : replay + 1),
-      380,
-    );
-    return () => clearTimeout(timer);
-  }, [replay, view.events.length]);
-  const activities = activityFromEvents(
-    replay === null ? view.events : view.events.slice(0, replay),
-  );
-  const live =
-    replay !== null ||
-    (controllable && ['running', 'queued', 'paused'].includes(view.record.status));
+  const activities = activityFromEvents(view.events);
+  const live = controllable && ['running', 'queued', 'paused'].includes(view.record.status);
   const completed = activities.filter((item) => item.terminal?.type === 'step:done').length;
   const latestOutput = activities.findLast((item) => item.text.trim());
   const visible = expanded
@@ -91,14 +78,11 @@ export function RunActivity({
         (event.type === 'question:answered' || event.type === 'question:skipped') &&
         event.formId === waitingQuestion.formId,
     );
-  const heading =
-    replay !== null
-      ? t('activity.demoLive')
-      : live
-        ? waiting
-          ? t('conversation.waitingSelection')
-          : t('activity.working')
-        : t('activity.record');
+  const heading = live
+    ? waiting
+      ? t('conversation.waitingSelection')
+      : t('activity.working')
+    : t('activity.record');
   return (
     <section
       className="mt-6 rounded-xl border border-hairline-strong bg-surface shadow-card"
@@ -131,9 +115,7 @@ export function RunActivity({
             {completed === 0 && !live && view.record.status === 'failed'
               ? t('activity.notCompleted')
               : t('activity.completed', { count: completed })}
-            {replay === null && view.record.durationMs
-              ? ` · ${duration(view.record.durationMs, t)}`
-              : ''}
+            {view.record.durationMs ? ` · ${duration(view.record.durationMs, t)}` : ''}
           </p>
         </div>
         <button
@@ -146,21 +128,6 @@ export function RunActivity({
           <ChevronDown size={13} className={cn('transition-transform', expanded && 'rotate-180')} />
         </button>
       </div>
-      {view.record.id === 'demo-airline' ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-4 py-2.5">
-          <span className="text-micro text-muted">{t('activity.demoLiveHint')}</span>
-          <button
-            type="button"
-            className="rounded-md px-2 py-1 text-caption font-medium text-accent hover:bg-accent-soft"
-            onClick={() => {
-              setReplay(replay === null ? 0 : null);
-              setExpanded(false);
-            }}
-          >
-            {replay === null ? t('activity.replay') : t('composer.stop')}
-          </button>
-        </div>
-      ) : null}
       {visible.length ? (
         <ol className="mx-4 mb-4 border-t border-hairline pt-1">
           {visible.map((item) => {

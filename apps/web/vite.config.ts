@@ -5,33 +5,6 @@ import { brotliCompress, constants, gzip } from 'node:zlib';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
-import { withFeedbackBridge } from '../../packages/backend/src/core/infra/preview-feedback.ts';
-import { demoHtml } from './src/demo.ts';
-
-/** Where the demo run's page is served, both by the dev server and by the built renderer. */
-const DEMO_PREVIEW = 'demo/page.html';
-
-/**
- * The demo run has no delivered file to point the preview at, and a `srcdoc` frame inherits
- * the workbench CSP, which forbids the inline feedback bridge. Serving the same page as its
- * own document leaves it under the iframe sandbox only, so the bridge runs there as well.
- */
-function demoPreview(): Plugin {
-  const html = () => withFeedbackBridge(demoHtml);
-  return {
-    name: 'rendering-demo-preview',
-    configureServer(server) {
-      server.middlewares.use(`/${DEMO_PREVIEW}`, (_request, response) => {
-        response.setHeader('content-type', 'text/html; charset=utf-8');
-        response.setHeader('cache-control', 'no-store');
-        response.end(html());
-      });
-    },
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName: DEMO_PREVIEW, source: html() });
-    },
-  };
-}
 
 /**
  * Write `.br` and `.gz` next to every text asset. The server then answers with a file it can just
@@ -70,7 +43,7 @@ function precompress(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [tailwindcss(), react(), demoPreview(), precompress()],
+  plugins: [tailwindcss(), react(), precompress()],
   // The workspace package is consumed from source; the server strips types at runtime, so there is no dist.
   resolve: {
     alias: {

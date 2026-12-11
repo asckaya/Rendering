@@ -1,6 +1,5 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { api, stream } from './api';
-import { demoQuestion, demoRun } from './demo';
 import i18n from './i18n';
 import type {
   ActiveRun,
@@ -56,17 +55,11 @@ function sortProjects(projects: readonly ProjectInfo[]) {
 }
 export function useRendering() {
   const [records, setRecords] = useState<RunRecord[]>([]);
-  const [views, setViews] = useState<Record<string, RunView>>({
-    [demoRun.record.id]: demoRun,
-    [demoQuestion.record.id]: demoQuestion,
-  });
+  const [views, setViews] = useState<Record<string, RunView>>({});
   const [selectedId, setSelectedId] = useState<string | null>(() =>
-    new URLSearchParams(location.search).get('demo') === '1'
-      ? demoRun.record.id
-      : localStorage.getItem('rendering.v1.selectedRunId'),
+    localStorage.getItem('rendering.v1.selectedRunId'),
   );
   useEffect(() => {
-    if (selectedId?.startsWith('demo-')) return;
     if (selectedId) localStorage.setItem('rendering.v1.selectedRunId', selectedId);
     else localStorage.removeItem('rendering.v1.selectedRunId');
   }, [selectedId]);
@@ -129,7 +122,7 @@ export function useRendering() {
       setCancellingIds((previous) => previous.filter((id) => live.some((run) => run.id === id)));
       const active = new Set([...controllers.current.values()].map((entry) => entry.id));
       const ids = new Set(live.map((record) => record.id));
-      if (selected.current && !selected.current.startsWith('demo-')) ids.add(selected.current);
+      if (selected.current) ids.add(selected.current);
       const results = await Promise.allSettled(
         [...ids].filter((id) => !active.has(id)).map((id) => api.run(id)),
       );
@@ -154,7 +147,6 @@ export function useRendering() {
             if (
               !ids.has(id) &&
               id !== selected.current &&
-              !id.startsWith('demo-') &&
               view.events.length > 0 &&
               isTerminal(view.record.status)
             )
@@ -199,11 +191,7 @@ export function useRendering() {
     selected.current = id;
     setSelectedId(id);
     setError('');
-    if (
-      !id ||
-      id.startsWith('demo-') ||
-      [...controllers.current.values()].some((entry) => entry.id === id)
-    ) {
+    if (!id || [...controllers.current.values()].some((entry) => entry.id === id)) {
       setLoading(false);
       return;
     }
@@ -441,24 +429,6 @@ export function useRendering() {
 
   async function answer(view: RunView, answers: Record<string, string>) {
     setError('');
-    if (view.record.id.startsWith('demo-')) {
-      const question = view.events.findLast((event) => event.type === 'question:asked');
-      if (question?.type === 'question:asked')
-        setViews((previous) => ({
-          ...previous,
-          [view.record.id]: {
-            ...view,
-            record: { ...view.record, status: 'done', durationMs: 48000 },
-            events: [
-              ...view.events,
-              { type: 'question:answered', formId: question.formId, answers },
-              { type: 'step:done', step: 'discover', ms: 12000 },
-              { type: 'run:done', ms: 48000, files: [] },
-            ] as RenderingEvent[],
-          },
-        }));
-      return;
-    }
     const question = view.events.findLast((event) => event.type === 'question:asked');
     await api.answer(
       view.record.id,
@@ -518,10 +488,6 @@ export function useRendering() {
     deleteProject,
     updateThread,
     deleteThread,
-    demoRuns: [
-      views[demoRun.record.id]?.record ?? demoRun.record,
-      views[demoQuestion.record.id]?.record ?? demoQuestion.record,
-    ],
     needsInput: Object.values(views)
       .filter((view) => {
         const question = view.events.findLast((event) => event.type === 'question:asked');
