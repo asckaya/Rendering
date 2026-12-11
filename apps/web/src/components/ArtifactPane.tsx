@@ -47,9 +47,11 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const [width, setWidth] = useState(1440);
   const [bounds, setBounds] = useState({ width: 600, height: 700 });
   const [revision, setRevision] = useState(0);
-  // The frame keeps painting the page it already has until the next delivery is ready:
-  // swapping `src` in place blanks the panel for a frame, which reads as a white flash.
-  const [painted, setPainted] = useState({ key: '', src: '' });
+  // Two frames, one on top. A new delivery loads into the hidden one and is revealed only
+  // after it has painted, so the panel keeps showing the previous page instead of blanking.
+  const [slots, setSlots] = useState<[string, string]>(['', '']);
+  const [slot, setSlot] = useState<0 | 1>(0);
+  const loaded = useRef('');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -142,10 +144,13 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // `scope` and `file` get a new identity on every parent render, so the effect must key on
+  // the string that actually changed — otherwise each streamed event refetched the document.
   useEffect(() => {
-    if (!file) return;
+    if (!file || loaded.current === key) return;
+    loaded.current = key;
     let disposed = false;
-    setDocument({ key, content: '', error: '', loading: true });
+    setDocument((previous) => ({ ...previous, key, error: '', loading: true }));
     setCopyError('');
     void (demo ? Promise.resolve(demoContents[active]) : api.artifact(scope, active))
       .then((text) => {
@@ -163,7 +168,8 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     return () => {
       disposed = true;
     };
-  }, [key, active, scope, demo, file]);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: `key` covers active/scope/mtime
+  }, [key, file]);
   function refresh() {
     setRevision((value) => value + 1);
     artifacts.refresh();
@@ -177,6 +183,14 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     : undefined;
   // The demo run has no delivered file; its page ships as a document of its own.
   const src = demo ? new URL('demo/page.html', window.location.href).href : delivered;
+
+  // Load the fresh delivery into the frame nobody is looking at.
+  useEffect(() => {
+    if (!ready || !src) return;
+    setSlots((current) =>
+      current[slot] === src ? current : slot === 0 ? [current[0], src] : [src, current[1]],
+    );
+  }, [ready, src, slot]);
 
   return (
     <aside
@@ -448,48 +462,39 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             className="relative shrink-0 overflow-hidden rounded-md bg-white ring-1 ring-black/10 shadow-[0_18px_60px_-24px_rgb(0_0_0/0.35)]"
             style={{ width: frameWidth * scale, height: frameHeight * scale }}
           >
-            {painted.src ? (
-              <iframe
-                key={painted.key}
-                ref={frame}
-                title={t('artifact.iframeTitle')}
-                sandbox="allow-scripts"
-                referrerPolicy="no-referrer"
-                src={painted.src}
-                style={{
-                  width: frameWidth,
-                  height: frameHeight,
-                  transform: `scale(${scale})`,
-                  transformOrigin: 'top left',
-                }}
-              />
-            ) : null}
-            {ready && src && painted.key !== key ? (
-              <iframe
-                key={key}
-                title={t('artifact.iframeTitle')}
-                tabIndex={-1}
-                aria-hidden
-                sandbox="allow-scripts"
-                referrerPolicy="no-referrer"
-                src={src}
-                onLoad={() => {
-                  setPainted({ key, src });
-                  configureFeedback();
-                }}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  width: frameWidth,
-                  height: frameHeight,
-                  transform: `scale(${scale})`,
-                  transformOrigin: 'top left',
-                  opacity: 0,
-                  pointerEvents: 'none',
-                }}
-              />
-            ) : null}
+            {[0, 1].map((index) =>
+              slots[index] ? (
+                <iframe
+                  key={index}
+                  ref={index === slot ? frame : undefined}
+                  title={t('artifact.iframeTitle')}
+                  sandbox="allow-scripts"
+                  referrerPolicy="no-referrer"
+                  src={slots[index]}
+                  tabIndex={index === slot ? undefined : -1}
+                  aria-hidden={index !== slot}
+                  onLoad={
+                    index === slot
+                      ? () => configureFeedback()
+                      : () => {
+                          setSlot(index as 0 | 1);
+                          configureFeedback();
+                        }
+                  }
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    width: frameWidth,
+                    height: frameHeight,
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                    opacity: index === slot ? 1 : 0,
+                    pointerEvents: index === slot ? undefined : 'none',
+                  }}
+                />
+              ) : null,
+            )}
             {target && commenting && feedbackSource ? (
               <FeedbackComment
                 key={`${key}/${target.path}`}
