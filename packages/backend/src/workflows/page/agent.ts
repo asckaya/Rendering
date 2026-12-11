@@ -3,10 +3,9 @@ import type {
 	AgentRuntime,
 } from "../../core/agents/agent-runtime.ts";
 import {
-	type Answers,
+	type Ask,
 	parseQuestionForm,
 	QUESTION_GUIDANCE,
-	type QuestionForm,
 	renderAnswers,
 } from "../../core/run/questions.ts";
 
@@ -49,8 +48,7 @@ export async function consume(
 	return trimmed;
 }
 
-/** Ask the person running the task; undefined means nobody is listening or they cancelled. */
-export type Ask = (form: QuestionForm) => Promise<Answers | undefined>;
+export type { Ask };
 
 export interface AgentReply {
 	readonly text: string;
@@ -74,6 +72,7 @@ export async function consult(
 ): Promise<AgentReply> {
 	const clarifiedRequest = {
 		...request,
+		...(ask === undefined ? {} : { ask }),
 		prompt: [request.prompt, QUESTION_GUIDANCE].join("\n\n---\n\n"),
 	};
 	const first = await consume(runtime, clarifiedRequest, emit, signal, {
@@ -88,7 +87,7 @@ export async function consult(
 	const second = await consume(
 		runtime,
 		{
-			...request,
+			...clarifiedRequest,
 			prompt: [
 				clarifiedRequest.prompt,
 				`# 本轮补充回答（与此前需求一并执行）\n\n${rendered}`,

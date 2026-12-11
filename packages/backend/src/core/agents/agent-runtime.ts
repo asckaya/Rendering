@@ -5,6 +5,8 @@
  * swapping the harness today or tomorrow leaves orchestration untouched.
  */
 
+import type { Ask } from "../run/questions.ts";
+
 export interface AgentRequest {
 	/** Role label, used for orchestration, logs and prompt assembly only — never for routing. */
 	readonly role: string;
@@ -23,6 +25,8 @@ export interface AgentRequest {
 	readonly mcp?: readonly string[];
 	/** Tool whitelist; empty follows the runtime default. */
 	readonly tools?: readonly string[];
+	/** Present when the caller can reach the person running the task; enables the ask tool. */
+	readonly ask?: Ask;
 	/** Design sources this expert may read; the runtime registers native function tools for them. */
 	readonly designTools?: readonly string[];
 	/** User-supplied design service URL, never a model-fillable tool argument. */

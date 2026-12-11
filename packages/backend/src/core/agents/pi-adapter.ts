@@ -12,6 +12,7 @@ import type {
 	AgentRequest,
 	AgentRuntime,
 } from "./agent-runtime.ts";
+import { createAskTool } from "./ask-tool.ts";
 import { selectMcpServers } from "./mcp-servers.ts";
 import { type ModelConfig, resolveModel } from "./model-registry.ts";
 import { workspaceSearchGuard } from "./workspace-search.ts";
@@ -101,13 +102,16 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				request.mcp === undefined || request.mcp.length === 0
 					? undefined
 					: await selectMcpServers(agentDir, request.mcp);
-			const customTools = createDesignTools({
-				ids: request.designTools ?? [],
-				agentDir,
-				...(request.designToolBaseUrls === undefined
-					? {}
-					: { baseUrls: request.designToolBaseUrls }),
-			});
+			const customTools = [
+				...createDesignTools({
+					ids: request.designTools ?? [],
+					agentDir,
+					...(request.designToolBaseUrls === undefined
+						? {}
+						: { baseUrls: request.designToolBaseUrls }),
+				}),
+				...(request.ask === undefined ? [] : [createAskTool(request.ask)]),
+			];
 			if (options.models !== undefined && options.models.length === 0)
 				throw new Error("没有配置可用模型");
 			const target =
