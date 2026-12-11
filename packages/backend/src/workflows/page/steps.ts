@@ -356,9 +356,6 @@ export function createPageSteps(deps: PageStepDeps) {
 			force: true,
 		});
 		return runBrowserChecks({
-			...(options.browserExecutable
-				? { browserExecutable: options.browserExecutable }
-				: {}),
 			root: workspace,
 			screenshotDir: join(workspace, "review", "screenshots"),
 			entry,

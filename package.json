@@ -30,7 +30,7 @@
     "skills:find": "DISABLE_TELEMETRY=1 pnpx skills find",
     "skills:add": "DISABLE_TELEMETRY=1 pnpx skills add",
     "skills:list": "DISABLE_TELEMETRY=1 pnpx skills list",
-    "setup:browser": "node scripts/setup-browser.ts"
+    "setup:browser": "npx --yes puppeteer browsers install chrome-headless-shell"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

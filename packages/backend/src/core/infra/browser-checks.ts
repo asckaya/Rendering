@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { basename, dirname, join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import axe from "axe-core";
 import { mimeOf } from "../../utils/mime.ts";
 import type { Tokens } from "../design/design-tokens.ts";
 import {
@@ -33,7 +33,6 @@ const WCAG_TARGET = 24;
 const WCAG_TARGET_TOUCH = 44;
 
 export interface BrowserCheckInput {
-	readonly browserExecutable?: string;
 	/** Static asset root (usually the project directory). */
 	readonly root: string;
 	readonly screenshotDir?: string;
@@ -141,12 +140,10 @@ export async function runBrowserChecks(
 						expression: "document.fonts.ready",
 						awaitPromise: true,
 					});
-					const screenshot = await session.send<{ data: string }>(
-						"Page.captureScreenshot",
-						{ format: "png", captureBeyondViewport: false },
-					);
-					if (typeof screenshot.data !== "string")
-						throw new Error("浏览器未返回截图");
+					const screenshot = await session.send("Page.captureScreenshot", {
+						format: "png",
+						captureBeyondViewport: false,
+					});
 					await writeFile(
 						join(input.screenshotDir, `${label}.png`),
 						Buffer.from(screenshot.data, "base64"),
@@ -366,7 +363,7 @@ export async function runBrowserChecks(
 				findings.push(...(await axeFindings(session, axeRule)));
 
 			return findings;
-		}, input.browserExecutable);
+		});
 	} catch (error) {
 		return [
 			{
@@ -812,20 +809,9 @@ async function axeFindings(
 	session: ChromeSession,
 	rule: ItRule,
 ): Promise<readonly Finding[]> {
-	const source = axeSource();
-	if (source === undefined)
-		return [
-			{
-				check: "浏览器 · 无障碍",
-				level: "warn",
-				message: "axe-core 没有加载成功，无障碍检查未执行",
-				evidence: "检查依赖 axe-core；缺失时不假装通过",
-			},
-		];
-
 	const tags = JSON.stringify(rule.tags ?? ["wcag2a", "wcag2aa"]);
 	const expression = `(async () => {
-    ${source}
+    ${axe.source}
     const results = await axe.run(document, { runOnly: { type: 'tag', values: ${tags} } });
     return results.violations.map((item) => ({
       id: item.id,
@@ -883,16 +869,6 @@ async function axeFindings(
 	}
 }
 
-function axeSource(): string | undefined {
-	try {
-		const require = createRequire(import.meta.url);
-		const axe = require("axe-core") as { source?: unknown };
-		return typeof axe.source === "string" ? axe.source : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
 function round1(value: number): number {
 	return Math.round(value * 10) / 10;
 }
@@ -913,15 +889,15 @@ async function evaluate<T>(
 	session: ChromeSession,
 	expression: string,
 ): Promise<T> {
-	const result = (await session.send("Runtime.evaluate", {
+	const result = await session.send("Runtime.evaluate", {
 		expression,
 		returnByValue: true,
 		awaitPromise: true,
-	})) as { result?: { value?: T }; exceptionDetails?: { text?: string } };
+	});
 
 	if (result.exceptionDetails)
 		throw new Error(result.exceptionDetails.text ?? "求值失败");
-	return result.result?.value as T;
+	return result.result.value as T;
 }
 
 async function serve(

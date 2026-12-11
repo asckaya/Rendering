@@ -17,8 +17,6 @@ interface SkillPolicy {
 }
 
 export interface RenderingConfig {
-	/** Runtime browser installation; discovered from the repository root, not task content. */
-	readonly browserExecutable?: string;
 	readonly thinkingLevel?: import("./expert-config.ts").ThinkLevel;
 	readonly tools?: readonly string[];
 	readonly skillRoots: readonly string[];

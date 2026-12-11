@@ -85,7 +85,7 @@ describe("browser adaptation checks", () => {
 		const byCheck = (name: string) =>
 			findings.filter((item) => item.check === name);
 		// An explicitly configured browser must actually run, not silently take the unavailable path.
-		if (process.env.CHROME_PATH)
+		if (process.env.PUPPETEER_EXECUTABLE_PATH)
 			expect(byCheck("浏览器 · 可打开")).toHaveLength(0);
 		// Chrome may be missing on CI runners; then the whole pass degrades to one honest warning.
 		if (byCheck("浏览器 · 可打开").length > 0) {

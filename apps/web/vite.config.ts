@@ -104,7 +104,6 @@ export default defineConfig({
     },
   },
   server: {
-    watch: { usePolling: true, interval: 300 },
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,

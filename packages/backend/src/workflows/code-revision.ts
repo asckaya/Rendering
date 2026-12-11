@@ -14,7 +14,6 @@ import { initialPageState, type PageState } from "./page/state.ts";
 
 /** A human-authored source revision: real checks and delivery, no model or expert claims. */
 function codeRevisionWorkflow(input: {
-	browserExecutable?: string;
 	parentRunId: string;
 	files: readonly Artifact[];
 	parentTokens: Uint8Array;
@@ -57,9 +56,6 @@ function codeRevisionWorkflow(input: {
 				async ({ state, workspace, signal }) => {
 					signal.throwIfAborted();
 					state.findings = await runBrowserChecks({
-						...(input.browserExecutable
-							? { browserExecutable: input.browserExecutable }
-							: {}),
 						root: workspace,
 						entry: state.previewEntry ?? "index.html",
 						primaryColor: tokens.color["brand-primary"] ?? "",
@@ -120,9 +116,6 @@ export const codeRevisionPlugin = defineWorkflowPlugin<PageState>({
 			throw new Error("代码修订工作流缺少上一版 tokens.json");
 		return codeRevisionWorkflow({
 			...context.revision,
-			...(context.config.browserExecutable
-				? { browserExecutable: context.config.browserExecutable }
-				: {}),
 			parentTokens: context.parentTokens,
 		});
 	},

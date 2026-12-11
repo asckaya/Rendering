@@ -19,9 +19,6 @@ export const pagePlugin = defineWorkflowPlugin<PageState>({
 				? {}
 				: { requestText: context.requestText }),
 			...(context.contracts ? { contracts: context.contracts } : {}),
-			...(config.browserExecutable
-				? { browserExecutable: config.browserExecutable }
-				: {}),
 			...(context.spec === undefined ? {} : { spec: context.spec }),
 			experts: context.experts,
 			skills: [...context.skills],

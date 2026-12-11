@@ -12,7 +12,7 @@ import type { ExpertConfig } from "./core/config/expert-config.ts";
 import { loadExpertProfiles } from "./core/config/expert-profile.ts";
 import { PRODUCT_DIRS } from "./core/config/product-dirs.ts";
 import type { RenderingConfig } from "./core/config/spec.ts";
-import { defaultBrowserConcurrency } from "./core/infra/browser-pool.ts";
+import { defaultBrowserConcurrency } from "./core/infra/cdp.ts";
 import { defaultRunConcurrency } from "./core/run/run-scheduler.ts";
 import { statePaths } from "./core/run/state-paths.ts";
 
@@ -91,13 +91,7 @@ export async function loadConfig(
 	const builtinSkills = join(options.root, PRODUCT_DIRS.builtinSkills);
 	if (!skillRoots.includes(builtinSkills)) skillRoots.unshift(builtinSkills);
 
-	const managedBrowser = join(options.root, ".rendering/browser/launch-chrome");
 	return {
-		...(process.env.CHROME_PATH
-			? { browserExecutable: process.env.CHROME_PATH }
-			: existsSync(managedBrowser)
-				? { browserExecutable: managedBrowser }
-				: {}),
 		skillRoots,
 		skillPolicy: resolved.skillPolicy,
 		outDir: absolute(base, options.outOverride ?? resolved.outDir),
