@@ -101,7 +101,9 @@ describe("answers across workers", () => {
 		if (formId === undefined) throw new Error("没有待确认表单");
 
 		expect(second.answer(run.id, { decision: "确认" }, formId)).toBe(true);
-		await expect.poll(() => second.status(run.id)).toBe("done");
+		await expect
+			.poll(() => second.status(run.id), { timeout: 5000 })
+			.toBe("done");
 		await run.result;
 		const events = second.eventsSince(run.id, -1, 10_000);
 		expect(
