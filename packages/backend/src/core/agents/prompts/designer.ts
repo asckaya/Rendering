@@ -81,8 +81,7 @@ export interface DesignerPromptInput {
 /**
  * Assemble the full prompt.
  *
- * Wording of `notes` matters: they are **suggestions**, not a spec. The earlier version said
- * "apply each item, do not restructure", which turned advice into a rigid template and made pages stiff.
+ * `notes` are suggestions, not a spec: applying every item as a requirement makes pages rigid.
  */
 export function composeDesignerPrompt(input: DesignerPromptInput): string {
 	const sections = [stableDesignerPrefix()];

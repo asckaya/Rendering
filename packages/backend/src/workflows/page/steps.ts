@@ -530,8 +530,7 @@ export function createPageSteps(deps: PageStepDeps) {
 		step("assemble", "装配规则", async ({ state, workspace }) => {
 			// Brand values from the design-system package are defaults; an explicit theme or
 			// imported design source still wins. Without this the delivery tokens disagree with
-			// the DESIGN.md the experts were told to follow (a real e2e run flagged 12px cards
-			// as off-token while the brand doc asks for 12–16px).
+			// the DESIGN.md the experts follow.
 			const designSystem = await designSystemOf();
 			if (designSystem !== undefined)
 				tokens = mergeDesignTokens(tokens, designSystem);
@@ -562,7 +561,7 @@ export function createPageSteps(deps: PageStepDeps) {
 			state.effectiveTokens = tokens;
 		}),
 
-		// Create the ledger: original request, plan, task table and collaboration record.
+		// Restore the previously confirmed version before this round rebuilds the ledger.
 		...(options.spec?.steps.some((item) => item.id === "baseline")
 			? [
 					step<PageState>("baseline", "恢复已确认的上一版", async (ctx) => {

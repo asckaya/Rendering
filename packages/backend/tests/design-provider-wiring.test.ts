@@ -14,13 +14,8 @@ import { workspaceRoot } from "../src/workspace-root.ts";
 import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 /**
- * Design sources are really wired.
- *
- * A local HTTP server imitates the Figma REST API so the workflow walks
- * configuration → provider → design source, and confirms:
- * 1. a design source stops experts being asked to design;
- * 2. the token is added to request headers by the provider;
- * 3. returned colours become tokens.
+ * A local HTTP server imitates the Figma REST API, so the workflow walks configuration → provider →
+ * design source: experts stop designing, the token reaches request headers, colours become tokens.
  */
 const ROOT = workspaceRoot();
 
@@ -43,7 +38,7 @@ function countingRuntime(): { runtime: AgentRuntime; calls: string[] } {
 }
 
 describe("design source wiring", () => {
-	it("Figma configuration applies and design experts are no longer called", async () => {
+	it("Figma configuration stops design experts from being called", async () => {
 		let seenHeader: string | undefined;
 		const server: Server = createServer((request, response) => {
 			seenHeader = request.headers["x-figma-token"] as string | undefined;

@@ -11,7 +11,7 @@ pnpm start                       # node packages/backend/src/modes/http/main.ts
 
 开发时用 `pnpm dev` 同时起后端和 Vite；需要分开时用 `pnpm dev:server` 和 `pnpm dev:web`。
 
-| 关注点 | 现在的行为 |
+| 关注点 | 行为 |
 | --- | --- |
 | 监听地址 | 默认 `127.0.0.1`；对外时设 `RENDERING_ADMIN_TOKEN` 并用反向代理终止 TLS |
 | 鉴权 | 每个请求都要 `Authorization: Bearer <token>`（`/health` 除外）；token 只存 SHA-256 哈希 |
@@ -38,7 +38,7 @@ sudo apt-get install --yes --no-install-recommends poppler-utils
 pdftotext -v
 ```
 
-其他系统同样需要安装 Poppler 并将 `pdftotext` 放入服务进程的 `PATH`。GitHub CI 在运行质量检查前安装此系统依赖；测试使用真实 PDF 解析，不跳过该检查。扫描件尚不支持 OCR。
+其他系统同样需要安装 Poppler 并将 `pdftotext` 放入服务进程的 `PATH`。扫描件尚不支持 OCR。
 
 ## 浏览器
 
@@ -50,11 +50,7 @@ pnpm setup:browser          # npx puppeteer browsers install chrome-headless-she
 
 用别处的二进制时设 `PUPPETEER_EXECUTABLE_PATH`；缓存里没有 shell 时检查会直接说明，而不是悄悄改用别的浏览器。
 
-实测同一台机器、同一份浏览器检查：完整 Chrome 约占 893 MB RSS、测试 15.0 s；headless shell 约占 272 MB RSS、测试 3.1 s。折叠屏、横竖屏、截图与 axe 检查都仍由同一套 CDP 代码完成。
-
-服务默认使用无头 shell 后，本仓库实测：常驻进程从 7 个、545 MB 降到 2 个、85 MB；只做导航加截图的一次检查从 225 ms 降到 95 ms；含 7 个设备配置、横竖屏、样式审计与截图的完整检查从约 1050 ms 降到约 990 ms（结论一致：12 条发现、1 条 fail）。
-
-服务进程只保留一个浏览器：`puppeteer-core` 通过 `--remote-debugging-pipe` 连接，每次检查新建一个独立的 browser context（cookie、存储、缓存不跨检查），空闲 5 分钟后退出。进程启动、profile 初始化和首帧的代价只付一次，之后一次检查约 0.12 s 的浏览器开销。
+进程只保留一个浏览器：`puppeteer-core` 通过 `--remote-debugging-pipe` 连接，每次检查新建独立的 browser context（cookie、存储、缓存不跨检查），空闲 5 分钟后退出。折叠屏、横竖屏、截图与 axe 检查共用同一套 CDP 代码。
 
 ## 环境变量
 
@@ -78,9 +74,9 @@ pnpm setup:browser          # npx puppeteer browsers install chrome-headless-she
 - 取消写入 `cancel_requested`，持有租约的 worker 在下一次心跳看到后中止。
 - `GET /runs/:id/events` 从数据库回放，因此 SSE 断线重连可以落到任意 worker。
 
-## 还缺的一件事
+## 已知缺口
 
-**文件导入**：设计令牌与技能目录现在要求后端可读的本地路径。浏览器只能上传内容，需要 `POST /import/tokens` 之类的端点接收内容、由后端落盘并返回相对路径。
+设计令牌与技能目录要求后端可读的本地路径；浏览器只能上传内容，需要 `POST /import/tokens` 一类端点接收内容、落盘并返回相对路径。
 
 ## 进程托管
 

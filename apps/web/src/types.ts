@@ -28,6 +28,8 @@ export type StreamEvent =
 export interface RunView {
   record: RunRecord;
   events: RenderingEvent[];
+  /** Store position of the last event in `events`; the next poll continues after it. */
+  cursor: number;
   conversation?: {
     parentRunId?: string;
     task?: TaskOptions;

@@ -19,9 +19,7 @@ export function issueToken(workspaceRoot: string): string {
 	try {
 		const existing = readFileSync(path, "utf8").trim();
 		if (existing.length >= 24) return existing;
-	} catch {
-		// Generate when missing.
-	}
+	} catch {}
 
 	const token = randomBytes(24).toString("base64url");
 	mkdirSync(dirname(path), { recursive: true });

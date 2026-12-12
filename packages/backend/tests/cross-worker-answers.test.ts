@@ -9,9 +9,8 @@ import { createRendering } from "../src/services/rendering-service.ts";
 import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 /**
- * Two workers on one database: the second gets a different worker id, so it never reclaims the
- * first worker's lease. Answers must cross the process boundary as events, because the pending
- * question lives in the owning worker's memory.
+ * Two workers on one database: the second gets a different worker id and never reclaims the first
+ * worker's lease. Answers must cross the process boundary as events.
  */
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {

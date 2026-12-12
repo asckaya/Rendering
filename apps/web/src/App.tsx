@@ -492,7 +492,7 @@ export function App() {
   return (
     <div
       className={cn(
-        'app-shell relative grid h-dvh min-h-[520px] grid-rows-[minmax(0,1fr)] overflow-clip bg-canvas text-foreground',
+        'app-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] overflow-clip bg-canvas text-foreground',
         navigationVisible ? 'grid-cols-[248px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]',
         compactNavigation && 'max-[1199px]:grid-cols-[minmax(0,1fr)]',
       )}

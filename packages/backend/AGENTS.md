@@ -13,7 +13,7 @@ This file lives in `packages/backend/` and adds domain, service and HTTP rules t
 
 - The HTTP entry composes the same services. Shared resource roots are injected once from the entry; configuration, skills, workflows and run directories are never guessed from package depth.
 - The backend never depends on `apps/web`. Cross-package access goes through explicit exports and public contracts, not long `../../../src` chains.
-- `src/contracts.ts` is type-checked as part of the web build, so everything it reaches must stay dependency-light: browser-facing DTOs live in `src/services/*-types.ts` or light `src/core/` modules, and the services implement those shapes. Never derive a public type as `ReturnType<typeof createService>` or `Awaited<ReturnType<...["method"]>>` — that pulls the whole implementation graph (model SDKs, browser pool, `jira.js`) into the client type check and was measured at 6742 files / 1.2 GB for a browser build.
+- `src/contracts.ts` is type-checked as part of the web build, so everything it reaches must stay dependency-light: browser-facing DTOs live in `src/services/*-types.ts` or light `src/core/` modules, and the services implement those shapes. Never derive a public type as `ReturnType<typeof createService>` or `Awaited<ReturnType<...["method"]>>` — that pulls the whole implementation graph (model SDKs, browser pool, `jira.js`) into the client type check.
 - Every state has one owner. Persisted records, the active-run table and events are reconciled in services; clients and the HTTP adapter do not each infer the terminal state.
 - Multi-agent, configurable experts are not optional. Workflows may be fixed, dynamic, parallel, conditionally skipped or repairing; step counts are not a domain invariant.
 
@@ -24,7 +24,7 @@ This file lives in `packages/backend/` and adds domain, service and HTTP rules t
 - Errors carry a stable code and an understandable message, plus cause, fields or retry hints where useful. Cancellation, timeouts, configuration errors, external failures and storage failures are handled separately, not by matching strings.
 - `catch` only adds context, cleans up, maps explicitly or implements a real recovery path. Never swallow, return success placeholders, silently fall back to mocks or record a missing result as complete.
 - Retries need explicit eligibility, attempt counts, cancellation and idempotency boundaries. Logic errors, invalid configuration, stale references and deterministic check failures fail immediately.
-- Use currently maintained Node/SDK APIs and strict TypeScript, checking the installed version's real types, docs and runtime constraints. No compatibility structures for old Node, old packages or the retired `workbench` name.
+- Use currently maintained Node/SDK APIs and strict TypeScript, checking the installed version's real types, docs and runtime constraints. No compatibility structures for old Node or old packages.
 - No `any`, double assertions or wide types pushing boundary validation onto callers. Whole refactors are welcome when they remove duplicated rules; do not pre-build plugin frameworks for hypothetical futures.
 
 ## Runs, events and questions

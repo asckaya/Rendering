@@ -21,7 +21,6 @@ import {
 } from "../core/run/event-bus.ts";
 import {
 	listProjectDirs,
-	migrateProjects,
 	openProject,
 	readProjectManifest,
 	slugify,
@@ -63,7 +62,6 @@ import {
 } from "./conversation-memory.ts";
 import { resetWorkspace } from "./run-delivery.ts";
 import {
-	importJournals,
 	type RunJournal,
 	readJournal,
 	resumeConfig,
@@ -128,13 +126,16 @@ export interface Rendering {
 	): readonly StoredEvent[];
 	/** Cheap status read for a polling client. */
 	status(id: string, userId?: string): RunRecord["status"] | undefined;
+	/** A full load starts at `afterSeq = -1`; a poll passes the previous `cursor`. */
 	load(
 		id: string,
 		userId?: string,
+		afterSeq?: number,
 	): Promise<
 		| {
 				record: RunRecord;
 				events: RenderingEvent[];
+				cursor: number;
 				conversation?: {
 					parentRunId?: string;
 					task?: TaskOptions;
@@ -238,12 +239,6 @@ export async function createRendering(input: {
 	const workers = Math.max(1, Number(process.env.RENDERING_WORKERS) || 1);
 	limitBrowsers(Math.max(1, Math.ceil(config.browserConcurrency / workers)));
 	const scheduler = createRunScheduler(config.maxConcurrentRuns);
-	// Legacy project directories lived directly under the workspace root; users get their own subtree.
-	const moved = await migrateProjects(config.workspaceRoot);
-	if (moved > 0)
-		logger.info("projects moved under the default user", { count: moved });
-	// Journals written by older builds live next to the run; the row is the single store now.
-	await importJournals(config.rootDir, store);
 
 	// Pending questions live here: the workflow waits, the HTTP side answers.
 	const questions = createQuestionDesk({ store });
@@ -782,9 +777,7 @@ export async function createRendering(input: {
 
 	/** The thread root is the first turn's run id; a standalone run is its own thread. */
 	const threadRootOf = (record: RunRecord): string => {
-		const memory = store
-			.events(record.id, 10)
-			.find((event) => event.type === "run:memory");
+		const memory = store.memories([record.id]).get(record.id);
 		return memory?.type === "run:memory" && memory.turns[0]
 			? memory.turns[0].id
 			: (record.threadId ?? record.id);
@@ -792,10 +785,10 @@ export async function createRendering(input: {
 
 	/** Attach the derived thread identity and its saved title/pin to history rows. */
 	const enrichThreads = (records: readonly RunRecord[]): RunRecord[] => {
+		// One query for the whole page instead of ten events per row.
+		const memories = store.memories(records.map((record) => record.id));
 		const normalized = records.map((record) => {
-			const memory = store
-				.events(record.id, 10)
-				.find((event) => event.type === "run:memory");
+			const memory = memories.get(record.id);
 			return memory?.type === "run:memory" && memory.turns[0]
 				? {
 						...record,
@@ -1113,9 +1106,14 @@ export async function createRendering(input: {
 				: undefined;
 		},
 
-		async load(id, userId) {
+		async load(id, userId, afterSeq = -1) {
 			const record = store.get(id);
 			if (!record || !ownedBy(record, userId)) return undefined;
+			const page = store.eventsSince(id, afterSeq, 100000);
+			const events = page.map((entry) => entry.event);
+			const cursor = page.at(-1)?.seq ?? afterSeq;
+			// A poll already holds the thread identity; only a full load rebuilds the conversation.
+			if (afterSeq >= 0) return { record, events, cursor };
 			const conversation = await conversationView(current.config.rootDir, id);
 			const threaded =
 				conversation?.turns[0] === undefined
@@ -1127,7 +1125,8 @@ export async function createRendering(input: {
 						};
 			return {
 				record: enrichThreads([threaded])[0] ?? threaded,
-				events: [...store.events(id, 100000)],
+				events,
+				cursor,
 				...(conversation ? { conversation } : {}),
 			};
 		},

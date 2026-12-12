@@ -10,10 +10,9 @@ import { runBrowserChecks } from "../src/core/infra/browser-checks.ts";
 import { closeBrowsers } from "../src/core/infra/cdp.ts";
 
 /**
- * Real Chrome over CDP.
- *
- * The point is the parts a string check cannot see: overflow at a foldable width, a gradient that
- * only exists in computed style, a rotation that breaks the layout. Skipped when Chrome is absent.
+ * Real Chrome over CDP, covering what a string check cannot see: overflow at a foldable width,
+ * a gradient that exists only in computed style, a rotation that breaks the layout. Skipped when
+ * Chrome is absent.
  */
 const PAGE = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">

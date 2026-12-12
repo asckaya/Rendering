@@ -5,6 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { ExpertProfileError } from "../../core/config/expert-profile.ts";
 import { taskOptionsSchema } from "../../core/config/task-options.ts";
@@ -135,6 +136,9 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 		}
 	});
 
+	// Transcripts are large JSON; event streams stay uncompressed so frames flush as they arrive.
+	// Previews answer before this point: their public headers stay exactly as issued.
+	app.use("*", compress());
 	app.use("*", cors);
 	app.use("*", async (c, next) => {
 		if (c.req.method === "OPTIONS") return c.body(null, 204);
@@ -201,7 +205,7 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 		const user = c.get("user");
 		try {
 			const id = c.req.param("id");
-			if (!(await rendering.load(id, user.id)))
+			if (rendering.status(id, user.id) === undefined)
 				return send(c, 404, { error: "not found" });
 			const manifest = await rendering.artifacts.runManifest(id);
 			return send(c, 200, {
@@ -226,7 +230,7 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 		const user = c.get("user");
 		try {
 			const id = c.req.param("id");
-			if (!(await rendering.load(id, user.id)))
+			if (rendering.status(id, user.id) === undefined)
 				return send(c, 404, { error: "not found" });
 			const name = c.req.param("name");
 			return sendFile(c, name, await rendering.artifacts.readRun(id, name));
@@ -697,7 +701,7 @@ function registerRunsRoutes(app: Hono<HttpEnv>, rendering: Rendering): void {
 	app.post("/runs/:id/remove-execution-limits", async (c) => {
 		try {
 			const id = c.req.param("id");
-			if (!(await rendering.load(id, c.get("user").id)))
+			if (rendering.status(id, c.get("user").id) === undefined)
 				throw new Error("任务不存在");
 			await rendering.removeExecutionLimits(id);
 			return send(c, 200, { ok: true });
@@ -710,7 +714,7 @@ function registerRunsRoutes(app: Hono<HttpEnv>, rendering: Rendering): void {
 	app.post("/runs/:id/answers", jsonBodyLimit(), async (c) => {
 		const user = c.get("user");
 		const runId = c.req.param("id");
-		if (!(await rendering.load(runId, user.id)))
+		if (rendering.status(runId, user.id) === undefined)
 			return send(c, 404, { error: "not found" });
 		const body = await readJson(c);
 		const answers = body.answers;
@@ -789,7 +793,13 @@ function registerRunsRoutes(app: Hono<HttpEnv>, rendering: Rendering): void {
 	});
 
 	app.get("/runs/:id", async (c) => {
-		const found = await rendering.load(c.req.param("id"), c.get("user").id);
+		// `after` turns this into a poll: only events past the caller's cursor come back.
+		const after = Number(c.req.query("after") ?? -1);
+		const found = await rendering.load(
+			c.req.param("id"),
+			c.get("user").id,
+			Number.isFinite(after) ? Math.max(-1, Math.floor(after)) : -1,
+		);
 		return found ? send(c, 200, found) : send(c, 404, { error: "not found" });
 	});
 }

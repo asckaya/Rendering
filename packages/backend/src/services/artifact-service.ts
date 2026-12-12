@@ -356,7 +356,7 @@ export function createArtifactService(
 			);
 		return data;
 	}
-	/** Each user owns a workspace subtree; the default user keeps the legacy location's projects. */
+	/** Each user owns a workspace subtree. */
 	function projectRoot(project: string, userId = "default") {
 		if (!/^[\p{Letter}\p{Number}_-]+$/u.test(project))
 			throw new ArtifactAccessError("项目名称不合法", 400, "INVALID_PROJECT");

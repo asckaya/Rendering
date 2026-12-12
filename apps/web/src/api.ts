@@ -161,7 +161,10 @@ export const api = {
     request<{ runs: number }>(`/threads/${encodeURIComponent(id)}`, undefined, undefined, 'DELETE'),
   resume: (id: string) => request<{ id: string }>(`/runs/${encodeURIComponent(id)}/resume`, {}),
   cancel: (id: string) => request(`/runs/${encodeURIComponent(id)}/cancel`, {}),
-  run: (id: string) => request<RunView>(`/runs/${encodeURIComponent(id)}`),
+  run: (id: string, after?: number) =>
+    request<RunView>(
+      `/runs/${encodeURIComponent(id)}${after === undefined ? '' : `?after=${after}`}`,
+    ),
   artifacts: (scope: ArtifactScope) =>
     request<ArtifactManifest>(`/${scope.type}/${encodeURIComponent(scope.id)}/artifacts`),
   artifact: (scope: ArtifactScope, name: string) =>
@@ -233,8 +236,8 @@ export async function stream(
   try {
     await readEvents(response.body, events);
   } catch (error) {
-    // A dropped connection is resumable once the service named the run; before that the caller
-    // keeps the failure it reports today.
+    // A dropped connection is resumable once the service named the run; before that the error
+    // is the real failure.
     if (signal.aborted || runId === undefined || delivered) throw error;
   }
   // The run delivered its result or the person stopped it: nothing is left to replay.

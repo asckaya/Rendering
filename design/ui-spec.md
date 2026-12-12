@@ -6,11 +6,11 @@ This spec covers the Rendering application only: window, navigation, home, conve
 
 ## 1. Direction: a studio for the work
 
-Home helps start a design; the run view explains collaboration and receives answers; the delivery area lets people inspect the result, check evidence and leave targeted comments. The layout moves from “chat plus a file panel” to “artifact and collaboration in one studio”.
+Home helps start a design; the run view explains collaboration and receives answers; the delivery area lets people inspect the result, check evidence and leave targeted comments. Artifact and collaboration share one studio.
 
 Light theme uses a near-white canvas, a slightly cooler grey navigation column and near-black text. Dark theme uses a near-black canvas with three clearly separated charcoal layers. Primary actions use black-and-white contrast; brand periwinkle blue (#5668E8 in the mark, `--accent` for interaction) is reserved for the mark, selection, focus and links. **No liquid glass, refraction, backdrop blur or coloured ambient gradients.**
 
-The client is styled with **Tailwind CSS v4 utilities over CSS-first tokens** plus **HeroUI v3** primitives (React Aria based) for interactive controls: buttons, fields, menus, popovers, tooltips, switches and checkboxes. HeroUI supplies behaviour and accessible state; every surface, spacing and typographic decision stays bespoke so the workbench does not read as a component-library demo. One styling system only: a screen never mixes legacy stylesheet classes with the new tokens, and components never hard-code a colour, radius or duration.
+The client is styled with **Tailwind CSS v4 utilities over CSS-first tokens** plus **HeroUI v3** primitives (React Aria based) for interactive controls: buttons, fields, menus, popovers, tooltips, switches and checkboxes. HeroUI supplies behaviour and accessible state; every surface, spacing and typographic decision stays bespoke so the workbench does not read as a component-library demo. One styling system only: components never hard-code a colour, radius or duration.
 
 The signature experience is inspectable, addressable delivery: the user knows which round they are looking at, which checks need confirmation, and can point at a region of the artifact to request a local change. Without service evidence there is no score, fixed stage count or success state.
 
@@ -19,14 +19,12 @@ The signature experience is inspectable, addressable delivery: the user knows wh
 | Area | Decision |
 | --- | --- |
 | Navigation | 240px in wide windows; brand, primary action, history and settings have distinct roles; history scrolls on its own |
-| Window toolbar | 48px target, respects the native traffic-light safe area; project, task, search and view toggles in one row |
+| Application header | 48px target; project, task, search and view toggles in one row |
 | Main content | Continuous with the toolbar: no thick top band, no extra top whitespace, no rounded outer shell |
 | Conversation | Reading width capped at 760px; keeps its measure in split view; divider is draggable |
 | Artifact column | About 50% by default, bounded by actual space; file tabs (48px) and view toolbar (36px) stay inside the column |
 | Home | Core width 840px including padding on one axis; short windows scroll naturally |
 | Dialogs | Settings capped at 860×650px; title, categories and footer stay visible, body scrolls |
-
-Traffic lights occupy roughly 88×48px in the top-left; no web controls go there. While an overlay is open the drag region behind it must not capture the pointer. Window defaults and restore behaviour stay in the main process.
 
 Below 1200px application width the navigation becomes a drawer. When the workspace container is at most 960px the client switches between conversation and preview instead of squeezing both. Below 680px settings categories turn into a horizontal row. At 640×520px the primary input, save, close and back controls remain reachable.
 
@@ -65,7 +63,7 @@ Narrow windows change layout; they never scale the whole application down. Impor
 
 Successful, waiting and failed states always pair their semantic colour with text or an icon; colour is never the only carrier. The active theme is one attribute on `<html>` (`data-theme="light|dark"`), so CSS, native form controls and the artifact iframe agree.
 
-Brand blue comes from the existing assets. Success, waiting and failure use the existing semantic colours and always pair with text or an icon.
+Success, waiting and failure use the existing semantic colours and always pair with text or an icon.
 
 | Token | Value | Use |
 | --- | --- | --- |

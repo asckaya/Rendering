@@ -29,7 +29,7 @@ const RULES: readonly RuleLayer[] = [
 	{ id: "policy", priority: 100, values: {}, forbid: ["raw-hex"] },
 ];
 
-/** Copy long enough to pass the "页面有实质内容" gate; the case under test is something else. */
+/** Copy long enough to pass the "页面有实质内容" gate. */
 const COPY =
 	"中国东方航空让旅程更从容，380 条航线覆盖 18 个国家和地区，东方万里行会员都能在线办理值机、选座与升舱。" +
 	"热门航线有上海到北京每天 32 班，上海到香港每天 18 班，昆明到上海每天 12 班，客服电话 95530 全天在线。" +
@@ -377,7 +377,7 @@ describe("pageWorkflow", () => {
 					router: "page",
 					ux: "# 结构\n首屏。",
 					ui: "# 视觉\n主色。",
-					// A silent implementation expert that writes no file now fails, so give it a real fragment
+					// A silent implementation expert that writes no file fails, so give it a real fragment
 					"page-designer": `${COPY}<section class="hero"><h1>x</h1></section>`,
 				}),
 				rules: RULES,

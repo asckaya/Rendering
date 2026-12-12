@@ -11,7 +11,7 @@ afterEach(async () => {
 	for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
-/** The runs table as an older build wrote it, without run ownership columns. */
+/** Runs table without the ownership columns. */
 const LEGACY = `
 CREATE TABLE runs (
   id          TEXT PRIMARY KEY,
@@ -42,8 +42,7 @@ describe("schema", () => {
 		legacy.exec(LEGACY);
 		legacy.close();
 
-		// No upgrade path: the schema's own index over `user_id` fails on the old table, so the
-		// operator sees the incompatibility immediately rather than a half-migrated file.
+		// No upgrade path: the schema's index over `user_id` fails on the old table.
 		expect(() => openDatabase(path)).toThrowError(/no such column/i);
 	});
 

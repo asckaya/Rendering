@@ -7,10 +7,9 @@ import type { Answers, QuestionForm } from "../src/core/run/questions.ts";
 import { serve } from "../src/modes/http/index.ts";
 
 /**
- * End-to-end over HTTP with two servers sharing one database, the shape `--workers 2` runs.
- * Everything below crosses the process boundary through the transport, the service, SQLite and
- * back out through SSE: the pending question lives in the owning worker's memory, so an answer
- * posted to the other worker only works because it is persisted as an event.
+ * End-to-end over HTTP with two servers sharing one database, the shape `--workers 2` runs. The
+ * pending question lives in the owning worker's memory, so an answer posted to the other worker
+ * only works because it is persisted as an event.
  */
 const control = vi.hoisted(() => ({
 	form: undefined as QuestionForm | undefined,

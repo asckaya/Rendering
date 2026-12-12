@@ -90,9 +90,14 @@ export function pageWorkflow(
 		const all = await loadTemplates(templateRoot);
 		return pickTemplate(all, input);
 	};
+	const configured = new Map(
+		options.spec?.steps.map((step) => [step.id, step]) ?? [],
+	);
+	const order = new Map(
+		options.spec?.steps.map((step, index) => [step.id, index]) ?? [],
+	);
 	const enabled = (id: string) =>
-		options.spec === undefined ||
-		options.spec.steps.some((item) => item.id === id && item.enabled);
+		options.spec === undefined || configured.get(id)?.enabled === true;
 
 	// A team without a structure or visual expert must not be judged on their output: solo has
 	// one designer, so demanding ux/ui deliverables would warn on every single delivery.
@@ -104,8 +109,7 @@ export function pageWorkflow(
 		},
 		target.id !== "static-html",
 	).filter((check) => target.checks.includes(check.id));
-	const orderOf = (id: string) =>
-		options.spec?.steps.findIndex((item) => item.id === id) ?? 0;
+	const orderOf = (id: string) => order.get(id) ?? 0;
 	const wants = (state: PageState, stage: Stage) =>
 		wantsStage(state.route, stage);
 
@@ -261,118 +265,104 @@ export function pageWorkflow(
 			.sort((a, b) => orderOf(a.id) - orderOf(b.id))
 			// A routed request stops after the transfer note: every design step reports why it did not
 			// run instead of completing with an empty result.
-			.map((item) => ({
-				...item,
-				...(options.spec?.steps.find((configured) => configured.id === item.id)
-					?.dependsOn === undefined
-					? {}
-					: {
-							dependsOn:
-								options.spec.steps.find(
-									(configured) => configured.id === item.id,
-								)?.dependsOn ?? [],
-						}),
-				...(options.spec?.steps.find((configured) => configured.id === item.id)
-					?.budget === undefined
-					? {}
-					: {
-							budget:
-								options.spec.steps.find(
-									(configured) => configured.id === item.id,
-								)?.budget ?? {},
-						}),
-				inputs:
-					options.spec?.steps.find((configured) => configured.id === item.id)
-						?.read ?? [],
-				retrySafe:
-					options.spec?.steps.find((configured) => configured.id === item.id)
-						?.retrySafe ?? false,
-				resources:
-					options.spec?.steps.find((configured) => configured.id === item.id)
-						?.write ?? [],
-				when: (state: PageState) => {
-					if (!GATE_FREE.has(item.id) && state.handoff !== undefined)
-						return "需求已转人工处理";
-					const own = item.when?.(state);
-					if (own !== undefined) return own;
-					if (
-						options.spec?.engine === "langgraph" &&
-						options.feedback?.length &&
-						[
-							"discover",
-							"business",
-							"brand",
-							"ux",
-							"ui",
-							"implement",
-							"critique",
-						].includes(item.id)
-					)
-						return "局部批注修改：复用已有设计，直接返工受影响区块";
+			.map((item) => {
+				const config = configured.get(item.id);
+				return {
+					...item,
+					...(config?.dependsOn === undefined
+						? {}
+						: { dependsOn: config.dependsOn }),
+					...(config?.budget === undefined ? {} : { budget: config.budget }),
+					inputs: config?.read ?? [],
+					retrySafe: config?.retrySafe ?? false,
+					resources: config?.write ?? [],
+					when: (state: PageState) => {
+						if (!GATE_FREE.has(item.id) && state.handoff !== undefined)
+							return "需求已转人工处理";
+						const own = item.when?.(state);
+						if (own !== undefined) return own;
+						if (
+							options.spec?.engine === "langgraph" &&
+							options.feedback?.length &&
+							[
+								"discover",
+								"business",
+								"brand",
+								"ux",
+								"ui",
+								"implement",
+								"critique",
+							].includes(item.id)
+						)
+							return "局部批注修改：复用已有设计，直接返工受影响区块";
 
-					if (
-						["implement", "rework", "refine", "scaffold", "build"].includes(
-							item.id,
-						) &&
-						["inspect", "research"].includes(ctxMode(state))
-					)
-						return "本轮是只读任务，不修改页面";
-					if (
-						[
-							"business",
-							"brand",
-							"ux",
-							"ui",
-							"spec",
-							"compose",
-							"critique",
-						].includes(item.id) &&
-						["inspect", "research"].includes(ctxMode(state))
-					)
-						return "只读任务复用现有交付，不生成设计或页面";
-					if (
-						["verify", "verify-browser"].includes(item.id) &&
-						["inspect", "research"].includes(ctxMode(state)) &&
-						!state.html
-					)
-						return "本轮没有待测网页，只交付分析结果";
-					if (item.id === "baseline" && !options.continuationSource)
-						return "新会话没有上一版交付";
-					if (item.id === "rework" && !options.feedback?.length)
-						return "没有局部批注";
-					if (
-						ROUTED_STAGES.has(item.id) &&
-						!(
-							item.id === "review" &&
+						if (
+							["implement", "rework", "refine", "scaffold", "build"].includes(
+								item.id,
+							) &&
 							["inspect", "research"].includes(ctxMode(state))
-						) &&
-						!(item.id === "refine" && state.manualRepair) &&
-						!wants(state, item.id as Stage)
-					)
-						return "任务计划未选择此专家阶段";
-					return undefined;
-				},
-				run: (context) =>
-					item.run({
-						...context,
-						runtime: agents.runtime(
-							item.id,
-							context.runtime,
-							context.publish,
-							context.workspace,
-							designSystemOf,
-							() =>
-								renderRequirements(context.input, context.state.clarifications),
-						),
-					}),
-			})),
+						)
+							return "本轮是只读任务，不修改页面";
+						if (
+							[
+								"business",
+								"brand",
+								"ux",
+								"ui",
+								"spec",
+								"compose",
+								"critique",
+							].includes(item.id) &&
+							["inspect", "research"].includes(ctxMode(state))
+						)
+							return "只读任务复用现有交付，不生成设计或页面";
+						if (
+							["verify", "verify-browser"].includes(item.id) &&
+							["inspect", "research"].includes(ctxMode(state)) &&
+							!state.html
+						)
+							return "本轮没有待测网页，只交付分析结果";
+						if (item.id === "baseline" && !options.continuationSource)
+							return "新会话没有上一版交付";
+						if (item.id === "rework" && !options.feedback?.length)
+							return "没有局部批注";
+						if (
+							ROUTED_STAGES.has(item.id) &&
+							!(
+								item.id === "review" &&
+								["inspect", "research"].includes(ctxMode(state))
+							) &&
+							!(item.id === "refine" && state.manualRepair) &&
+							!wants(state, item.id as Stage)
+						)
+							return "任务计划未选择此专家阶段";
+						return undefined;
+					},
+					run: (context) =>
+						item.run({
+							...context,
+							runtime: agents.runtime(
+								item.id,
+								context.runtime,
+								context.publish,
+								context.workspace,
+								designSystemOf,
+								() =>
+									renderRequirements(
+										context.input,
+										context.state.clarifications,
+									),
+							),
+						}),
+				};
+			}),
 	});
 	if (options.spec !== undefined) {
 		const implemented = new Set(workflow.steps.map((item) => item.id));
-		for (const configured of options.spec.steps) {
-			if (configured.enabled && !implemented.has(configured.id))
+		for (const step of options.spec.steps) {
+			if (step.enabled && !implemented.has(step.id))
 				throw new Error(
-					`专家团「${options.spec.title}」的步骤「${configured.title}」尚未实现`,
+					`专家团「${options.spec.title}」的步骤「${step.title}」尚未实现`,
 				);
 		}
 	}

@@ -386,7 +386,7 @@ export function Conversation({
       >
         <div
           ref={content}
-          className="scene-enter mx-auto w-full max-w-[748px] px-8 pb-[calc(28px_+_var(--composer-dock,0px))] pt-7"
+          className="scene-enter mx-auto w-full max-w-[748px] px-4 pb-[calc(28px_+_var(--composer-dock,0px))] pt-7 sm:px-8"
         >
           {view.conversation?.turns
             .filter((turn) => turn.id !== record.id)

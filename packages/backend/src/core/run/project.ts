@@ -1,5 +1,4 @@
-import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isMissingPath } from "../../utils/errors.ts";
 
@@ -127,34 +126,4 @@ export async function listProjectDirs(
 		);
 	}
 	return projects;
-}
-
-/**
- * Move project directories created before per-user workspaces under `users/default/`.
- *
- * Called once at composition. Another worker may start at the same moment, so a directory
- * that disappeared mid-move (ENOENT) is already migrated, not a failure.
- */
-export async function migrateProjects(root: string): Promise<number> {
-	const entries = await readdir(root, { withFileTypes: true }).catch(
-		(error: unknown) => {
-			if (isMissingPath(error)) return [];
-			throw error;
-		},
-	);
-	const target = join(root, "users", "default");
-	let moved = 0;
-	for (const entry of entries) {
-		if (!entry.isDirectory() || entry.name === "users") continue;
-		const to = join(target, entry.name);
-		if (existsSync(to)) continue;
-		await mkdir(target, { recursive: true });
-		try {
-			await rename(join(root, entry.name), to);
-			moved += 1;
-		} catch (error) {
-			if (!isMissingPath(error)) throw error;
-		}
-	}
-	return moved;
 }

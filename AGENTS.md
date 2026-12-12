@@ -27,7 +27,7 @@ Rendering is a multi-expert AI design workbench: request → experts and skills 
 1. State the normal contract first: inputs, state owner, invariants, which layer raises errors. Find the root cause before choosing the edit.
 2. Internal states that cannot legitimately occur get fixed at the upstream contract, data source or redundant branch — not with fallbacks, repeated null checks, auto-retries or spare data sources.
 3. Never fake success, swallow errors, or pass off demo data, stale caches or the project-latest files as the current real result. Cancellation, empty states, accessibility adaptations and explicit user choices need real semantics.
-4. Full refactors are fine when they reduce duplication or clarify ownership. Delete dead code and obsolete names; no alias layers for internal old architecture, the `workbench` name or uncommitted compatibility.
+4. Full refactors are fine when they reduce duplication or clarify ownership. Delete dead code and obsolete names; no alias layers for internal old architecture or uncommitted compatibility.
 5. Target the Node version the server runs on and current Chromium browsers, with modern React/TypeScript. Prefer currently maintained official APIs; no legacy-browser polyfills, dual implementations or compatibility branches.
 6. Modernisation starts with fewer duplicated states, implicit rules and architectural forks — not with adding libraries or upgrading everything blindly. Check official docs and installed types before choosing an API or version.
 7. Types come from domain contracts; external input is validated at boundaries. No `any`, double assertions, `@ts-ignore` or broad catches to dodge a contract problem.

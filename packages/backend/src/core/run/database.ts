@@ -5,8 +5,8 @@ import { DatabaseSync } from "node:sqlite";
 /**
  * The one schema.
  *
- * Fresh databases get it here; an older file simply fails on the first query that expects a newer
- * column. There is no upgrade path to maintain, because the product has no released history to keep.
+ * Fresh databases create it here. An existing file with an older schema fails on the first query
+ * that expects a newer column; there is no upgrade path.
  */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS runs (

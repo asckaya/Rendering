@@ -108,6 +108,22 @@ describe("event replay", () => {
 	});
 });
 
+describe("thread memory", () => {
+	it("loads the first-run memory for a whole page in one map", () => {
+		const { runs } = store();
+		seed(runs, "run-1");
+		seed(runs, "run-2", "other");
+		runs.appendEvent("run-1", {
+			type: "run:memory",
+			task: {},
+			turns: [{ id: "run-1", input: "设计页面", answers: [] }],
+		});
+		const memories = runs.memories(["run-1", "run-2"]);
+		expect(memories.get("run-1")?.type).toBe("run:memory");
+		expect(memories.has("run-2")).toBe(false);
+	});
+});
+
 describe("users", () => {
 	it("stores only a token hash, resolves the token and honours disable", () => {
 		const { database } = store();

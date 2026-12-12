@@ -5,10 +5,8 @@ import { openDesignProvider } from "../src/core/design/integrations/opendesign.t
 import { penpotProvider } from "../src/core/design/integrations/penpot.ts";
 
 /**
- * Really run all three design sources: start a local HTTP server and walk the full fetch → parse path.
- *
- * fetch is not mocked here — the point is proving the network path works,
- * including method, auth header, timeout and error mapping.
+ * Fetch really crosses the network to a local server, covering method, auth header, timeout and
+ * error mapping.
  */
 
 interface Recorded {

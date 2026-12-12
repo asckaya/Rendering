@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stream } from '../src/api';
 
-/**
- * The run stream is the one write the client keeps open instead of awaiting, so it builds its own
- * request. It must still carry the token the server requires for writes.
- */
+/** The run stream builds its own request and must carry the write token. */
 describe('run stream request', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

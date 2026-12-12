@@ -578,9 +578,8 @@ describe("ontology-driven change assessment and atomic activation", () => {
 		for await (const _event of adapter.run({
 			role: "page-designer",
 			prompt: "生成查询页面",
-		})) {
-			/* consume */
-		}
+		}))
+			void _event;
 		expect(requests[0]).toContain("selectedDate");
 		expect(requests[0]).toContain("本轮冻结的规范契约");
 	});

@@ -14,10 +14,8 @@ export interface HttpEnv {
 }
 
 /**
- * CORS for the local service: only local origins are allowed.
- *
- * It used to be `*`, which let any web page read the original request from `GET /runs`,
- * download artifacts and POST /runs to burn model budget.
+ * CORS for the local service: only local origins are allowed. A wildcard would let any web
+ * page read runs, download artifacts and start runs on the user's budget.
  */
 const ALLOWED_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/u;
 
