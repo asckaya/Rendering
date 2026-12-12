@@ -12,12 +12,12 @@
 		"./preview-feedback": "./src/core/infra/preview-feedback.ts"
 	},
 	"scripts": {
+		"dev": "node --watch src/modes/http/main.ts --root ../.. --workers 1",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check --config-path biome.json .",
 		"lint:fix": "biome check --write --config-path biome.json .",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
 		"test:coverage": "vitest run --coverage"
 	},
 	"dependencies": {
