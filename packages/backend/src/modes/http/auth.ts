@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
 import type { User, UserStore } from "../../core/auth/users.ts";
 
@@ -38,9 +37,9 @@ export function readToken(workspaceRoot: string): string | undefined {
 }
 
 /** Read the token from `Authorization: Bearer`. */
-export function presentedToken(request: IncomingMessage): string | undefined {
-	const authorization = request.headers.authorization;
-	if (typeof authorization === "string") {
+export function presentedToken(request: Request): string | undefined {
+	const authorization = request.headers.get("authorization");
+	if (authorization !== null) {
 		const match = /^Bearer\s+(.+)$/iu.exec(authorization);
 		if (match?.[1]) return match[1].trim();
 	}
@@ -49,10 +48,7 @@ export function presentedToken(request: IncomingMessage): string | undefined {
 }
 
 /** Write check: a mismatched token gets 401 and tells the caller where to find it. */
-export function authorized(
-	request: IncomingMessage,
-	expected: string,
-): boolean {
+export function authorized(request: Request, expected: string): boolean {
 	const provided = presentedToken(request);
 	if (provided === undefined) return false;
 	// Reject differing lengths up front, since timingSafeEqual throws on them.
@@ -70,11 +66,11 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 export interface Auth {
 	readonly users: UserStore;
-	authenticate(request: IncomingMessage): User | undefined;
+	authenticate(request: Request): User | undefined;
 	/** Global settings, catalogs and user management are admin work. */
-	isAdmin(request: IncomingMessage): boolean;
+	isAdmin(request: Request, remoteAddress: string | null): boolean;
 	/** Local browser bootstrap: loopback callers get the workspace token when no admin token is configured. */
-	bootstrapToken(request: IncomingMessage): string | undefined;
+	bootstrapToken(remoteAddress: string | null): string | undefined;
 }
 
 /**
@@ -97,18 +93,19 @@ export function createAuth(input: {
 			const token = presentedToken(request);
 			return token === undefined ? undefined : input.users.byToken(token);
 		},
-		isAdmin(request) {
-			return remoteAdmin ? authorized(request, adminToken) : loopback(request);
+		isAdmin(request, remoteAddress) {
+			return remoteAdmin
+				? authorized(request, adminToken)
+				: loopback(remoteAddress);
 		},
-		bootstrapToken(request) {
-			if (remoteAdmin || !loopback(request)) return undefined;
+		bootstrapToken(remoteAddress) {
+			if (remoteAdmin || !loopback(remoteAddress)) return undefined;
 			return readToken(input.workspaceRoot);
 		},
 	};
 }
 
-function loopback(request: IncomingMessage): boolean {
-	const address = request.socket.remoteAddress;
+function loopback(address: string | null): boolean {
 	return (
 		address === "127.0.0.1" ||
 		address === "::1" ||

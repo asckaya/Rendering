@@ -24,7 +24,7 @@ This file lives in `packages/backend/` and adds domain, service and HTTP rules t
 - Errors carry a stable code and an understandable message, plus cause, fields or retry hints where useful. Cancellation, timeouts, configuration errors, external failures and storage failures are handled separately, not by matching strings.
 - `catch` only adds context, cleans up, maps explicitly or implements a real recovery path. Never swallow, return success placeholders, silently fall back to mocks or record a missing result as complete.
 - Retries need explicit eligibility, attempt counts, cancellation and idempotency boundaries. Logic errors, invalid configuration, stale references and deterministic check failures fail immediately.
-- Use currently maintained Node/SDK APIs and strict TypeScript, checking the installed version's real types, docs and runtime constraints. No compatibility structures for old Node or old packages.
+- Use currently maintained Bun/Node-compatible SDK APIs and strict TypeScript, checking the installed version's real types, docs and runtime constraints. No compatibility structures for old Node or old packages.
 - No `any`, double assertions or wide types pushing boundary validation onto callers. Whole refactors are welcome when they remove duplicated rules; do not pre-build plugin frameworks for hypothetical futures.
 
 ## Runs, events and questions
@@ -76,6 +76,6 @@ Tests verify domain invariants and real boundaries, not a restatement of the imp
 - write or history failures never emitting success; A/B snapshot isolation, asset reads, ZIP bytes, path traversal and corrupt files;
 - skill source and install scope, name conflicts, warnings and partial failures, cancelling waits, directory refresh, reference protection and local modifications.
 
-Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `pnpm check` covers backend types, Biome, Vitest and Knip; run `pnpm build` when the client contract changes.
+Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `bun run check` covers backend types, Biome, bun test and Knip; run `bun run build` when the client contract changes.
 
 Report official-API verification, unit/contract tests and real-model E2E separately. Real qwen low-reasoning E2E is deferred by the user and is never triggered automatically; when explicitly requested, record parameters, events, checks and the immutable delivery. Analyse the invariant and root cause when a test fails — do not turn red into green by adding a spare success path.

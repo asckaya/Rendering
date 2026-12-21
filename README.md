@@ -6,33 +6,36 @@ You describe what you need, choose the delivery target, skills and constraints, 
 
 ## Requirements
 
-Node.js ≥ 26.13.1 and the pinned pnpm. `.node-version` pins the Node.js version used by CI; `package.json` pins pnpm. The monorepo has exactly one `pnpm-lock.yaml`.
+Bun ≥ 1.5.0. `.bun-version` pins the Bun version used by CI; `package.json` pins it through `packageManager`. The monorepo has exactly one `bun.lock`.
 
 ```sh
-pnpm install
+bun install
 ```
 
 ## Commands
 
 ```sh
-pnpm dev              # API from source + Vite, one command
-pnpm dev:web          # Vite dev server only
-pnpm dev:server       # API from TypeScript source only
-pnpm build            # production web build
-pnpm start            # server from TypeScript source; serves the API and apps/web/dist
+bun run dev              # API from source + Vite, one command
+bun run dev:web          # Vite dev server only
+bun run dev:server       # API from TypeScript source only
+bun run build            # production web build
+bun run compile          # standalone server executable in dist/
+bun run start            # server from TypeScript source; serves the API and apps/web/dist
 
-pnpm typecheck        # tsc across the workspace
-pnpm lint             # Biome
-pnpm fix              # Biome safe fixes and formatting
-pnpm test             # isolated contract tests, no model calls
-pnpm knip             # unused exports and files
-pnpm check            # typecheck + lint + test + knip
-pnpm test:e2e         # browser tests (first run: pnpm exec playwright install chromium)
-pnpm storybook        # components at http://127.0.0.1:6006
-pnpm storybook:build  # static component preview under .rendering/storybook
+bun run typecheck        # tsc across the workspace
+bun run lint             # Biome
+bun run fix              # Biome safe fixes and formatting
+bun run test             # isolated contract tests, no model calls
+bun run knip             # unused exports and files
+bun run check            # typecheck + lint + test + knip
+bun run test:e2e         # browser tests (first run: bunx playwright install chromium)
+bun run storybook        # components at http://127.0.0.1:6006
+bun run storybook:build  # static component preview under .rendering/storybook
 ```
 
-One server process serves the API, the SSE stream and the built client from `apps/web/dist`. `pnpm dev` runs the API from source and Vite together; production runs `pnpm start` after `pnpm build`.
+One server process serves the API, the SSE stream and the built client from `apps/web/dist`. `bun run dev` runs the API from source and Vite together; production runs `bun run start` after `bun run build`.
+
+`bun run compile` (also invoked by `bun compile`) compiles the HTTP entry ahead of time with Bun's `bun compile` into `dist/rendering-server` and copies `photon_rs_bg.wasm` next to it for pi's image tools. It passes `--aot-allow-code-from-disk` so the executable can still load `rendering.config.ts` and on-disk extensions at runtime. The executable reads `config/`, `rendering.config.ts`, `apps/web/dist` and `.rendering/` from the workspace named by `--root` (defaults to the current directory), so build the web client first when the executable should serve the UI.
 
 ## Layout
 
@@ -145,13 +148,13 @@ The optional `ui-ux-pro-max` task skill runs local layout and chart or interacti
 
 ## Verification
 
-`pnpm check` covers types, Biome, Vitest and Knip. Delivery, settings, skill and workflow changes need contract tests; cross-layer changes need the path from UI through adapters to services and back.
+`bun run check` covers types, Biome, bun test and Knip. Delivery, settings, skill and workflow changes need contract tests; cross-layer changes need the path from UI through adapters to services and back.
 
 Visual work needs a real browser at wide and compact sizes, light and dark, with mouse, keyboard and reduced motion. Real-model end-to-end runs are scheduled explicitly and never triggered by a build or doc change.
 
 ## Commit hooks and CI
 
-`pnpm install` installs Husky hooks through the `prepare` script. Every commit checks staged whitespace and runs `pnpm check` without staging files; failed checks stop the commit.
+`bun install` installs Husky hooks through the `prepare` script. Every commit checks staged whitespace and runs `bun run check` without staging files; failed checks stop the commit.
 
 GitHub Actions runs the same checks on pull requests and pushes to `main`, and builds the server and web client on Linux, macOS and Windows with frozen lockfiles, a read-only token and SHA-pinned Actions. These jobs never run a real model or upload local screenshots or settings.
 

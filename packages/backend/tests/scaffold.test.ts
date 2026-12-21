@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import { resolveUiKitFor } from "../src/core/design/integrations/ui-kits.ts";
 import { scaffold } from "../src/core/design/scaffold.ts";
 import { resolveTarget, sourceOf } from "../src/core/design/target.ts";

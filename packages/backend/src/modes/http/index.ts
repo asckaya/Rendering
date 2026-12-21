@@ -1,6 +1,3 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { getRequestListener } from "@hono/node-server";
 import { createUserStore } from "../../core/auth/users.ts";
 import { openDatabase } from "../../core/run/database.ts";
 import { SqliteRunStore } from "../../core/run/sqlite-run-store.ts";
@@ -21,6 +18,12 @@ export interface ServeOptions {
 	readonly host?: string;
 	/** Built renderer to host at `/`; absent while the client is loaded another way. */
 	readonly rendererDir?: string;
+}
+
+function apiRequest(request: Request): Request {
+	const url = new URL(request.url);
+	url.pathname = url.pathname.slice(4) || "/";
+	return new Request(url.toString(), request);
 }
 
 /** HTTP transport for the web client and its API. */
@@ -48,41 +51,43 @@ export async function serve(options: ServeOptions) {
 	const renderer =
 		options.rendererDir === undefined
 			? undefined
-			: serveRenderer(options.rendererDir);
+			: await serveRenderer(options.rendererDir);
 	const app = createApp({ rendering, auth, settings, library });
-	const api = getRequestListener(app.fetch);
-	const server = createServer((request, response) => {
-		// The browser client prefixes every call with /api; the routes themselves do not.
-		const apiRequest = request.url?.startsWith("/api/") === true;
-		if (apiRequest && request.url) request.url = request.url.slice(4);
-		// The built client owns every non-API GET, except sandboxed previews, which are
-		// capability URLs answered by the API. sirv keeps precompressed twins; Hono never
-		// re-encodes them.
-		if (
-			!apiRequest &&
-			renderer !== undefined &&
-			(request.method === "GET" || request.method === "HEAD") &&
-			previewTarget(request) === undefined
-		) {
-			void renderer(request, response).then((served) => {
-				if (!served) void api(request, response);
-			});
-			return;
-		}
-		void api(request, response);
-	});
 
-	await new Promise<void>((resolve) => {
-		server.listen(port, host, resolve);
+	const server = Bun.serve({
+		port,
+		hostname: host,
+		// Long model calls and event streams can stay silent past Bun's default 10 seconds.
+		idleTimeout: 0,
+		...(process.platform === "linux" && port !== 0 ? { reusePort: true } : {}),
+		fetch: (request, bunServer) => {
+			const pathname = new URL(request.url).pathname;
+			// The browser client prefixes every call with /api; the routes themselves do not.
+			const api = pathname.startsWith("/api/");
+			const apiInput = api ? apiRequest(request) : request;
+			// The built client owns every non-API GET, except sandboxed previews, which are
+			// capability URLs answered by the API.
+			if (
+				!api &&
+				renderer !== undefined &&
+				(request.method === "GET" || request.method === "HEAD") &&
+				previewTarget(request) === undefined
+			) {
+				const rendered = renderer(request);
+				if (rendered !== undefined) return rendered;
+			}
+			return app.fetch(apiInput, {
+				remoteAddress: bunServer.requestIP(request)?.address ?? null,
+				localPort: bunServer.port ?? port,
+			});
+		},
 	});
 
 	return {
-		url: `http://${host}:${(server.address() as AddressInfo).port}`,
+		url: server.url.origin,
 		token,
 		async close() {
-			const disconnected = new Promise<void>((resolve, reject) => {
-				server.close((error) => (error ? reject(error) : resolve()));
-			});
+			const disconnected = server.stop();
 			await library.close();
 			await rendering.close();
 			await disconnected;

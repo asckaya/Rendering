@@ -1,8 +1,8 @@
+import { describe, expect, it, vi } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
 import type { AgentRuntime } from "../src/core/agents/agent-runtime.ts";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import type { RuleLayer } from "../src/core/config/rule-resolver.ts";

@@ -1,7 +1,7 @@
+import { afterAll, describe, expect, it } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
 import { resolveTheme } from "../src/core/design/design-tokens.ts";
 import { DEFAULT_DEVICES } from "../src/core/design/devices.ts";
 import type { ItSpec } from "../src/core/design/it-spec.ts";

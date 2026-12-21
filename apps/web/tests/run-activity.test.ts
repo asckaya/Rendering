@@ -1,5 +1,5 @@
 import type { RenderingEvent } from '@rendering/backend/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { activityFromEvents } from '../src/lib/run-activity';
 
 describe('activityFromEvents', () => {

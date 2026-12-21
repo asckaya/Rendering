@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,7 +6,6 @@ import type {
 	ExtensionToolContext,
 	ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import { figmaProvider } from "../src/core/design/integrations/figma.ts";
 import { penpotProvider } from "../src/core/design/integrations/penpot.ts";
 import { createDesignTools } from "../src/core/design/tools/pi-design-tools.ts";

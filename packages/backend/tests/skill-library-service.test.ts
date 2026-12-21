@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import {
 	mkdir,
 	mkdtemp,
@@ -16,7 +17,6 @@ import type {
 	SkillSource,
 } from "skills";
 import * as skillsSdk from "skills";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExpertConfig } from "../src/core/config/expert-config.ts";
 import {
 	MANAGED_SKILL_DIR,
@@ -25,7 +25,10 @@ import {
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
 import type { Rendering } from "../src/services/rendering-service.ts";
-import { createSkillLibraryService } from "../src/services/skill-library-service.ts";
+import {
+	createSkillLibraryService,
+	type SkillLibraryFetch,
+} from "../src/services/skill-library-service.ts";
 import type { SkillLibraryService } from "../src/services/skill-library-types.ts";
 
 const directories: string[] = [];
@@ -181,7 +184,7 @@ async function fixture(names = ["fresh-skill"], ttl?: number) {
 		),
 		getSupportedAgents: skillsSdk.getSupportedAgents,
 	};
-	const requestFetch = vi.fn<typeof globalThis.fetch>();
+	const requestFetch = vi.fn<SkillLibraryFetch>();
 	const service = createSkillLibraryService(rendering, {
 		sdk,
 		fetch: requestFetch,

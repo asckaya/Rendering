@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
 	AgentRequest,
 	AgentRuntime,
@@ -146,7 +146,7 @@ describe("natural-language skill update dispatch", () => {
 		["更新财务技能，并生成预算页面", "clarify"],
 		["以后每次生成预算都标注金额单位", "clarify"],
 		["补充品牌规范的字体要求", "clarify"],
-	])("dispatches %s as %s", (text, kind) => {
+	] as const)("dispatches %s as %s", (text, kind) => {
 		expect(skillUpdateIntent(text)).toBe(kind);
 	});
 });

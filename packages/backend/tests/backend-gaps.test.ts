@@ -1,7 +1,7 @@
+import { describe, expect, it } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import { createEventBus } from "../src/core/run/event-bus.ts";
 import { defineWorkflow, runWorkflow } from "../src/core/run/workflow.ts";
 import { step } from "../src/core/run/workflow-step.ts";

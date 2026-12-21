@@ -1,5 +1,5 @@
+import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import type { RunState } from "../src/core/run/run-state.ts";
 import { defineWorkflow } from "../src/core/run/workflow.ts";

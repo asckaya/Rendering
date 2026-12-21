@@ -1,18 +1,18 @@
 # Rendering Web
 
-React 19, TypeScript and Vite build the interface; the server serves it from `apps/web/dist` together with the API. The repository is a small pnpm workspace: `packages/backend` carries the core services and the HTTP adapter, and `apps/web` is its own package.
+React 19, TypeScript and Vite build the interface; the server serves it from `apps/web/dist` together with the API. The repository is a small Bun workspace: `packages/backend` carries the core services and the HTTP adapter, and `apps/web` is its own package.
 
 Run from `rendering/`:
 
 ```sh
-pnpm install
-pnpm dev                      # API from source + Vite
-# or in two terminals: pnpm dev:server and pnpm dev:web
-pnpm build                    # backend bundle + production web build
-pnpm --filter @rendering/web lint
+bun install
+bun run dev                      # API from source + Vite
+# or in two terminals: bun run dev:server and bun run dev:web
+bun run build                    # backend bundle + production web build
+bun run --filter @rendering/web lint
 ```
 
-Development and build need Node.js ≥ 26.13.1. There is no desktop shell and no second business process.
+Development and build need Bun ≥ 1.5.0. There is no desktop shell and no second business process.
 
 ## Interface
 

@@ -1,7 +1,7 @@
+import { describe, expect, it } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import {
 	ConfigError,
 	ExternalServiceError,
@@ -30,7 +30,7 @@ describe("service token", () => {
 		const token = issueToken(dir);
 
 		const withHeader = (headers: Record<string, string>) =>
-			({ headers }) as never;
+			new Request("http://127.0.0.1/", { headers });
 		expect(
 			authorized(withHeader({ authorization: `Bearer ${token}` }), token),
 		).toBe(true);

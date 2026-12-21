@@ -34,9 +34,9 @@ The sidebar reads project metadata from the server: display name, pin state, run
 
 | Check | Result |
 | --- | --- |
-| `pnpm typecheck` · `pnpm lint` · `pnpm knip` | clean for root, backend and web |
-| `pnpm test` | backend 72 files / 447 tests, web 8 files / 26 tests |
-| `pnpm build` | client production build |
+| `bun run typecheck` · `bun run lint` · `bun run knip` | clean for root, backend and web |
+| `bun run test` | backend 72 files / 447 tests, web 8 files / 26 tests |
+| `bun run build` | client production build |
 | i18n catalogues | `zh-CN` and `en-US` hold the same keys across all namespaces |
 | Browser layout | Computed padding measured in Chromium: brand row 16/16 and header 20/16; collapsed sidebar keeps the primary action and settings reachable |
 | Project and conversation management | `packages/backend/tests/project-thread-management.test.ts` and `run-control.test.ts` cover the services and routes; `e2e/project-thread-management.spec.ts` covers the mocked client at 1440×960 and 390×844 |

@@ -1,9 +1,9 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadConfig } from "../src/config.ts";
 import { openDatabase } from "../src/core/run/database.ts";
@@ -196,6 +196,31 @@ describe("renderer hosting", () => {
 		});
 		expect(small.headers.get("content-encoding")).toBeNull();
 		expect(await small.text()).toBe("console.log(1)");
+	});
+
+	it("answers HEAD, byte ranges and conditional requests from the preloaded build", async () => {
+		const head = await fetch(`${server.url}/`, { method: "HEAD" });
+		expect(head.status).toBe(200);
+		expect(head.headers.get("content-length")).toBe(
+			String(Buffer.byteLength("<!doctype html><div id=root>")),
+		);
+		expect(await head.text()).toBe("");
+
+		const range = await fetch(`${server.url}/assets/big.js`, {
+			headers: { range: "bytes=0-9" },
+		});
+		expect(range.status).toBe(206);
+		expect(range.headers.get("content-range")).toBe("bytes 0-9/6000");
+		expect(await range.text()).toBe("console.lo");
+
+		const first = await fetch(`${server.url}/assets/app.js`);
+		const etag = first.headers.get("etag");
+		expect(etag).not.toBeNull();
+		const cached = await fetch(`${server.url}/assets/app.js`, {
+			headers: { "if-none-match": etag ?? "" },
+		});
+		expect(cached.status).toBe(304);
+		expect(await cached.text()).toBe("");
 	});
 
 	it("stores uploaded design tokens where the backend can read them", async () => {

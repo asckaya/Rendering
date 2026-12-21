@@ -1,7 +1,7 @@
+import { afterEach, expect, it, vi } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it, vi } from "vitest";
 import type { AgentRuntime } from "../src/core/agents/agent-runtime.ts";
 import { resolveRules } from "../src/core/config/rule-resolver.ts";
 import { resolveTheme } from "../src/core/design/design-tokens.ts";

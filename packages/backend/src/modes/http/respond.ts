@@ -1,13 +1,14 @@
-import type { IncomingMessage } from "node:http";
-import type { HttpBindings } from "@hono/node-server";
 import type { Context, Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { User } from "../../core/auth/users.ts";
 import { mimeOf } from "../../utils/mime.ts";
 
-/** The Node request and response behind a Hono context, plus the authenticated caller. */
+/** Connection metadata from Bun's server plus the authenticated caller. */
 export interface HttpEnv {
-	readonly Bindings: HttpBindings;
+	readonly Bindings: {
+		readonly remoteAddress: string | null;
+		readonly localPort: number;
+	};
 	readonly Variables: {
 		readonly user: User;
 	};
@@ -20,9 +21,9 @@ export interface HttpEnv {
 const ALLOWED_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/u;
 
 /** The request's origin when it is local, otherwise the loopback default. */
-export function allowedOrigin(request?: IncomingMessage): string {
-	const origin = request?.headers.origin;
-	if (typeof origin === "string" && ALLOWED_ORIGIN.test(origin)) return origin;
+export function allowedOrigin(request?: Request): string {
+	const origin = request?.headers.get("origin");
+	if (origin && ALLOWED_ORIGIN.test(origin)) return origin;
 	return "http://127.0.0.1";
 }
 
@@ -33,7 +34,7 @@ export const IMPORTED_TOKENS_JSON_LIMIT = 4 * 1024 * 1024;
 
 /** Apply the same origin policy to every API response. */
 export function cors(c: Context<HttpEnv>, next: Next): Promise<void> {
-	c.header("access-control-allow-origin", allowedOrigin(c.env.incoming));
+	c.header("access-control-allow-origin", allowedOrigin(c.req.raw));
 	c.header("vary", "origin");
 	c.header("access-control-allow-headers", "content-type, authorization");
 	c.header("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");

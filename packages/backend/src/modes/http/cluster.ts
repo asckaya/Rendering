@@ -1,4 +1,3 @@
-import cluster from "node:cluster";
 import { capacity } from "../../core/capacity.ts";
 import { createLogger } from "../../utils/log.ts";
 
@@ -18,8 +17,22 @@ export function workerCount(configured: number | undefined): number {
 	return capacity().workers;
 }
 
+/** Re-run the current entry (source or compiled executable) for a worker slot. */
+function workerCommand(): string[] {
+	const args = process.argv.slice(2);
+	const embedded = Bun.main.startsWith("/$bunfs/");
+	return embedded
+		? [process.execPath, ...args]
+		: [process.execPath, Bun.main, ...args];
+}
+
+interface Worker {
+	readonly proc: ReturnType<typeof Bun.spawn>;
+	readonly startedAt: number;
+}
+
 /**
- * Primary process for a single-machine cluster.
+ * Primary process for a single-machine worker pool.
  *
  * Each slot keeps a stable `RENDERING_WORKER_ID` (`<base>-<slot>`), so a restarted worker reclaims
  * the runs whose lease it still holds instead of waiting for another worker to fail them. The
@@ -28,44 +41,55 @@ export function workerCount(configured: number | undefined): number {
  */
 export function startCluster(count: number, base: string): void {
 	let stopping = false;
-	const slots = new Map<number, number>();
-	const startedAt = new Map<number, number>();
+	const workers = new Map<number, Worker>();
 	const attempts = new Map<number, number>();
-	const spawn = (slot: number) => {
-		const worker = cluster.fork({
-			RENDERING_WORKER_ID: `${base}-${slot}`,
-			RENDERING_WORKERS: String(count),
+
+	const spawn = (slot: number): void => {
+		const proc = Bun.spawn({
+			cmd: workerCommand(),
+			cwd: process.cwd(),
+			env: {
+				...process.env,
+				RENDERING_WORKER_ID: `${base}-${slot}`,
+				RENDERING_WORKERS: String(count),
+				RENDERING_CLUSTER_CHILD: "1",
+			},
+			stdin: "inherit",
+			stdout: "inherit",
+			stderr: "inherit",
 		});
-		slots.set(worker.id, slot);
-		startedAt.set(worker.id, Date.now());
+		const worker: Worker = { proc, startedAt: Date.now() };
+		workers.set(slot, worker);
+		void proc.exited.then((code) => {
+			if (workers.get(slot)?.proc !== proc) return;
+			workers.delete(slot);
+			if (stopping) return;
+			const uptime = Date.now() - worker.startedAt;
+			// A crash loop must not become a fork bomb: back off per slot and reset after a healthy run.
+			const attempt = uptime > 60_000 ? 0 : (attempts.get(slot) ?? 0) + 1;
+			attempts.set(slot, attempt);
+			const wait =
+				attempt === 0 ? 0 : Math.min(30_000, 500 * 2 ** (attempt - 1));
+			log.warn("worker exited, restarting", { slot, code, wait });
+			setTimeout(() => {
+				if (!stopping) spawn(slot);
+			}, wait);
+		});
 	};
 
 	for (let slot = 0; slot < count; slot += 1) spawn(slot);
-	log.info("cluster started", { workers: count });
+	log.info("started", { workers: count });
 
-	cluster.on("exit", (worker, code, signal) => {
-		const slot = slots.get(worker.id);
-		if (slot === undefined) return;
-		const uptime = Date.now() - (startedAt.get(worker.id) ?? 0);
-		slots.delete(worker.id);
-		startedAt.delete(worker.id);
-		if (stopping) return;
-		// A crash loop must not become a fork bomb: back off per slot and reset after a healthy run.
-		const attempt = uptime > 60_000 ? 0 : (attempts.get(slot) ?? 0) + 1;
-		attempts.set(slot, attempt);
-		const wait = attempt === 0 ? 0 : Math.min(30_000, 500 * 2 ** (attempt - 1));
-		log.warn("worker exited, restarting", { slot, code, signal, wait });
-		setTimeout(() => {
-			if (!stopping) spawn(slot);
-		}, wait);
-	});
-
-	const stop = () => {
+	const stop = (signal: NodeJS.Signals): void => {
 		if (stopping) return;
 		stopping = true;
-		log.info("cluster stopping");
-		for (const worker of Object.values(cluster.workers ?? {})) worker?.kill();
+		log.info("stopping", { signal });
+		const children = [...workers.values()];
+		for (const { proc } of children) proc.kill();
+		void Promise.allSettled(children.map(({ proc }) => proc.exited)).then(() =>
+			process.exit(0),
+		);
 	};
-	process.on("SIGINT", stop);
-	process.on("SIGTERM", stop);
+	process.once("SIGINT", () => stop("SIGINT"));
+	process.once("SIGTERM", () => stop("SIGTERM"));
 }

@@ -1,7 +1,7 @@
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEvent } from "../src/core/agents/agent-runtime.ts";
 import { createPiRuntime } from "../src/core/agents/pi-adapter.ts";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { wantsStage } from "../src/workflows/page/prompts.ts";
 
 describe("which stages a route can drop", () => {

@@ -5,25 +5,24 @@
 	"type": "module",
 	"description": "Rendering domain core, application services and the HTTP adapter",
 	"engines": {
-		"node": ">=26.13.1"
+		"bun": ">=1.5.0"
 	},
 	"exports": {
 		"./contracts": "./src/contracts.ts",
 		"./preview-feedback": "./src/core/infra/preview-feedback.ts"
 	},
 	"scripts": {
-		"dev": "node --watch src/modes/http/main.ts --root ../.. --workers 1",
+		"dev": "bun --watch src/modes/http/main.ts --root ../.. --workers 1",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check --config-path biome.json .",
 		"lint:fix": "biome check --write --config-path biome.json .",
-		"test": "vitest run",
-		"test:watch": "vitest",
-		"test:coverage": "vitest run --coverage"
+		"test": "bun test --parallel=4",
+		"test:watch": "bun test --watch",
+		"test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov"
 	},
 	"dependencies": {
 		"@babel/parser": "8.1.5",
 		"@earendil-works/pi-coding-agent": "^1.7.0",
-		"@hono/node-server": "^2.1.11",
 		"@langchain/langgraph": "^1.7.5",
 		"@langchain/langgraph-checkpoint": "^1.2.3",
 		"@puppeteer/browsers": "^3.3.2",
@@ -35,17 +34,15 @@
 		"p-queue": "^10.0.0",
 		"parse5": "^8.1.1",
 		"puppeteer-core": "^26.1.0",
-		"sirv": "^3.0.2",
 		"skills": "1.10.1",
 		"yaml": "^2.9.1",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "catalog:",
+		"@types/bun": "catalog:",
 		"@types/node": "catalog:",
-		"@vitest/coverage-v8": "catalog:",
 		"knip": "catalog:",
-		"typescript": "catalog:",
-		"vitest": "catalog:"
+		"typescript": "catalog:"
 	}
 }

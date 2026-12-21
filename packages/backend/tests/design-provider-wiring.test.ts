@@ -1,6 +1,5 @@
-import { createServer, type Server } from "node:http";
+import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import type {
 	AgentEvent,
 	AgentRequest,
@@ -40,11 +39,12 @@ function countingRuntime(): { runtime: AgentRuntime; calls: string[] } {
 describe("design source wiring", () => {
 	it("Figma configuration stops design experts from being called", async () => {
 		let seenHeader: string | undefined;
-		const server: Server = createServer((request, response) => {
-			seenHeader = request.headers["x-figma-token"] as string | undefined;
-			response.writeHead(200, { "content-type": "application/json" });
-			response.end(
-				JSON.stringify({
+		const server = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(request) {
+				seenHeader = request.headers.get("x-figma-token") ?? undefined;
+				return Response.json({
 					name: "甲方设计系统",
 					document: {
 						type: "DOCUMENT",
@@ -63,15 +63,10 @@ describe("design source wiring", () => {
 							fill: { r: 0.043, g: 0.192, b: 0.561 },
 						},
 					},
-				}),
-			);
+				});
+			},
 		});
-
-		await new Promise<void>((resolve) =>
-			server.listen(0, "127.0.0.1", resolve),
-		);
-		const address = server.address();
-		const baseUrl = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`;
+		const baseUrl = server.url.origin;
 
 		try {
 			const skills = await loadSkills(join(ROOT, PRODUCT_DIRS.builtinSkills));
@@ -103,7 +98,7 @@ describe("design source wiring", () => {
 			expect(Object.values(design?.tokens ?? {})).toContain("#0b318f");
 			expect(design?.notes.join("")).toContain("Figma");
 		} finally {
-			await new Promise<void>((resolve) => server.close(() => resolve()));
+			await server.stop();
 		}
 	});
 });

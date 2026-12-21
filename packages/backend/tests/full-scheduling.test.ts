@@ -1,7 +1,7 @@
+import { describe, expect, it } from "bun:test";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import type { AgentRequest } from "../src/core/agents/agent-runtime.ts";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { openDatabase } from "../src/core/run/database.ts";

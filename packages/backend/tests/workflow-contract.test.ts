@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parseWorkflowSpec } from "../src/core/run/workflow-spec.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
 

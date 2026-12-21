@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import type { Answers, QuestionForm } from "../src/core/run/questions.ts";
 import { serve } from "../src/modes/http/index.ts";

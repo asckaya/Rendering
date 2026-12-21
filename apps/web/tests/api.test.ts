@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 import { stream } from '../src/api';
 
 /** The run stream builds its own request and must carry the write token. */

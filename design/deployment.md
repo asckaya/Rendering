@@ -3,13 +3,28 @@
 一个服务进程同时提供 API、SSE 和构建好的前端（`apps/web/dist`）。没有桌面壳，也没有第二个业务进程。
 
 ```bash
-pnpm install
-pnpm build
-pnpm start                       # node packages/backend/src/modes/http/main.ts
-# 可选：pnpm start -- --host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
+bun install
+bun run build
+bun run start                    # bun packages/backend/src/modes/http/main.ts
+# 可选：bun run start -- --host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
 ```
 
-开发时用 `pnpm dev` 同时起后端和 Vite；需要分开时用 `pnpm dev:server` 和 `pnpm dev:web`。
+开发时用 `bun run dev` 同时起后端和 Vite；需要分开时用 `bun run dev:server` 和 `bun run dev:web`。
+
+## 单文件可执行程序
+
+`bun run compile`（在仓库根目录直接执行 `bun compile` 也会运行同一脚本）用 Bun 的 AOT `bun compile` 把后端入口打成 `dist/rendering-server`，并在同目录放置 pi 图片工具需要的 `photon_rs_bg.wasm`。构建传入 `--aot-allow-code-from-disk`，因为运行时要动态加载工作区的 `rendering.config.ts` 和磁盘上的扩展。可执行程序不内嵌工作区资源，启动时通过 `--root` 指向包含配置和工作区数据的目录（默认当前目录）：
+
+```bash
+bun run build
+bun run compile
+# 在仓库根目录启动，前端由 apps/web/dist 提供
+./dist/rendering-server --root . --port 4310 --workers 4
+# 或在任意目录指向已有工作区
+./dist/rendering-server --root /srv/rendering
+```
+
+`--root` 目录需要包含 `rendering.config.ts`、`config/`（工作流、专家、技能、设计系统等产品资源）和 `apps/web/dist`（需要托管前端时）；运行状态与交付写入该目录的 `.rendering/`。
 
 | 关注点 | 行为 |
 | --- | --- |
@@ -21,7 +36,7 @@ pnpm start                       # node packages/backend/src/modes/http/main.ts
 | 事件流 | `POST /runs` 直接返回 SSE；`GET /runs/:id/events` 按 `Last-Event-ID` / `?since=` 从数据库回放 |
 | 数据 | SQLite `.rendering/history.db`；工作区 `.rendering/projects/users/<user>/<project>`；交付快照 `.rendering/runs/<id>` |
 | 并发 | 同一项目串行，不同项目并行；`maxConcurrentRuns` 限制进程总并发，`browserConcurrency` 限制 Chrome 数 |
-| 多进程 | `--workers N` 或 `RENDERING_WORKERS=N` 起 N 个 worker；运行归属靠数据库租约，任何 worker 都能接管 |
+| 多进程 | `--workers N` 或 `RENDERING_WORKERS=N` 起 N 个 worker；HTTP 由 `Bun.serve` 直接提供服务，Linux 下启用 `reusePort` 分摊连接；运行归属靠数据库租约，任何 worker 都能接管 |
 | 静态资源 | 前端从 `apps/web/dist` 托管，HTML `no-store`、带哈希资源 `immutable`，支持 gzip / brotli |
 | 日志 | `RENDERING_LOG=debug|info|warn|error`（默认 info），单行写 stderr，密钥统一走 `utils/redact.ts` |
 | 关闭 | `SIGINT`/`SIGTERM` 停止接收新任务并等当前任务收尾 |
@@ -30,7 +45,7 @@ pnpm start                       # node packages/backend/src/modes/http/main.ts
 
 ## PDF 附件解析
 
-PDF 文字提取和对应的集成测试依赖服务端 Poppler 的 `pdftotext`，它不由 `pnpm install` 安装。Ubuntu / Debian 部署前执行：
+PDF 文字提取和对应的集成测试依赖服务端 Poppler 的 `pdftotext`，它不由 `bun install` 安装。Ubuntu / Debian 部署前执行：
 
 ```bash
 sudo apt-get update
@@ -45,7 +60,7 @@ pdftotext -v
 浏览器检查只需要 Blink 的渲染、布局和 CDP，不需要完整 Chrome 的界面，因此服务只用 `chrome-headless-shell`。浏览器由 `puppeteer-core` 管理，二进制装在 puppeteer 缓存里（`~/.cache/puppeteer`，Windows 为 `%LOCALAPPDATA%\puppeteer`，可用 `PUPPETEER_CACHE_DIR` 改），服务启动时读取缓存里最新的构建：
 
 ```bash
-pnpm setup:browser          # npx puppeteer browsers install chrome-headless-shell
+bun run setup:browser        # bunx puppeteer browsers install chrome-headless-shell
 ```
 
 用别处的二进制时设 `PUPPETEER_EXECUTABLE_PATH`；缓存里没有 shell 时检查会直接说明，而不是悄悄改用别的浏览器。
@@ -58,7 +73,7 @@ pnpm setup:browser          # npx puppeteer browsers install chrome-headless-she
 | --- | --- |
 | `RENDERING_ADMIN_TOKEN` | 管理员凭据；设置后回环地址也不再自动获得管理权限 |
 | `RENDERING_WORKERS` | worker 数量，默认 `min(4, 核数/2)`；`--workers` 优先 |
-| `RENDERING_WORKER_ID` | 单个 worker 的稳定标识，cluster 自动分配；手动多进程部署时自行指定且不可重复 |
+| `RENDERING_WORKER_ID` | 单个 worker 的稳定标识，主进程自动分配；手动多进程部署时自行指定且不可重复 |
 | `RENDERING_RUNS` | 每个 worker 的并发运行上限（`maxConcurrentRuns`） |
 | `RENDERING_IMPECCABLE_BINARY` | 可选，预装的 Impeccable 4.13.0 检测器可执行文件的绝对路径。专家复核前扫描本轮构建的 HTML，把发现交给质量专家核实。未配置或执行失败时，任务记录会说明原因并继续专家复核。 |
 | `RENDERING_BROWSERS` | 每个 worker 的浏览器池上限（`browserConcurrency`） |
@@ -80,8 +95,9 @@ pnpm setup:browser          # npx puppeteer browsers install chrome-headless-she
 
 ## 进程托管
 
-任务状态在 SQLite，产物在工作区，进程本身不持有不可恢复的状态。所以可以直接用 systemd / launchd / 容器托管 `pnpm start`，重启后历史仍可读。
+任务状态在 SQLite，产物在工作区，进程本身不持有不可恢复的状态。所以可以直接用 systemd / launchd / 容器托管 `bun run start` 或编译后的可执行程序，重启后历史仍可读。
 
 - 单实例：同一 `.rendering` 目录可以有多个 worker，但必须由同一个 cluster 主进程管理，或自行保证 `RENDERING_WORKER_ID` 唯一。
+- 多 worker 依赖 Linux 的 `SO_REUSEPORT`；部署目标为 Linux，非 Linux 开发环境建议用 `--workers 1`。
 - 健康检查：`GET /health`。
 - 日志：stderr 交给托管方收集，不要额外写文件。

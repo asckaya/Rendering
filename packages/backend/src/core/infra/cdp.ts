@@ -114,7 +114,7 @@ function browser(): Promise<Browser> {
 
 /**
  * `puppeteer-core` ships no browser of its own: the shell comes from puppeteer's cache, which
- * `pnpm setup:browser` fills, unless `PUPPETEER_EXECUTABLE_PATH` names one.
+ * `bun run setup:browser` fills, unless `PUPPETEER_EXECUTABLE_PATH` names one.
  */
 async function start(): Promise<Browser> {
 	const { default: puppeteer } = await puppeteerSdk();
@@ -142,7 +142,9 @@ async function shellExecutable(): Promise<string> {
 		)[0];
 
 	if (newest === undefined)
-		throw new Error("没有安装 chrome-headless-shell：运行 pnpm setup:browser");
+		throw new Error(
+			"没有安装 chrome-headless-shell：运行 bun run setup:browser",
+		);
 	return newest.executablePath;
 }
 

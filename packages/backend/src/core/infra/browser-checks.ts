@@ -1,5 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import axe from "axe-core";
@@ -67,7 +66,7 @@ export async function runBrowserChecks(
 	// The entry's directory is the document root; the entry keeps its file name.
 	const entry = normalize(input.entry);
 	const entryDir = dirname(entry);
-	const server = await serve(
+	const server = serve(
 		entryDir === "." ? input.root : join(input.root, entryDir),
 	);
 
@@ -900,36 +899,21 @@ async function evaluate<T>(
 	return result.result.value as T;
 }
 
-async function serve(
-	root: string,
-): Promise<{ url: string; close: () => Promise<void> }> {
-	const server = createServer(async (request, response) => {
-		const raw = decodeURIComponent((request.url ?? "/").split("?")[0] ?? "/");
-		const path = normalize(raw).replace(/^(\.\.[/\\])+/u, "");
-		const file = join(root, path === "/" ? "index.html" : path);
-
-		try {
-			const contents = await readFile(file);
-			response.writeHead(200, { "content-type": mimeOf(file) });
-			response.end(contents);
-		} catch {
-			response.writeHead(404).end("not found");
-		}
+function serve(root: string): { url: string; close: () => Promise<void> } {
+	const server = Bun.serve({
+		port: 0,
+		hostname: "127.0.0.1",
+		async fetch(request) {
+			const raw = decodeURIComponent(new URL(request.url).pathname);
+			const path = normalize(raw).replace(/^(\.\.[/\\])+/u, "");
+			const file = join(root, path === "/" ? "index.html" : path);
+			const contents = Bun.file(file);
+			if (!(await contents.exists()))
+				return new Response("not found", { status: 404 });
+			return new Response(contents, {
+				headers: { "content-type": mimeOf(file) },
+			});
+		},
 	});
-
-	await new Promise<void>((resolve) => {
-		server.listen(0, "127.0.0.1", resolve);
-	});
-
-	const address = server.address();
-	const port =
-		typeof address === "object" && address !== null ? address.port : 0;
-
-	return {
-		url: `http://127.0.0.1:${port}`,
-		close: () =>
-			new Promise<void>((resolve, reject) => {
-				server.close((error) => (error ? reject(error) : resolve()));
-			}),
-	};
+	return { url: server.url.origin, close: () => server.stop() };
 }

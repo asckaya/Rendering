@@ -9,6 +9,6 @@ There is exactly one mark: the `cut` silhouette. It ships as an icon, a horizont
 - Reversed on dark backgrounds, ink on light backgrounds.
 - Keep the original proportions: no strokes, shadows or extra decoration.
 
-The single source of truth for the vector outline is `apps/web/src/brand.ts`. Running `node apps/web/scripts/brand-assets.mjs` (or `pnpm --filter @rendering/web brand`) regenerates the SVGs, `apps/web/public/rendering.svg` and the favicon.
+The single source of truth for the vector outline is `apps/web/src/brand.ts`. Running `bun apps/web/scripts/brand-assets.mjs` (or `bun run --filter @rendering/web brand`) regenerates the SVGs, `apps/web/public/rendering.svg` and the favicon.
 
 The mark is rendered by the browser at its CSS size; the favicon and the in-page SVG use the same geometry, so no raster representation is generated.

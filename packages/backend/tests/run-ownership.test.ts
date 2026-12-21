@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { createUserStore } from "../src/core/auth/users.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";

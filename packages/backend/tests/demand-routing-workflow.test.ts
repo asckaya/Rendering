@@ -1,5 +1,5 @@
+import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import type { RuleLayer } from "../src/core/config/rule-resolver.ts";
 import { createEventBus } from "../src/core/run/event-bus.ts";

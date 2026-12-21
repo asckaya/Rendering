@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { createAskTool } from "../src/core/agents/ask-tool.ts";
 import type { Ask, QuestionForm } from "../src/core/run/questions.ts";
 

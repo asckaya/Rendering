@@ -1,0 +1,34 @@
+import { copyFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = join(root, 'dist');
+const outfile = join(
+  outDir,
+  process.platform === 'win32' ? 'rendering-server.exe' : 'rendering-server',
+);
+const entry = join(root, 'packages/backend/src/modes/http/main.ts');
+
+await mkdir(outDir, { recursive: true });
+// --no-script bypasses this package's own `compile` script; AOT executables can only load
+// on-disk modules (rendering.config.ts, extensions) with --aot-allow-code-from-disk.
+const build = Bun.spawnSync(
+  ['bun', 'compile', '--no-script', '--aot-allow-code-from-disk', entry, '--outfile', outfile],
+  {
+    cwd: root,
+    stdout: 'inherit',
+    stderr: 'inherit',
+  },
+);
+if (build.exitCode !== 0) process.exit(build.exitCode);
+
+// pi's image tools read this wasm next to process.execPath in a compiled binary.
+const backendRequire = createRequire(join(root, 'packages/backend/package.json'));
+const piManifest = backendRequire.resolve('@earendil-works/pi-coding-agent/package.json');
+const piRequire = createRequire(piManifest);
+const photonWasm = piRequire.resolve('@silvia-odwyer/photon-node/photon_rs_bg.wasm');
+await copyFile(photonWasm, join(outDir, 'photon_rs_bg.wasm'));
+
+console.log(`compiled ${relative(root, outfile)} (run with --root <workspace>)`);

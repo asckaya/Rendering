@@ -44,6 +44,11 @@ export class LibraryError extends Error {
 	}
 }
 
+export type SkillLibraryFetch = (
+	input: Parameters<typeof globalThis.fetch>[0],
+	init?: Parameters<typeof globalThis.fetch>[1],
+) => ReturnType<typeof globalThis.fetch>;
+
 /** Explicit seams for deterministic tests; production uses the published SDK and fetch. */
 export interface SkillLibraryOptions {
 	readonly sdk?: Pick<
@@ -54,7 +59,7 @@ export interface SkillLibraryOptions {
 		| "removeSkills"
 		| "getSupportedAgents"
 	>;
-	readonly fetch?: typeof globalThis.fetch;
+	readonly fetch?: SkillLibraryFetch;
 	readonly sourceTtlMs?: number;
 }
 

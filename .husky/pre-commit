@@ -1,2 +1,2 @@
 git diff --cached --check
-pnpm check
+bun run check

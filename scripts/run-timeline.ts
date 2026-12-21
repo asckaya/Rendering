@@ -5,8 +5,8 @@
  * time, then a phase roll-up (understand / design / build / check / deliver). The journal is
  * the only source; nothing here re-derives durations from logs.
  *
- *   pnpm run:timeline                 latest run
- *   pnpm run:timeline <runId|prefix>  one run
+ *   bun run run:timeline                 latest run
+ *   bun run run:timeline <runId|prefix>  one run
  */
 
 import process from 'node:process';

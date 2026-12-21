@@ -1,8 +1,7 @@
+import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import {
 	createJiraIssue,
 	type JiraConfig,
@@ -213,16 +212,15 @@ describe("hand-off", () => {
 
 	it("a configured MUC webhook is posted with its bearer token", async () => {
 		const received: string[] = [];
-		const server = createServer((request, response) => {
-			received.push(String(request.headers.authorization));
-			response.writeHead(204).end();
+		const server = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(request) {
+				received.push(String(request.headers.get("authorization")));
+				return new Response(null, { status: 204 });
+			},
 		});
-		await new Promise<void>((resolve) =>
-			server.listen(0, "127.0.0.1", resolve),
-		);
-		const address = server.address();
-		const port =
-			typeof address === "object" && address !== null ? address.port : 0;
+		const port = server.port;
 		process.env.MUC_TEST_TOKEN = "secret";
 
 		try {
@@ -243,9 +241,7 @@ describe("hand-off", () => {
 			expect(received).toEqual(["Bearer secret"]);
 		} finally {
 			delete process.env.MUC_TEST_TOKEN;
-			await new Promise<void>((resolve, reject) =>
-				server.close((error) => (error ? reject(error) : resolve())),
-			);
+			await server.stop();
 		}
 	});
 

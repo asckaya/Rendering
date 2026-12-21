@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { acknowledgeDraft, rejectDraft } from '../src/lib/task-drafts';
 
 describe('task drafts during submit', () => {

@@ -1,6 +1,6 @@
+import { afterEach, describe, expect, it } from "bun:test";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import * as contracts from "../src/contracts.ts";
 import { workspaceConfig, workspaceRoot } from "../src/workspace-root.ts";
 
@@ -34,7 +34,7 @@ describe("backend package boundaries", () => {
 		expect(workspaceConfig()).toEqual({ cwd: root, root });
 	});
 
-	it("keeps explicit config paths relative to the pnpm caller without changing resource ownership", () => {
+	it("keeps explicit config paths relative to the package-manager caller without changing resource ownership", () => {
 		process.env.INIT_CWD = resolve("/tmp/rendering-caller");
 		expect(workspaceConfig("custom.config.ts")).toEqual({
 			cwd: workspaceRoot(),

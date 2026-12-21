@@ -3,40 +3,59 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Rendering desktop design partner · pnpm monorepo",
+  "description": "Rendering desktop design partner · Bun workspace",
   "engines": {
-    "node": ">=26.13.1"
+    "bun": ">=1.5.0"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "bun@1.5.0",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "@biomejs/biome": "^2.6.9",
+      "@types/bun": "^1.5.0",
+      "@types/node": "^26.6.11",
+      "knip": "^6.54.0",
+      "typescript": "^7.0.2"
+    }
+  },
+  "trustedDependencies": [
+    "esbuild",
+    "protobufjs"
+  ],
   "scripts": {
     "prepare": "husky",
-    "dev": "pnpm --parallel --stream --filter @rendering/backend --filter @rendering/web run dev",
-    "dev:web": "pnpm --filter @rendering/web dev",
-    "dev:server": "node --watch packages/backend/src/modes/http/main.ts --workers 1",
-    "build": "pnpm --filter @rendering/web build",
-    "start": "node packages/backend/src/modes/http/main.ts",
-    "typecheck": "tsc --noEmit && pnpm -r --parallel typecheck",
-    "lint": "biome check . && pnpm -r --parallel lint",
-    "fix": "biome check --write . && pnpm -r --parallel lint:fix",
-    "test": "pnpm -r --parallel test",
+    "dev": "bun run --parallel --filter @rendering/backend --filter @rendering/web dev",
+    "dev:web": "bun run --filter @rendering/web dev",
+    "dev:server": "bun --watch packages/backend/src/modes/http/main.ts --workers 1",
+    "build": "bun run --filter @rendering/web build",
+    "compile": "bun run scripts/compile.ts",
+    "start": "bun packages/backend/src/modes/http/main.ts",
+    "typecheck": "tsc --noEmit && bun run --filter \"*\" typecheck",
+    "lint": "biome check . && bun run --filter \"*\" lint",
+    "fix": "biome check --write . && bun run --filter \"*\" lint:fix",
+    "test": "bun run --filter \"*\" test",
     "test:e2e": "playwright test",
-    "test:watch": "pnpm --filter @rendering/backend test:watch",
-    "test:coverage": "pnpm --filter @rendering/backend test:coverage",
+    "test:watch": "bun run --filter @rendering/backend test:watch",
+    "test:coverage": "bun run --filter @rendering/backend test:coverage",
     "knip": "knip",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
-    "storybook": "pnpm --filter @rendering/web storybook",
-    "storybook:build": "pnpm --filter @rendering/web storybook:build",
-    "db:reset": "node -e \"for (const f of ['.rendering/history.db','.rendering/history.db-shm','.rendering/history.db-wal']) require('node:fs').rmSync(f,{force:true})\"",
-    "skills:find": "DISABLE_TELEMETRY=1 pnpx skills find",
-    "skills:add": "DISABLE_TELEMETRY=1 pnpx skills add",
-    "skills:list": "DISABLE_TELEMETRY=1 pnpx skills list",
-    "setup:browser": "npx --yes puppeteer browsers install chrome-headless-shell",
-    "run:timeline": "node scripts/run-timeline.ts"
+    "check": "bun run typecheck && bun run lint && bun run test && bun run knip",
+    "storybook": "bun run --filter @rendering/web storybook",
+    "storybook:build": "bun run --filter @rendering/web storybook:build",
+    "db:reset": "bun -e \"import { rmSync } from 'node:fs'; for (const f of ['.rendering/history.db','.rendering/history.db-shm','.rendering/history.db-wal']) rmSync(f,{force:true})\"",
+    "skills:find": "DISABLE_TELEMETRY=1 bunx skills find",
+    "skills:add": "DISABLE_TELEMETRY=1 bunx skills add",
+    "skills:list": "DISABLE_TELEMETRY=1 bunx skills list",
+    "setup:browser": "bunx puppeteer browsers install chrome-headless-shell",
+    "run:timeline": "bun scripts/run-timeline.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@playwright/test": "1.65.2",
     "@rendering/backend": "workspace:*",
+    "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "husky": "9.1.7",
     "knip": "catalog:",

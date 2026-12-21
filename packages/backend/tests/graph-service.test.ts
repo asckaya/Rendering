@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import * as browserChecks from "../src/core/infra/browser-checks.ts";
 import { openDatabase } from "../src/core/run/database.ts";

@@ -27,28 +27,25 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version-file: .node-version
-          cache: pnpm
+          bun-version-file: .bun-version
       - name: Install locked dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - name: Install PDF text parser
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends poppler-utils
           pdftotext -v
       - name: Install chrome-headless-shell
-        run: pnpm setup:browser
+        run: bun run setup:browser
       - name: Check types, lint, tests and unused code
-        run: pnpm check
+        run: bun run check
       - name: Install Chromium for Playwright
-        run: pnpm exec playwright install --with-deps chromium
+        run: bunx playwright install --with-deps chromium
       - name: Check workbench preview in Chromium
-        run: pnpm test:e2e
+        run: bun run test:e2e
 
   build:
     name: Build
@@ -59,14 +56,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version-file: .node-version
-          cache: pnpm
+          bun-version-file: .bun-version
       - name: Install locked dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build the web client
-        run: pnpm build
+        run: bun install --frozen-lockfile
+      - name: Build the web client and server executable
+        run: |
+          bun run build
+          bun run compile

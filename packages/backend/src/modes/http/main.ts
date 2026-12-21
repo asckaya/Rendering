@@ -1,4 +1,3 @@
-import cluster from "node:cluster";
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -59,14 +58,30 @@ async function start(): Promise<void> {
 
 const requested =
 	values.workers === undefined ? undefined : Number(values.workers);
-const workers = workerCount(requested);
+const requestedWorkers = workerCount(requested);
+// Sharing one port across processes relies on Linux SO_REUSEPORT; other platforms run one worker.
+const workers =
+	process.platform === "linux"
+		? requestedWorkers
+		: Math.min(1, requestedWorkers);
+if (workers !== requestedWorkers)
+	log.warn("multiple workers require Linux SO_REUSEPORT; starting one worker", {
+		requested: requestedWorkers,
+	});
 // Worker ids must be stable across restarts and unique across every process sharing the database.
 // The port is both; `RENDERING_WORKER_ID` overrides it for deployments that assign their own ids.
 const base =
 	process.env.RENDERING_WORKER_ID ??
 	String(Number(values.port ?? DEFAULT_PORT));
-if (cluster.isPrimary && workers > 1) {
+const manualWorker = process.env.RENDERING_WORKER_ID !== undefined;
+if (
+	!manualWorker &&
+	process.env.RENDERING_CLUSTER_CHILD !== "1" &&
+	workers > 1
+) {
 	startCluster(workers, base);
+	// Keep the supervisor alive while its children serve requests and restart.
+	await new Promise<void>(() => {});
 } else {
 	process.env.RENDERING_WORKER_ID ??= `${base}-0`;
 	await start();

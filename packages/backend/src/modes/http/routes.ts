@@ -1,12 +1,10 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join, relative, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
-import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { ExpertProfileError } from "../../core/config/expert-profile.ts";
 import { taskOptionsSchema } from "../../core/config/task-options.ts";
 import { themeInfo } from "../../core/design/design-tokens.ts";
@@ -48,6 +46,7 @@ import {
 	send,
 	sendFile,
 } from "./respond.ts";
+import { sseResponse } from "./sse.ts";
 
 const PREVIEW_HOST = /^([a-z0-9_-]+)\.localhost(?::\d+)?$/u;
 const PREVIEW_PATH = /^\/preview\/([a-z0-9_-]+)\/(.*)$/u;
@@ -58,14 +57,13 @@ export type PreviewTarget =
 	| { readonly kind: "path"; readonly host: string; readonly pathname: string };
 
 /** The preview host wins over the path prefix, matching the adapter's long-standing precedence. */
-export function previewTarget(
-	request: IncomingMessage,
-): PreviewTarget | undefined {
-	const host = PREVIEW_HOST.exec(request.headers.host ?? "");
+export function previewTarget(request: Request): PreviewTarget | undefined {
+	const requestUrl = new URL(request.url);
+	const host = PREVIEW_HOST.exec(
+		request.headers.get("host") ?? requestUrl.host,
+	);
 	if (host?.[1] !== undefined) return { kind: "host", host: host[1] };
-	const pathname = new URL(request.url ?? "/", "http://preview.localhost")
-		.pathname;
-	const path = PREVIEW_PATH.exec(pathname);
+	const path = PREVIEW_PATH.exec(requestUrl.pathname);
 	if (path?.[1] !== undefined)
 		return { kind: "path", host: path[1], pathname: path[2] ?? "" };
 	return undefined;
@@ -96,15 +94,14 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 
 	// Sandboxed preview pages are public capability URLs, so they are answered before auth.
 	app.use("*", async (c, next) => {
-		const target = previewTarget(c.env.incoming);
+		const request = c.req.raw;
+		const target = previewTarget(request);
 		if (target === undefined) return next();
 		if (c.req.method !== "GET" && c.req.method !== "HEAD")
 			return new Response(null, { status: 405 });
 
-		const request = c.env.incoming;
 		try {
-			const pathname = new URL(request.url ?? "/", "http://preview.localhost")
-				.pathname;
+			const pathname = new URL(request.url).pathname;
 			const resource = await rendering.artifacts.previewResource(
 				target.host,
 				decodeURIComponent(
@@ -116,13 +113,14 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 				headers: previewHeaders(
 					resource.name,
 					target.kind === "path"
-						? new URL(request.url ?? "/", `http://${request.headers.host}`)
-								.origin
-						: `http://${target.host}.localhost:${request.socket.localPort}`,
+						? new URL(request.url).origin
+						: `http://${target.host}.localhost:${c.env.localPort}`,
 					resource.immutable,
 					// Sandboxed pages have an opaque origin. Only their capability-addressed
 					// preview assets accept it; authenticated API responses never do.
-					request.headers.origin === "null" ? "null" : allowedOrigin(request),
+					request.headers.get("origin") === "null"
+						? "null"
+						: allowedOrigin(request),
 				),
 			});
 		} catch (error) {
@@ -153,7 +151,7 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 			await next();
 			return;
 		}
-		const user = auth.authenticate(c.env.incoming);
+		const user = auth.authenticate(c.req.raw);
 		if (user === undefined) {
 			return send(c, 401, {
 				error: "需要令牌",
@@ -171,13 +169,13 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 	// The renderer bootstraps with this once per page load. A remote deployment has no
 	// bootstrap: the browser presents a token issued by an admin.
 	app.all("/session", (c) => {
-		const request = c.env.incoming;
+		const request = c.req.raw;
 		const user = auth.authenticate(request);
-		const admin = auth.isAdmin(request);
+		const admin = auth.isAdmin(request, c.env.remoteAddress);
 		// A presented token identifies the person; the bootstrap token is for the local page that has none.
 		if (user !== undefined)
 			return send(c, 200, { user, ...(admin ? { admin: true } : {}) });
-		const token = auth.bootstrapToken(request);
+		const token = auth.bootstrapToken(c.env.remoteAddress);
 		if (token !== undefined)
 			return send(c, 200, { token, ...(admin ? { admin: true } : {}) });
 		return admin
@@ -187,7 +185,7 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 
 	// Admin user management authenticates with the admin credential, not a user token.
 	app.all("/users", jsonBodyLimit(), async (c) => {
-		if (!auth.isAdmin(c.env.incoming))
+		if (!auth.isAdmin(c.req.raw, c.env.remoteAddress))
 			return send(c, 403, { error: "只有管理员可以管理用户" });
 		if (c.req.method === "GET")
 			return send(c, 200, { users: auth.users.list() });
@@ -436,11 +434,12 @@ function registerLibraryRoutes(
 
 	const evolve = async (c: Context<HttpEnv>, scope: string) => {
 		const controller = new AbortController();
+		const signal = c.req.raw.signal;
 		const closed = () => {
-			if (!c.env.outgoing.writableEnded)
-				controller.abort(new Error("客户端已取消技能修改生成"));
+			controller.abort(new Error("客户端已取消技能修改生成"));
 		};
-		c.env.outgoing.on("close", closed);
+		if (signal.aborted) closed();
+		else signal.addEventListener("abort", closed, { once: true });
 		try {
 			return send(
 				c,
@@ -448,7 +447,7 @@ function registerLibraryRoutes(
 				await library.evolve(scope, await readJson(c), controller.signal),
 			);
 		} finally {
-			c.env.outgoing.off("close", closed);
+			signal.removeEventListener("abort", closed);
 		}
 	};
 
@@ -486,7 +485,7 @@ function registerSettingsRoutes(
 	const handler = async (c: Context<HttpEnv>) => {
 		if (settings === undefined)
 			return send(c, 503, { error: "当前服务未启用配置管理" });
-		if (c.req.method !== "GET" && !auth.isAdmin(c.env.incoming))
+		if (c.req.method !== "GET" && !auth.isAdmin(c.req.raw, c.env.remoteAddress))
 			return send(c, 403, { error: "只有管理员可以修改全局配置" });
 		try {
 			if (c.req.method === "GET" && !c.req.path.endsWith("/credentials"))
@@ -754,40 +753,31 @@ function registerRunsRoutes(app: Hono<HttpEnv>, rendering: Rendering): void {
 				: Number(cursorParam);
 		let cursor = Number.isFinite(since) ? Math.max(-1, Math.floor(since)) : -1;
 
-		return streamSSE(c, async (stream) => {
+		return sseResponse(c.req.raw, async (stream) => {
 			let closed = false;
 			let idle = 0;
-			const onClose = () => {
-				closed = true;
-				stream.abort();
-			};
 			stream.onAbort(() => {
 				closed = true;
 			});
-			c.env.outgoing.once("close", onClose);
-			try {
-				while (!closed) {
-					const page = rendering.eventsSince(id, cursor, 500);
-					for (const { seq, event } of page) {
-						cursor = seq;
-						await writeEvent(stream, c.env.outgoing, event, seq);
-					}
-					const status = rendering.status(id, user.id);
-					if (status === undefined) break;
-					if (
-						page.length === 0 &&
-						["done", "failed", "cancelled"].includes(status)
-					)
-						break;
-					if (page.length === 0) {
-						idle += 1;
-						if (idle % 60 === 0 && !closed)
-							await stream.write(": keep-alive\n\n");
-						await delay(500);
-					}
+			while (!closed) {
+				const page = rendering.eventsSince(id, cursor, 500);
+				for (const { seq, event } of page) {
+					cursor = seq;
+					await stream.writeEvent(event, seq);
 				}
-			} finally {
-				c.env.outgoing.off("close", onClose);
+				const status = rendering.status(id, user.id);
+				if (status === undefined) break;
+				if (
+					page.length === 0 &&
+					["done", "failed", "cancelled"].includes(status)
+				)
+					break;
+				if (page.length === 0) {
+					idle += 1;
+					if (idle % 60 === 0 && !closed)
+						await stream.writeComment("keep-alive");
+					await delay(500);
+				}
 			}
 		});
 	});
@@ -802,37 +792,6 @@ function registerRunsRoutes(app: Hono<HttpEnv>, rendering: Rendering): void {
 		);
 		return found ? send(c, 200, found) : send(c, 404, { error: "not found" });
 	});
-}
-
-/** Deltas may be dropped under backpressure; every persisted event still goes out. */
-const SSE_BACKLOG_BYTES = 256 * 1024;
-
-function typeOf(value: unknown): string | undefined {
-	if (typeof value !== "object" || value === null || !("type" in value))
-		return undefined;
-	const { type } = value;
-	return typeof type === "string" ? type : undefined;
-}
-
-async function writeEvent(
-	stream: SSEStreamingApi,
-	outgoing: ServerResponse,
-	value: unknown,
-	id?: number,
-): Promise<void> {
-	if (stream.aborted || outgoing.destroyed || outgoing.writableEnded) return;
-	// Deltas are live-only (never persisted), so a backed-up socket drops them first instead
-	// of letting Node buffer a whole run's tokens in memory.
-	if (
-		typeOf(value) === "agent:delta" &&
-		outgoing.writableLength > SSE_BACKLOG_BYTES
-	)
-		return;
-	const message: { data: string; id?: string } = {
-		data: JSON.stringify(value),
-	};
-	if (id !== undefined) message.id = String(id);
-	await stream.writeSSE(message);
 }
 
 async function streamRun(
@@ -865,38 +824,33 @@ async function streamRun(
 		(outcome) => ({ outcome }),
 		(error: unknown) => ({ error }),
 	);
-	const response = streamSSE(c, async (stream) => {
-		const onClose = () => stream.abort();
-		c.env.outgoing.once("close", onClose);
-		await writeEvent(stream, c.env.outgoing, {
+	return sseResponse(c.req.raw, async (stream) => {
+		await stream.writeEvent({
 			type: "run:id",
 			id: handle.id,
 		});
 
 		// A model turn can stay silent for minutes; proxies and fetch clients drop an idle stream.
 		const keepAlive = setInterval(() => {
-			if (!stream.aborted) void stream.write(": keep-alive\n\n");
+			if (!stream.aborted) void stream.writeComment("keep-alive");
 		}, 30_000);
 		keepAlive.unref();
 		try {
 			for await (const event of handle.events)
-				await writeEvent(stream, c.env.outgoing, event, event.seq);
+				await stream.writeEvent(event, event.seq);
 		} finally {
 			clearInterval(keepAlive);
-			c.env.outgoing.off("close", onClose);
 		}
 
 		const result = await settled;
 		if ("error" in result) throw result.error;
 		const outcome = result.outcome;
-		await writeEvent(stream, c.env.outgoing, {
+		await stream.writeEvent({
 			type: "result",
 			id: outcome.id,
 			files: outcome.files,
 		});
 	});
-	response.headers.set("content-type", "text/event-stream; charset=utf-8");
-	return response;
 }
 
 function errorMessage(error: unknown): string {
