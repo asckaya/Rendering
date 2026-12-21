@@ -13,7 +13,7 @@ bun run start                    # bun packages/backend/src/modes/http/main.ts
 
 ## 单文件可执行程序
 
-`bun run compile`（在仓库根目录直接执行 `bun compile` 也会运行同一脚本）用 Bun 的 AOT `bun compile` 把后端入口打成 `dist/rendering-server`，并在同目录放置 pi 图片工具需要的 `photon_rs_bg.wasm`。构建传入 `--aot-allow-code-from-disk`，因为运行时要动态加载工作区的 `rendering.config.ts` 和磁盘上的扩展。可执行程序不内嵌工作区资源，启动时通过 `--root` 指向包含配置和工作区数据的目录（默认当前目录）：
+`bun run compile`（在仓库根目录直接执行 `bun compile` 也会运行同一脚本）用 Bun 的 AOT `bun compile` 把后端入口打成 `dist/rendering-server`，并在同目录放置 pi 图片工具需要的 `photon_rs_bg.wasm` 以及 PDF 文字提取需要的 `pdfjs/`（PDF.js CMaps 和标准字体）。构建传入 `--aot-allow-code-from-disk`，因为运行时要动态加载工作区的 `rendering.config.ts` 和磁盘上的扩展。可执行程序不内嵌工作区资源，启动时通过 `--root` 指向包含配置和工作区数据的目录（默认当前目录）：
 
 ```bash
 bun run build
@@ -24,7 +24,7 @@ bun run compile
 ./dist/rendering-server --root /srv/rendering
 ```
 
-`--root` 目录需要包含 `rendering.config.ts`、`config/`（工作流、专家、技能、设计系统等产品资源）和 `apps/web/dist`（需要托管前端时）；运行状态与交付写入该目录的 `.rendering/`。
+部署时把 `dist/rendering-server`、`dist/photon_rs_bg.wasm` 和 `dist/pdfjs/` 一起分发，`pdfjs/` 必须与可执行文件同级。`--root` 目录需要包含 `rendering.config.ts`、`config/`（工作流、专家、技能、设计系统等产品资源）和 `apps/web/dist`（需要托管前端时）；运行状态与交付写入该目录的 `.rendering/`。
 
 | 关注点 | 行为 |
 | --- | --- |
@@ -45,15 +45,7 @@ bun run compile
 
 ## PDF 附件解析
 
-PDF 文字提取和对应的集成测试依赖服务端 Poppler 的 `pdftotext`，它不由 `bun install` 安装。Ubuntu / Debian 部署前执行：
-
-```bash
-sudo apt-get update
-sudo apt-get install --yes --no-install-recommends poppler-utils
-pdftotext -v
-```
-
-其他系统同样需要安装 Poppler 并将 `pdftotext` 放入服务进程的 `PATH`。扫描件尚不支持 OCR。
+PDF 文字提取在进程内由 `unpdf`（内置 serverless PDF.js）完成，不依赖系统 `pdftotext`、Poppler 或外部进程。中文等需要预定义 CMap 的 PDF 使用 `pdfjs-dist` 提供的 `cmaps` 和 `standard_fonts`：源码运行时从 `node_modules/pdfjs-dist` 读取，`bun run compile` 会将其复制到 `dist/pdfjs/`，部署编译产物时保持该目录与可执行文件同级。扫描件尚不支持 OCR。
 
 ## 浏览器
 

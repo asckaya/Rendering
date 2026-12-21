@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, cp, mkdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,5 +30,14 @@ const piManifest = backendRequire.resolve('@earendil-works/pi-coding-agent/packa
 const piRequire = createRequire(piManifest);
 const photonWasm = piRequire.resolve('@silvia-odwyer/photon-node/photon_rs_bg.wasm');
 await copyFile(photonWasm, join(outDir, 'photon_rs_bg.wasm'));
+
+const pdfjsDir = dirname(backendRequire.resolve('pdfjs-dist/package.json'));
+const pdfjsOut = join(outDir, 'pdfjs');
+await rm(pdfjsOut, { recursive: true, force: true });
+await mkdir(pdfjsOut, { recursive: true });
+await cp(join(pdfjsDir, 'cmaps'), join(pdfjsOut, 'cmaps'), { recursive: true });
+await cp(join(pdfjsDir, 'standard_fonts'), join(pdfjsOut, 'standard_fonts'), {
+  recursive: true,
+});
 
 console.log(`compiled ${relative(root, outfile)} (run with --root <workspace>)`);

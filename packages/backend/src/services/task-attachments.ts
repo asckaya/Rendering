@@ -1,12 +1,12 @@
-import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { extname, join } from "node:path";
-import { promisify } from "node:util";
+import { createRequire } from "node:module";
+import { dirname, extname, join } from "node:path";
+import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
 import { statePaths } from "../core/run/state-paths.ts";
 
-const runFile = promisify(execFile);
 const idSchema = z.string().uuid();
 const metadataSchema = z.object({
 	id: idSchema,
@@ -35,6 +35,41 @@ function ownerRoot(root: string, userId: string) {
 }
 function folder(root: string, userId: string, id: string) {
 	return join(ownerRoot(root, userId), idSchema.parse(id));
+}
+function pdfjsDataDirectory() {
+	const packaged = join(dirname(process.execPath), "pdfjs");
+	if (
+		existsSync(join(packaged, "cmaps")) &&
+		existsSync(join(packaged, "standard_fonts"))
+	)
+		return packaged;
+	try {
+		return dirname(
+			createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
+		);
+	} catch (error) {
+		throw new Error(
+			"PDF 解析组件缺失：请安装依赖，或将 dist/pdfjs 与可执行文件放在同一目录",
+			{ cause: error },
+		);
+	}
+}
+async function extractPdfText(bytes: Uint8Array, resources: string) {
+	const pdf = await getDocumentProxy(new Uint8Array(bytes), {
+		cMapUrl: `${join(resources, "cmaps")}/`,
+		cMapPacked: true,
+		standardFontDataUrl: `${join(resources, "standard_fonts")}/`,
+		verbosity: 0,
+	});
+	try {
+		const text = (await extractText(pdf, { mergePages: true })).text;
+		// PDF.js can map unified ideographs to equivalent CJK radicals (e.g. ⽅ for 方).
+		return text.replace(/[\u2E80-\u2EFF\u2F00-\u2FDF]/g, (char) =>
+			char.normalize("NFKC"),
+		);
+	} finally {
+		await pdf.loadingTask.destroy();
+	}
 }
 function htmlText(text: string) {
 	return text
@@ -78,19 +113,13 @@ export async function saveTaskAttachment(
 		await writeFile(source, bytes, { mode: 0o600 });
 		let text: string;
 		if (type === ".pdf") {
+			const resources = pdfjsDataDirectory();
 			try {
-				text = (
-					await runFile(
-						"pdftotext",
-						["-layout", "-enc", "UTF-8", source, "-"],
-						{ maxBuffer: 4 * 1024 * 1024 },
-					)
-				).stdout;
+				text = await extractPdfText(bytes, resources);
 			} catch (error) {
-				throw new Error(
-					"PDF 解析失败：文件可能受密码保护、损坏，或服务器未安装 pdftotext",
-					{ cause: error },
-				);
+				throw new Error("PDF 解析失败：文件可能受密码保护或已损坏", {
+					cause: error,
+				});
 			}
 			if (!text.trim())
 				throw new Error(

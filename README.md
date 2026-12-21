@@ -35,7 +35,7 @@ bun run storybook:build  # static component preview under .rendering/storybook
 
 One server process serves the API, the SSE stream and the built client from `apps/web/dist`. `bun run dev` runs the API from source and Vite together; production runs `bun run start` after `bun run build`.
 
-`bun run compile` (also invoked by `bun compile`) compiles the HTTP entry ahead of time with Bun's `bun compile` into `dist/rendering-server` and copies `photon_rs_bg.wasm` next to it for pi's image tools. It passes `--aot-allow-code-from-disk` so the executable can still load `rendering.config.ts` and on-disk extensions at runtime. The executable reads `config/`, `rendering.config.ts`, `apps/web/dist` and `.rendering/` from the workspace named by `--root` (defaults to the current directory), so build the web client first when the executable should serve the UI.
+`bun run compile` (also invoked by `bun compile`) compiles the HTTP entry ahead of time with Bun's `bun compile` into `dist/rendering-server`, and copies `photon_rs_bg.wasm` and `pdfjs/` (PDF.js CMaps and standard fonts) next to it. It passes `--aot-allow-code-from-disk` so the executable can still load `rendering.config.ts` and on-disk extensions at runtime. The executable reads `config/`, `rendering.config.ts`, `apps/web/dist` and `.rendering/` from the workspace named by `--root` (defaults to the current directory), so build the web client first when the executable should serve the UI. Deploy `rendering-server`, `photon_rs_bg.wasm` and `pdfjs/` together from `dist/`.
 
 ## Layout
 
@@ -110,7 +110,7 @@ These directories are user data. Refactors and directory moves never clear histo
 
 ## HTTP surface
 
-The composer accepts up to six PDF, HTML, TXT, Markdown, JSON, CSS or CSV references (16 MiB per file). PDF extraction requires `pdftotext` from Poppler; scanned PDFs are rejected with an explanation. HTML is parsed as reference text without executing scripts. Files live under user-specific `.rendering/imports/attachments/` and are staged into each run's workspace. References carry into later turns and can be removed from the draft; ZIP and image understanding are not included. Uploads use authenticated `POST /attachments`, with metadata at `GET /attachments/:id`.
+The composer accepts up to six PDF, HTML, TXT, Markdown, JSON, CSS or CSV references (16 MiB per file). PDF text is extracted in-process with `unpdf`/PDF.js, including predefined CJK CMaps, with no external CLI; scanned PDFs are rejected with an explanation. HTML is parsed as reference text without executing scripts. Files live under user-specific `.rendering/imports/attachments/` and are staged into each run's workspace. References carry into later turns and can be removed from the draft; ZIP and image understanding are not included. Uploads use authenticated `POST /attachments`, with metadata at `GET /attachments/:id`.
 
 Continuing from a run retains its requirements, attachment references and an editable copy of its immutable page. Each turn has its own run and snapshot; the sidebar groups turns into one conversation, and previous turns stay in the transcript. Projects carry a display name and pin state in `project.json`; conversations can be renamed and pinned independently. Deleting a conversation removes every turn in its thread; deleting a project stops its runs, then removes its runs, artifacts, preview keys and directory. Renaming a project moves `users/<user>/<slug>` and rewrites that user's run records.
 
