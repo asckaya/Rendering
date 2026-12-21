@@ -11,8 +11,10 @@ const manifest = z.looseObject({
 	devDependencies: dependencies.optional(),
 });
 const REACT_VERSION = "^19.3.1";
+const VUE_VERSION = "^3.5.48";
 const VITE_VERSION = "^8.4.1";
 const REACT_PLUGIN_VERSION = "^6.3.1";
+const VUE_PLUGIN_VERSION = "^6.1.2";
 
 /**
  * Technical scaffold: only the minimum needed to run, with no design decisions.
@@ -76,6 +78,52 @@ export async function scaffold(
 		// No file partition: App and components both belong to the agent, and order avoids conflicts.
 		files["src/App.jsx"] =
 			"export default function App() {\n  return <main><h1>待生成</h1></main>;\n}\n";
+		if (kit?.targets.includes(target.id)) Object.assign(files, kit.files);
+	}
+
+	if (target.id === "vue-vite") {
+		const vueKit = kit?.targets.includes("vue-vite") === true ? kit : undefined;
+		files["package.json"] = JSON.stringify(
+			{
+				name: "page",
+				private: true,
+				type: "module",
+				scripts: {
+					dev: "vite",
+					build: "vite build",
+					preview: "vite preview",
+				},
+				dependencies: {
+					vue: VUE_VERSION,
+					...(vueKit?.dependencies ?? {}),
+				},
+				devDependencies: {
+					vite: VITE_VERSION,
+					"@vitejs/plugin-vue": VUE_PLUGIN_VERSION,
+				},
+			},
+			null,
+			2,
+		);
+		const viteImports = [
+			"import { defineConfig } from 'vite';",
+			"import vue from '@vitejs/plugin-vue';",
+			...(vueKit?.vite?.imports ?? []),
+		];
+		const vitePlugins = vueKit?.vite?.plugins ?? ["vue()"];
+		files["vite.config.js"] =
+			`${viteImports.join("\n")}\n\nexport default defineConfig({ base: './', plugins: [${vitePlugins.join(", ")}] });\n`;
+		files["index.html"] =
+			'<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>页面</title>\n</head>\n<body>\n<div id="app"></div>\n<script type="module" src="/src/main.js"></script>\n</body>\n</html>\n';
+		const bootstrap =
+			vueKit?.bootstrap ??
+			"import { createApp } from 'vue';\n\ncreateApp(App).mount('#app');";
+		files["src/main.js"] =
+			`import App from './App.vue';\nimport './styles.css';\n\n${bootstrap}\n`;
+		files["src/styles.css"] =
+			vueKit?.styles ?? ":root {\n  color-scheme: light;\n}\n";
+		files["src/App.vue"] =
+			"<script setup>\n</script>\n\n<template>\n  <main><h1>待生成</h1></main>\n</template>\n";
 		if (kit?.targets.includes(target.id)) Object.assign(files, kit.files);
 	}
 
