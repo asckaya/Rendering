@@ -9,6 +9,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { hasCode, isMissingPath } from "../../utils/errors.ts";
 import { statePaths } from "../run/state-paths.ts";
 import { parseSkill, type Skill } from "./skill-registry.ts";
 
@@ -78,18 +79,14 @@ export async function snapshotEnterpriseSkills(
 				if (packageHash(await packageFiles(dir)) !== hash)
 					throw new Error("技能缓存完整性校验失败");
 			} catch (error) {
-				if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+				if (!isMissingPath(error)) throw error;
 				const temp = join(cache, `.tmp-${randomUUID()}`);
 				try {
 					await savePackage(temp, files);
 					try {
 						await rename(temp, dir);
 					} catch (failure) {
-						if (
-							!["EEXIST", "ENOTEMPTY"].includes(
-								(failure as NodeJS.ErrnoException).code ?? "",
-							)
-						)
+						if (!hasCode(failure, "EEXIST") && !hasCode(failure, "ENOTEMPTY"))
 							throw failure;
 						if (packageHash(await packageFiles(dir)) !== hash)
 							throw new Error("技能缓存内容冲突");

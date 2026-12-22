@@ -13,11 +13,7 @@ import {
 } from "../core/design/integrations/index.ts";
 import { TARGETS } from "../core/design/target.ts";
 import type { Skill } from "../core/skills/skill-registry.ts";
-
-export {
-	type TaskOptions,
-	taskOptionsSchema,
-} from "../core/config/task-options.ts";
+import { buildTargetsAllowed, offlineMode } from "../utils/env.ts";
 
 export class TaskOptionsError extends Error {}
 
@@ -29,6 +25,10 @@ export function taskConfiguration(
 ) {
 	const options = taskOptionsSchema.parse(input);
 	const additionalSkills = options.additionalSkills ?? [];
+	const documentWorkflow =
+		options.taskType === "requirements" ||
+		options.taskType === "competitive" ||
+		options.taskType === "document";
 	const config: RenderingConfig = {
 		...base,
 		target: options.target ?? base.target,
@@ -36,7 +36,8 @@ export function taskConfiguration(
 		theme: options.theme ?? base.theme,
 		themeMode: options.themeMode ?? base.themeMode,
 		fontScale: options.fontScale ?? base.fontScale,
-		workflow: options.workflow ?? base.workflow,
+		workflow:
+			options.workflow ?? (documentWorkflow ? "documents" : base.workflow),
 		template:
 			options.template === undefined
 				? base.template
@@ -58,6 +59,14 @@ export function taskConfiguration(
 	};
 	if (!TARGETS.some((item) => item.id === config.target))
 		throw new TaskOptionsError("请选择有效的交付目标");
+	if (
+		offlineMode() &&
+		!buildTargetsAllowed() &&
+		config.target !== "static-html"
+	)
+		throw new TaskOptionsError(
+			"内网离线部署当前只开放静态 HTML 原型；React/Vue 工程原型还需要前端构建环境，请把交付形式切换为静态 HTML",
+		);
 	if (!THEMES.some((item) => item.id === config.theme))
 		throw new TaskOptionsError("请选择有效的设计主题");
 	if (

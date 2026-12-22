@@ -6,6 +6,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import { isMissingPath } from "../../utils/errors.ts";
 import { createSerialQueue } from "../../utils/serial.ts";
 
 /**
@@ -30,7 +31,7 @@ export const LEDGER = {
 	progress: "ledger/progress.txt",
 } as const;
 
-export type TaskStatus = "pending" | "running" | "done" | "failed";
+type TaskStatus = "pending" | "running" | "done" | "failed";
 
 export interface LedgerTask {
 	readonly id: string;
@@ -114,7 +115,7 @@ export async function readTasks(
 	} catch (error) {
 		// Only a missing file may be treated as empty; permission or I/O errors must throw,
 		// otherwise updateTask writes the empty table back and wipes the ledger.
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+		if (isMissingPath(error)) return [];
 		throw error;
 	}
 
@@ -197,12 +198,6 @@ export function isStuck(
 	if (previous.length === 0 || current.length === 0) return false;
 	const key = (items: readonly string[]) => [...items].sort().join("|");
 	return key(previous) === key(current);
-}
-
-/** Agent output returns by reference: path plus one line, never the body. */
-export interface ArtifactRef {
-	readonly path: string;
-	readonly summary: string;
 }
 
 async function writeTasks(

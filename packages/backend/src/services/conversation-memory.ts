@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -9,6 +9,7 @@ import { assertArtifactName } from "../core/run/artifacts.ts";
 import type { RunState } from "../core/run/run-state.ts";
 import type { RunStore } from "../core/run/run-store.ts";
 import { statePaths } from "../core/run/state-paths.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import type { createArtifactService } from "./artifact-service.ts";
 import { stageTaskAttachments } from "./task-attachments.ts";
 
@@ -31,7 +32,7 @@ async function readOptional(path: string): Promise<unknown | undefined> {
 	try {
 		return JSON.parse(await readFile(path, "utf8"));
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+		if (isMissingPath(error)) return undefined;
 		throw error;
 	}
 }
@@ -171,7 +172,7 @@ export async function prepareConversation(input: {
 					workspace,
 					file.name === "page.html"
 						? "page.html"
-						: "dist/" + file.name.slice(4),
+						: `dist/${file.name.slice(4)}`,
 				);
 				assertArtifactName(file.name);
 				await mkdir(join(destination, ".."), { recursive: true });
@@ -280,6 +281,26 @@ export async function completeConversation(
 		mode: 0o600,
 	});
 	await rename(`${pointer}.tmp`, pointer);
+}
+
+/** Drop the project's implicit continuation pointer when its thread is deleted. */
+export async function forgetConversationHead(
+	projectDir: string,
+	deleted: ReadonlySet<string>,
+) {
+	const path = join(projectDir, "conversation-head.json");
+	let head: unknown;
+	try {
+		head = await readOptional(path);
+	} catch {
+		// A corrupt pointer must not block deleting the conversation it belonged to.
+		await rm(path, { force: true });
+		return;
+	}
+	if (head === undefined) return;
+	const parsed = z.object({ runId: z.string() }).safeParse(head);
+	if (!parsed.success || deleted.has(parsed.data.runId))
+		await rm(path, { force: true });
 }
 
 export async function conversationView(root: string, id: string) {

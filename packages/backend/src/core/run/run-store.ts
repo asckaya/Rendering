@@ -22,6 +22,9 @@ export interface RunRecord {
 	readonly id: string;
 	readonly threadId?: string;
 	readonly threadInput?: string;
+	/** User-set thread title; absent means the first input is still the title. */
+	readonly threadTitle?: string;
+	readonly threadPinned?: boolean;
 	readonly project: string;
 	/** Owner id: one user's runs and projects are invisible to the others. */
 	readonly userId: string;
@@ -51,8 +54,8 @@ export interface ArtifactRecord {
 /**
  * History port.
  *
- * Today it is SQLite; moving to Postgres or a remote service later
- * only requires implementing this interface, with no service-layer change.
+ * SQLite implements it here; another backend only has to implement this interface, with no
+ * service-layer change.
  */
 export interface RunStore {
 	create(input: {
@@ -93,9 +96,30 @@ export interface RunStore {
 	 */
 	recoverable(owner: string, limit: number): readonly RunRecord[];
 	/** Number of runs in one project, for precise deletion. */
-	countByProject(project: string): number;
-	deleteByProject(project: string): number;
+	countByProject(project: string, userId?: string): number;
+	/** Run counts per project for one user, so listing projects stays one query. */
+	countsByProject(userId: string): ReadonlyMap<string, number>;
+	deleteByProject(project: string, userId?: string): number;
+	/** Delete exactly these runs; cascades remove their events and artifacts. */
+	deleteRuns(ids: readonly string[]): number;
+	/** Thread metadata keyed by the thread root run id. */
+	threads(
+		ids: readonly string[],
+		userId: string,
+	): ReadonlyMap<string, { title: string | null; pinned: boolean }>;
+	setThread(
+		id: string,
+		userId: string,
+		patch: { title?: string | null; pinned?: boolean },
+	): void;
+	deleteThreads(ids: readonly string[]): number;
+	/** Rename a project across its runs and preview keys. */
+	renameProject(from: string, to: string, userId: string): number;
+	renamePreviewProject(userId: string, from: string, to: string): void;
+	forgetPreviews(userId: string, project: string): void;
 	get(id: string): RunRecord | undefined;
+	/** The first `run:memory` event of each run, which carries its thread identity. */
+	memories(ids: readonly string[]): ReadonlyMap<string, RenderingEvent>;
 	events(id: string, limit?: number): readonly RenderingEvent[];
 	/** Events after `afterSeq`, for SSE replay and for a worker that took over a run. */
 	eventsSince(
@@ -110,8 +134,6 @@ export interface RunStore {
 	 */
 	journal(id: string): unknown;
 	saveJournal(id: string, journal: unknown): void;
-	/** Import a snapshot from the file layout only when the row has none yet. */
-	importJournal(id: string, journal: unknown): boolean;
 	/** Resolves a preview host back to its owner; written when a project manifest is served. */
 	rememberPreview(key: string, userId: string, project: string): void;
 	previewOwner(key: string): { userId: string; project: string } | undefined;

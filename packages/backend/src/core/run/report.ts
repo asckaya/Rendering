@@ -12,7 +12,7 @@ export interface Report {
 	readonly ok: boolean;
 }
 
-export function summarize(findings: readonly Finding[]): Summary {
+function summarize(findings: readonly Finding[]): Summary {
 	const count = (level: Level): number =>
 		findings.filter((finding) => finding.level === level).length;
 	return { pass: count("pass"), warn: count("warn"), fail: count("fail") };

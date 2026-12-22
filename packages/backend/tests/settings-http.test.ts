@@ -1,11 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import type { FileConfig } from "../src/core/config/config-schema.ts";
 import { serve } from "../src/modes/http/index.ts";
-import type { SettingsSnapshot } from "../src/services/settings-service.ts";
+import type { SettingsSnapshot } from "../src/services/settings-types.ts";
 
 let root: string;
 let server: Awaited<ReturnType<typeof serve>>;
@@ -247,6 +247,10 @@ describe("client configuration", () => {
 			template: undefined,
 			themeMode: "dark",
 			thinkingLevel: "high",
+			models: initial.settings.models?.map((model) => ({
+				...model,
+				input: ["text", "image"],
+			})),
 		};
 		const response = await save({ revision: initial.revision, settings });
 		expect(response.status).toBe(200);
@@ -254,10 +258,16 @@ describe("client configuration", () => {
 		expect(updated.settings.timeoutMs).toBe(120000);
 		expect(updated.settings.maxRepairRounds).toBe(3);
 		expect(updated.settings.template).toBeUndefined();
+		expect(updated.settings.models?.[0]?.input).toEqual(["text", "image"]);
 		const reloaded = await loadConfig({ cwd: root, root, values });
 		expect(reloaded.timeoutMs).toBe(120000);
 		expect(reloaded.thinkingLevel).toBe("high");
 		expect(reloaded.template).toBeUndefined();
+		expect(reloaded.models?.[0]?.input).toEqual(["text", "image"]);
+		const registry = JSON.parse(
+			await readFile(join(root, ".pi/agent/models.json"), "utf8"),
+		);
+		expect(registry.providers.test.models[0].input).toEqual(["text", "image"]);
 		expect(
 			JSON.parse(await readFile(join(root, ".rendering/settings.json"), "utf8"))
 				.template,

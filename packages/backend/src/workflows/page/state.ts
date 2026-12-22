@@ -45,6 +45,9 @@ export interface PageState extends RunState {
 	clarifications: readonly string[];
 	/** Structured design source (optional): present only when the client supplied a design file. */
 	design: DesignSource | undefined;
+	/** Documents workflow metadata; absent in page runs. */
+	documentKind?: "requirements" | "competitive" | "document";
+	documentFiles?: readonly string[];
 }
 
 export function initialPageState(input = ""): PageState {

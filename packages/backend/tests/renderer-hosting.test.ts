@@ -1,8 +1,9 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { z } from "zod";
 import { loadConfig } from "../src/config.ts";
 import { openDatabase } from "../src/core/run/database.ts";
@@ -18,10 +19,11 @@ beforeEach(async () => {
 	await mkdir(join(renderer, "assets"), { recursive: true });
 	await writeFile(join(renderer, "index.html"), "<!doctype html><div id=root>");
 	await writeFile(join(renderer, "assets/app.js"), "console.log(1)");
-	await writeFile(
-		join(renderer, "assets/big.js"),
-		"console.log(1);".repeat(400),
-	);
+	const big = "console.log(1);".repeat(400);
+	await writeFile(join(renderer, "assets/big.js"), big);
+	// The client build writes the compressed twins; the server never encodes on the fly.
+	await writeFile(join(renderer, "assets/big.js.gz"), gzipSync(big));
+	await writeFile(join(renderer, "assets/big.js.br"), brotliCompressSync(big));
 	const config = await loadConfig({ cwd: root, root, values: { experts: [] } });
 	server = await serve({ config, port: 0, rendererDir: renderer });
 });
@@ -160,19 +162,21 @@ describe("renderer hosting", () => {
 		).toContain("id=root");
 	});
 
-	it("compresses text assets and keeps the shell revalidating", async () => {
+	it("serves the build's precompressed twins and keeps the shell revalidating", async () => {
 		const big = "console.log(1);".repeat(400);
 		const gzip = await fetch(`${server.url}/assets/big.js`, {
 			headers: { "accept-encoding": "gzip" },
 		});
 		expect(gzip.headers.get("content-encoding")).toBe("gzip");
 		expect(gzip.headers.get("vary")?.toLowerCase()).toBe("accept-encoding");
+		expect(gzip.headers.get("content-type")).toContain("text/javascript");
 		expect(await gzip.text()).toBe(big);
 
 		const brotli = await fetch(`${server.url}/assets/big.js`, {
 			headers: { "accept-encoding": "br" },
 		});
 		expect(brotli.headers.get("content-encoding")).toBe("br");
+		expect(brotli.headers.get("content-type")).toContain("text/javascript");
 		expect(await brotli.text()).toBe(big);
 
 		const plain = await fetch(`${server.url}/assets/big.js`, {
@@ -188,11 +192,37 @@ describe("renderer hosting", () => {
 			(await fetch(`${server.url}/assets/app.js`)).headers.get("cache-control"),
 		).toContain("immutable");
 
-		// A 14-byte asset gains nothing from an encoding header.
+		// An asset the build did not precompress is served as it is: no runtime encoder.
 		const small = await fetch(`${server.url}/assets/app.js`, {
 			headers: { "accept-encoding": "gzip" },
 		});
 		expect(small.headers.get("content-encoding")).toBeNull();
+		expect(await small.text()).toBe("console.log(1)");
+	});
+
+	it("answers HEAD, byte ranges and conditional requests from the preloaded build", async () => {
+		const head = await fetch(`${server.url}/`, { method: "HEAD" });
+		expect(head.status).toBe(200);
+		expect(head.headers.get("content-length")).toBe(
+			String(Buffer.byteLength("<!doctype html><div id=root>")),
+		);
+		expect(await head.text()).toBe("");
+
+		const range = await fetch(`${server.url}/assets/big.js`, {
+			headers: { range: "bytes=0-9" },
+		});
+		expect(range.status).toBe(206);
+		expect(range.headers.get("content-range")).toBe("bytes 0-9/6000");
+		expect(await range.text()).toBe("console.lo");
+
+		const first = await fetch(`${server.url}/assets/app.js`);
+		const etag = first.headers.get("etag");
+		expect(etag).not.toBeNull();
+		const cached = await fetch(`${server.url}/assets/app.js`, {
+			headers: { "if-none-match": etag ?? "" },
+		});
+		expect(cached.status).toBe(304);
+		expect(await cached.text()).toBe("");
 	});
 
 	it("stores uploaded design tokens where the backend can read them", async () => {

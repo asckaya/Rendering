@@ -67,6 +67,8 @@
     "contextWindow": "上下文窗口",
     "maxTokens": "最大输出 Token",
     "reasoning": "支持推理",
+    "vision": "支持图片输入",
+    "visionHint": "启用后才会把页面截图交给模型；模型不支持图片时请保持关闭。",
     "remove": "移除模型",
     "removeInUse": "先为 {{names}} 选择其他模型",
     "removeOnly": "需要保留一个可用模型",

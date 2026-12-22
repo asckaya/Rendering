@@ -27,12 +27,12 @@ Rendering is a multi-expert AI design workbench: request → experts and skills 
 1. State the normal contract first: inputs, state owner, invariants, which layer raises errors. Find the root cause before choosing the edit.
 2. Internal states that cannot legitimately occur get fixed at the upstream contract, data source or redundant branch — not with fallbacks, repeated null checks, auto-retries or spare data sources.
 3. Never fake success, swallow errors, or pass off demo data, stale caches or the project-latest files as the current real result. Cancellation, empty states, accessibility adaptations and explicit user choices need real semantics.
-4. Full refactors are fine when they reduce duplication or clarify ownership. Delete dead code and obsolete names; no alias layers for internal old architecture, the `workbench` name or uncommitted compatibility.
-5. Target the Node version the server runs on and current Chromium browsers, with modern React/TypeScript. Prefer currently maintained official APIs; no legacy-browser polyfills, dual implementations or compatibility branches.
+4. Full refactors are fine when they reduce duplication or clarify ownership. Delete dead code and obsolete names; no alias layers for internal old architecture or uncommitted compatibility.
+5. Target the Bun version the server runs on and current Chromium browsers, with modern React/TypeScript. Prefer currently maintained official APIs; no legacy-browser polyfills, dual implementations or compatibility branches.
 6. Modernisation starts with fewer duplicated states, implicit rules and architectural forks — not with adding libraries or upgrading everything blindly. Check official docs and installed types before choosing an API or version.
 7. Types come from domain contracts; external input is validated at boundaries. No `any`, double assertions, `@ts-ignore` or broad catches to dodge a contract problem.
 8. Code, comments and user-facing copy only explain current behaviour. Product UI uses names users understand; protocol and technical ids appear only when the user must judge them.
-9. Relative imports spell the full extension (`./config.ts`, `./dir/index.ts`). Node resolves ES modules itself and does no extension probing, so scripts and tests run the TypeScript source directly; `allowImportingTsExtensions` in the package tsconfig keeps type checking in line. Do not reintroduce a resolve hook, a loader dependency or `.js`-style specifiers for this.
+9. Relative imports spell the full extension (`./config.ts`, `./dir/index.ts`). Bun runs the TypeScript source directly, so scripts and tests need no build step; `allowImportingTsExtensions` in the package tsconfig keeps type checking in line. Do not reintroduce a resolve hook, a loader dependency or `.js`-style specifiers for this.
 
 ## Collaboration and change boundaries
 
@@ -49,18 +49,18 @@ Rendering is a multi-expert AI design workbench: request → experts and skills 
 
 When a question involves the syntax, configuration, installation, migration or specific debugging of a library, framework, SDK, API, CLI or cloud service, fetch current documentation first even if the answer seems known. General concepts, pure business-logic debugging and library-agnostic refactors do not need a lookup.
 
-1. `npx ctx7@latest library <official name> "<full concrete question>"` to resolve a valid id; skip only when the user supplied an `/org/project` id.
-2. Choose by exact name, relevance, source reputation, snippet count and score, then `npx ctx7@latest docs <libraryId> "<full concrete question>"`.
+1. `bunx ctx7@latest library <official name> "<full concrete question>"` to resolve a valid id; skip only when the user supplied an `/org/project` id.
+2. Choose by exact name, relevance, source reputation, snippet count and score, then `bunx ctx7@latest docs <libraryId> "<full concrete question>"`.
 3. Use the returned version id when a version matters; at most three commands per question. Never include secrets or other sensitive data in queries.
-4. Report quota errors explicitly and suggest `npx ctx7@latest login` or `CONTEXT7_API_KEY`; do not silently answer from memory. Prefer official docs, official repositories and standard texts when web evidence is needed.
+4. Report quota errors explicitly and suggest `bunx ctx7@latest login` or `CONTEXT7_API_KEY`; do not silently answer from memory. Prefer official docs, official repositories and standard texts when web evidence is needed.
 
 ### Tools and packages
 
 - Prefer built-in file, search, edit and MCP tools; use the shell for builds, git and complex transforms.
 - Search content with `rg` and discover paths with `fd`. The first positional argument is the pattern and the directory is second, e.g. `rg 'pattern' src/`, `fd -e ts . src/`.
 - Use `jq` for JSON, `yq` for structured config, `sd` for replacements, `dust` for disk usage and `tldr` for quick manuals. Fall back normally when a tool is missing.
-- Node follows the existing pnpm workspace and the single `pnpm-lock.yaml`. Never add npm/bun/yarn lockfiles. `npx ctx7@latest` is a documentation convention, not a package-manager switch.
-- Use the existing TypeScript, Biome, Vitest and Knip configuration; do not add a second formatter or linter without a stated benefit and a complete migration.
+- The repository uses the Bun workspace in `package.json` and the single `bun.lock`. Never add npm/pnpm/yarn lockfiles; `bunx` runs one-off CLIs.
+- Use the existing TypeScript, Biome, `bun test` and Knip configuration; do not add a second formatter or linter without a stated benefit and a complete migration.
 - Python helpers run through `uv run` / `uvx`; choose the native-dependency tooling only when needed. Avoid adding one-off research dependencies to the project.
 
 ## Commands and verification scope
@@ -69,16 +69,22 @@ Run from the repository root; scripts follow the root `package.json`. Structure 
 
 | Command | Purpose and boundary |
 | --- | --- |
-| `pnpm install` | install the workspace; check lockfile changes |
-| `pnpm web` | Vite dev server for the web client against `pnpm serve:source` |
-| `pnpm --filter @rendering/backend build` | backend bundle (`tsdown` → `dist/`), used by the server |
-| `pnpm web:build` | web client type check and production build |
-| `pnpm serve:source` | server from TypeScript source, no build step |
-| `pnpm serve` | headless server from `dist/` (build first); logs to stderr, see `design/deployment.md` |
-| `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm knip` | individual checks; root scripts run the applicable workspaces in parallel |
-| `pnpm test:coverage` | backend coverage report (`coverage/`, gitignored); adapters and entry points are covered end to end, not by unit tests |
-| `pnpm check` | the repository's combined check; report the range it actually covered |
+| `bun install` | install the workspace; check lockfile changes |
+| `bun run dev` | API from TypeScript source and Vite together |
+| `bun run dev:web` | Vite dev server only |
+| `bun run dev:server` | API from TypeScript source only |
+| `bun run build` | production web build; the server runs its TypeScript source directly |
+| `bun run compile` / `bun compile` | compile the server ahead of time with `bun compile` into `dist/rendering-server` (+ `photon_rs_bg.wasm`); it reads `--root` workspace assets and loads on-disk config through `--aot-allow-code-from-disk`, see `design/deployment.md` |
+| `bun run start` | headless server from `packages/backend/src/` (no build step); logs to stderr, see `design/deployment.md` |
+| `bun run typecheck`, `bun run lint`, `bun run test`, `bun run knip` | individual checks; root scripts run the applicable workspaces in parallel |
+| `bun run test:coverage` | backend coverage report (`coverage/`, gitignored); adapters and entry points are covered end to end, not by unit tests |
+| `bun run check` | the repository's combined check; report the range it actually covered |
 
 Choose verification by risk: documentation changes need link and consistency checks; visual changes need real mouse, keyboard and light/dark screenshots at several sizes; domain changes need meaningful contract tests; cross-layer changes need the path from UI through the adapters to the service and back. Do not write mirrored unit tests for reversible copy or spacing changes.
 
 Real-model tests are separate from UI demos. **Do not run qwen or any real-model end-to-end test automatically.** When explicitly requested, run the model and low-reasoning configuration the user names and record parameters, events and delivery.
+
+## 当前工作交接
+
+- 新会话先读 `HANDOFF.md`：记录「东航数字员工内网部署改造」与「兼容师哥 GitHub Bun 版（asckaya/Rendering）」已完成/未完成的工作、验证结果、环境说明与遗留项。
+- 原会话导出备份在 `.handoff/session-export-2026-12-21.json`。

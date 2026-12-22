@@ -17,6 +17,7 @@ import {
 } from "./event-bus.ts";
 import { runGraphWorkflow } from "./graph-workflow.ts";
 import type { Answers, QuestionForm } from "./questions.ts";
+import type { TraceEntry } from "./trace.ts";
 import type { Step, StepContext } from "./workflow-step.ts";
 
 export interface Workflow<S> {
@@ -73,14 +74,6 @@ export interface RunOptions {
 	readonly timeoutMs?: number;
 	/** Working directory, defaulting to the current one. */
 	readonly workspace?: string;
-}
-
-export interface TraceEntry {
-	readonly step: string;
-	readonly title: string;
-	readonly ms: number;
-	readonly status: "done" | "skipped";
-	readonly attempt?: number;
 }
 
 export interface RunResult<S> {

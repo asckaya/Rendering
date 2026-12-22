@@ -67,6 +67,8 @@
     "contextWindow": "Context window",
     "maxTokens": "Max output tokens",
     "reasoning": "Supports reasoning",
+    "vision": "Image input",
+    "visionHint": "Only enabled models receive page screenshots; leave off if the model does not accept images.",
     "remove": "Remove model",
     "removeInUse": "Choose another model for {{names}} first",
     "removeOnly": "Keep at least one usable model",

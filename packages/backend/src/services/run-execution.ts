@@ -1,8 +1,14 @@
 import { join } from "node:path";
+import type {
+	AgentRuntime,
+	KnowledgeSnapshotRecord,
+} from "../core/agents/agent-runtime.ts";
 import { createPiRuntime } from "../core/agents/pi-adapter.ts";
 import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
+import type { TaskOptions } from "../core/config/task-options.ts";
 import { loadDeviceProfiles } from "../core/design/devices.ts";
+import type { KnowledgeQuery } from "../core/knowledge/types.ts";
 import type { Artifact } from "../core/run/artifacts.ts";
 import {
 	describeError,
@@ -38,6 +44,7 @@ import {
 	saveMemory,
 } from "./conversation-memory.ts";
 import { prepareElementFeedback } from "./element-feedback.ts";
+import type { KnowledgeService } from "./knowledge-service.ts";
 import { deliverRun } from "./run-delivery.ts";
 import {
 	freezeExecution,
@@ -49,11 +56,7 @@ import {
 import { stageRunPreview } from "./run-preview.ts";
 import type { QuestionDesk } from "./run-questions.ts";
 import { formIdFor } from "./run-questions.ts";
-import {
-	type TaskOptions,
-	taskConfiguration,
-	taskInput,
-} from "./task-options.ts";
+import { taskConfiguration, taskInput } from "./task-options.ts";
 
 /**
  * One execution attempt: takes the run's journal in, hands it back when the workflow pauses.
@@ -80,6 +83,7 @@ export interface RunExecution {
 	readonly logger: ReturnType<typeof createLogger>;
 	readonly questions: QuestionDesk;
 	readonly isClosing: () => boolean;
+	readonly knowledge: KnowledgeService;
 }
 
 export interface RunOutcome {
@@ -204,6 +208,8 @@ export async function executeRun(
 		const spec = journal
 			? restoredSpec(journal)
 			: await loadWorkflowSpec(config.workflowDir, config.workflow);
+		const knowledgeSnapshot: KnowledgeSnapshotRecord =
+			journal?.knowledge ?? input.knowledge.snapshot(projectSlug);
 		if (!revision && !journal && spec.engine === "langgraph") {
 			journal = await freezeExecution({
 				config,
@@ -218,6 +224,7 @@ export async function executeRun(
 				skills,
 				workspace: workspacePath,
 				memory: conversation.memory,
+				knowledge: knowledgeSnapshot,
 			});
 			saveJournal(store, journal);
 		}
@@ -253,6 +260,7 @@ export async function executeRun(
 			{
 				id,
 				requestText: text,
+				task,
 				spec,
 				config,
 				experts: config.experts,
@@ -328,7 +336,10 @@ export async function executeRun(
 				[taskInput(conversation.input, task), feedbackContext]
 					.filter(Boolean)
 					.join("\n\n"),
-			runtime: config.runtime,
+			runtime: withKnowledge(
+				config.runtime,
+				input.knowledge.query(knowledgeSnapshot, projectSlug),
+			),
 			rules: config.rules,
 			bus,
 			signal,
@@ -446,4 +457,23 @@ export async function executeRun(
 			bus.emit({ type: "run:fail", error: message });
 		throw error;
 	}
+}
+
+/** Bind the run's frozen knowledge query to every expert call without changing workflow steps. */
+function withKnowledge(
+	runtime: AgentRuntime,
+	knowledge: KnowledgeQuery,
+): AgentRuntime {
+	const canReadImages = runtime.canReadImages;
+	return {
+		id: runtime.id,
+		...(canReadImages === undefined
+			? {}
+			: { canReadImages: (alias?: string) => canReadImages(alias) }),
+		run: (request) =>
+			runtime.run({
+				...request,
+				knowledge: request.knowledge ?? knowledge,
+			}),
+	};
 }

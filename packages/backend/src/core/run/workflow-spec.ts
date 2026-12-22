@@ -6,9 +6,8 @@ import { z } from "zod";
 /**
  * Orchestration spec.
  *
- * How an expert team runs is no longer hard-coded: order, roles, models, tools, files read and written
- * and repair rounds all come from `config/workflows/<id>.yaml`. Editing YAML changes the orchestration
- * without touching TypeScript.
+ * Order, roles, models, tools, files read and written and repair rounds come from
+ * `config/workflows/<id>.yaml`; editing YAML changes orchestration without TypeScript.
  */
 const stepSchema = z.object({
 	id: z.string().min(1),

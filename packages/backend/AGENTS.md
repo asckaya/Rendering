@@ -13,6 +13,7 @@ This file lives in `packages/backend/` and adds domain, service and HTTP rules t
 
 - The HTTP entry composes the same services. Shared resource roots are injected once from the entry; configuration, skills, workflows and run directories are never guessed from package depth.
 - The backend never depends on `apps/web`. Cross-package access goes through explicit exports and public contracts, not long `../../../src` chains.
+- `src/contracts.ts` is type-checked as part of the web build, so everything it reaches must stay dependency-light: browser-facing DTOs live in `src/services/*-types.ts` or light `src/core/` modules, and the services implement those shapes. Never derive a public type as `ReturnType<typeof createService>` or `Awaited<ReturnType<...["method"]>>` — that pulls the whole implementation graph (model SDKs, browser pool, `jira.js`) into the client type check.
 - Every state has one owner. Persisted records, the active-run table and events are reconciled in services; clients and the HTTP adapter do not each infer the terminal state.
 - Multi-agent, configurable experts are not optional. Workflows may be fixed, dynamic, parallel, conditionally skipped or repairing; step counts are not a domain invariant.
 
@@ -23,7 +24,7 @@ This file lives in `packages/backend/` and adds domain, service and HTTP rules t
 - Errors carry a stable code and an understandable message, plus cause, fields or retry hints where useful. Cancellation, timeouts, configuration errors, external failures and storage failures are handled separately, not by matching strings.
 - `catch` only adds context, cleans up, maps explicitly or implements a real recovery path. Never swallow, return success placeholders, silently fall back to mocks or record a missing result as complete.
 - Retries need explicit eligibility, attempt counts, cancellation and idempotency boundaries. Logic errors, invalid configuration, stale references and deterministic check failures fail immediately.
-- Use currently maintained Node/SDK APIs and strict TypeScript, checking the installed version's real types, docs and runtime constraints. No compatibility structures for old Node, old packages or the retired `workbench` name.
+- Use currently maintained Bun/Node-compatible SDK APIs and strict TypeScript, checking the installed version's real types, docs and runtime constraints. No compatibility structures for old Node or old packages.
 - No `any`, double assertions or wide types pushing boundary validation onto callers. Whole refactors are welcome when they remove duplicated rules; do not pre-build plugin frameworks for hypothetical futures.
 
 ## Runs, events and questions
@@ -75,6 +76,6 @@ Tests verify domain invariants and real boundaries, not a restatement of the imp
 - write or history failures never emitting success; A/B snapshot isolation, asset reads, ZIP bytes, path traversal and corrupt files;
 - skill source and install scope, name conflicts, warnings and partial failures, cancelling waits, directory refresh, reference protection and local modifications.
 
-Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `pnpm check` covers backend types, Biome, Vitest and Knip; run `pnpm web:build` when the client contract changes.
+Use temporary directories, isolated databases and controlled runtime/SDK doubles; doubles never reach real paths. Root `bun run check` covers backend types, Biome, bun test and Knip; run `bun run build` when the client contract changes.
 
 Report official-API verification, unit/contract tests and real-model E2E separately. Real qwen low-reasoning E2E is deferred by the user and is never triggered automatically; when explicitly requested, record parameters, events, checks and the immutable delivery. Analyse the invariant and root cause when a test fails — do not turn red into green by adding a spare success path.

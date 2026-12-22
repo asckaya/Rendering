@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createPiRuntime } from "../core/agents/pi-adapter.ts";
 import type { ExpertConfig } from "../core/config/expert-config.ts";
@@ -18,7 +19,13 @@ import {
 	type RenderingEvent,
 	type StreamedEvent,
 } from "../core/run/event-bus.ts";
-import { migrateProjects, openProject, slugify } from "../core/run/project.ts";
+import {
+	listProjectDirs,
+	openProject,
+	readProjectManifest,
+	slugify,
+	writeProjectManifest,
+} from "../core/run/project.ts";
 import type { Answers, QuestionForm } from "../core/run/questions.ts";
 import { claimRun, HEARTBEAT_MS, LEASE_MS } from "../core/run/run-lease.ts";
 import { createRunScheduler } from "../core/run/run-scheduler.ts";
@@ -27,6 +34,8 @@ import type {
 	RunStore,
 	StoredEvent,
 } from "../core/run/run-store.ts";
+import type { ActiveRun, ProjectInfo } from "../core/run/run-views.ts";
+import { statePaths } from "../core/run/state-paths.ts";
 import { snapshotEnterpriseSkills } from "../core/skills/skill-package.ts";
 import { loadSkillRoots, type Skill } from "../core/skills/skill-registry.ts";
 import { channel } from "../utils/channel.ts";
@@ -35,6 +44,10 @@ import { createLogger } from "../utils/log.ts";
 import { redact } from "../utils/redact.ts";
 import { createArtifactService } from "./artifact-service.ts";
 import {
+	createKnowledgeService,
+	type KnowledgeService,
+} from "./knowledge-service.ts";
+import {
 	executeRun,
 	type RunOutcome,
 	ServiceSuspended,
@@ -42,11 +55,17 @@ import {
 
 export type { RunOutcome } from "./run-execution.ts";
 
+import {
+	type TaskOptions,
+	taskOptionsSchema,
+} from "../core/config/task-options.ts";
 import { PAGE_AMENDMENT_POLICY } from "../workflows/page/policy.ts";
-import { conversationView } from "./conversation-memory.ts";
+import {
+	conversationView,
+	forgetConversationHead,
+} from "./conversation-memory.ts";
 import { resetWorkspace } from "./run-delivery.ts";
 import {
-	importJournals,
 	type RunJournal,
 	readJournal,
 	resumeConfig,
@@ -58,25 +77,13 @@ import {
 	createQuestionDesk,
 	formIdFor,
 } from "./run-questions.ts";
-import {
-	type TaskOptions,
-	taskConfiguration,
-	taskOptionsSchema,
-} from "./task-options.ts";
+import { taskConfiguration } from "./task-options.ts";
 
-export interface RunHandle {
+interface RunHandle {
 	readonly id: string;
 	/** Flat event stream; each frame carries its store position once persisted. */
 	readonly events: AsyncIterable<StreamedEvent>;
 	readonly result: Promise<RunOutcome>;
-}
-
-export interface ActiveRun {
-	readonly id: string;
-	readonly project: string;
-	readonly userId: string;
-	readonly status: "queued" | "running" | "paused";
-	readonly cancelRequested: boolean;
 }
 
 /** A run belongs to one user; an omitted user means "any" for internal callers. */
@@ -93,6 +100,7 @@ export interface Rendering {
 	/** Directory holding the orchestration files the UI lists and edits. */
 	readonly workflowDirs: string;
 	readonly artifacts: ReturnType<typeof createArtifactService>;
+	readonly knowledge: KnowledgeService;
 	run(
 		input: string,
 		options?: {
@@ -123,13 +131,16 @@ export interface Rendering {
 	): readonly StoredEvent[];
 	/** Cheap status read for a polling client. */
 	status(id: string, userId?: string): RunRecord["status"] | undefined;
+	/** A full load starts at `afterSeq = -1`; a poll passes the previous `cursor`. */
 	load(
 		id: string,
 		userId?: string,
+		afterSeq?: number,
 	): Promise<
 		| {
 				record: RunRecord;
 				events: RenderingEvent[];
+				cursor: number;
 				conversation?: {
 					parentRunId?: string;
 					task?: TaskOptions;
@@ -138,6 +149,30 @@ export interface Rendering {
 		  }
 		| undefined
 	>;
+	/** Projects for one user, pinned first. */
+	projects(userId?: string): Promise<readonly ProjectInfo[]>;
+	createProject(name: string, userId?: string): Promise<ProjectInfo>;
+	updateProject(
+		slug: string,
+		patch: { readonly name?: string; readonly pinned?: boolean },
+		userId?: string,
+	): Promise<ProjectInfo>;
+	/** Stops live runs in the project, then removes every run and the project directory. */
+	deleteProject(
+		slug: string,
+		userId?: string,
+	): Promise<{ readonly runs: number }>;
+	updateThread(
+		id: string,
+		patch: { readonly title?: string | null; readonly pinned?: boolean },
+		userId?: string,
+	): Promise<{
+		readonly id: string;
+		readonly title: string | null;
+		readonly pinned: boolean;
+	}>;
+	/** Deletes every run in the thread, including the root and its follows. */
+	deleteThread(id: string, userId?: string): Promise<{ readonly runs: number }>;
 	readArtifact(
 		name: string,
 		project?: string,
@@ -195,6 +230,7 @@ export async function createRendering(input: {
 	const eventLog = input.eventLog ?? eventLogFromEnv();
 	const logger = createLogger("run");
 	const artifacts = createArtifactService(config, store);
+	const knowledge = createKnowledgeService({ rootDir: config.rootDir });
 	const skills = await snapshotEnterpriseSkills(
 		config.rootDir,
 		await loadSkillRoots(config.skillRoots),
@@ -209,12 +245,6 @@ export async function createRendering(input: {
 	const workers = Math.max(1, Number(process.env.RENDERING_WORKERS) || 1);
 	limitBrowsers(Math.max(1, Math.ceil(config.browserConcurrency / workers)));
 	const scheduler = createRunScheduler(config.maxConcurrentRuns);
-	// Legacy project directories lived directly under the workspace root; users get their own subtree.
-	const moved = await migrateProjects(config.workspaceRoot);
-	if (moved > 0)
-		logger.info("projects moved under the default user", { count: moved });
-	// Journals written by older builds live next to the run; the row is the single store now.
-	await importJournals(config.rootDir, store);
 
 	// Pending questions live here: the workflow waits, the HTTP side answers.
 	const questions = createQuestionDesk({ store });
@@ -235,6 +265,8 @@ export async function createRendering(input: {
 	let closing: Promise<void> | undefined;
 	const recovered = new Map<string, RunJournal>();
 	const updatingLimits = new Set<string>();
+	// Deletion awaits the run's own terminal transition; the ActiveRun map alone cannot be awaited.
+	const handles = new Map<string, Promise<RunOutcome>>();
 
 	const reap = () => {
 		const error = "执行进程已退出，任务未完成";
@@ -405,6 +437,8 @@ export async function createRendering(input: {
 		const userId = restored
 			? (store.get(id)?.userId ?? "default")
 			: (options?.userId ?? "default");
+		if (!restored && deleting.has(`${userId}/${projectSlug}`))
+			throw new Error("项目正在删除，请稍后重试");
 		const bus = createEventBus();
 		const stream = channel<StreamedEvent>();
 		const startedAt = Date.now();
@@ -551,6 +585,7 @@ export async function createRendering(input: {
 								logger,
 								questions,
 								isClosing: () => closing !== undefined,
+								knowledge,
 							});
 						},
 					});
@@ -659,6 +694,11 @@ export async function createRendering(input: {
 				active.delete(id);
 				stream.close();
 			});
+		handles.set(id, result);
+		void result.then(
+			() => handles.delete(id),
+			() => handles.delete(id),
+		);
 		running.add(result);
 		void result.then(
 			() => running.delete(result),
@@ -730,7 +770,164 @@ export async function createRendering(input: {
 		);
 	};
 
+	const deleting = new Set<string>();
+	const terminal = new Set<RunRecord["status"]>([
+		"done",
+		"failed",
+		"cancelled",
+	]);
+	const userRoot = (userId: string) =>
+		join(current.config.workspaceRoot, "users", userId);
+	// Project slugs become directory names; never let a URL segment escape the user root.
+	const validProjectSlug = (slug: string) =>
+		/^[\p{Letter}\p{Number}_-]+$/u.test(slug);
+
+	/** The thread root is the first turn's run id; a standalone run is its own thread. */
+	const threadRootOf = (record: RunRecord): string => {
+		const memory = store.memories([record.id]).get(record.id);
+		return memory?.type === "run:memory" && memory.turns[0]
+			? memory.turns[0].id
+			: (record.threadId ?? record.id);
+	};
+
+	/** Attach the derived thread identity and its saved title/pin to history rows. */
+	const enrichThreads = (records: readonly RunRecord[]): RunRecord[] => {
+		// One query for the whole page instead of ten events per row.
+		const memories = store.memories(records.map((record) => record.id));
+		const normalized = records.map((record) => {
+			const memory = memories.get(record.id);
+			return memory?.type === "run:memory" && memory.turns[0]
+				? {
+						...record,
+						threadId: memory.turns[0].id,
+						threadInput: memory.turns[0].input,
+					}
+				: { ...record, threadId: record.threadId ?? record.id };
+		});
+		const userId = normalized[0]?.userId;
+		if (userId === undefined || normalized.length === 0) return normalized;
+		const ids = [
+			...new Set(
+				normalized
+					.map((record) => record.threadId)
+					.filter((id): id is string => id !== undefined),
+			),
+		];
+		const meta = store.threads(ids, userId);
+		return normalized.map((record) => {
+			const info = record.threadId ? meta.get(record.threadId) : undefined;
+			if (info === undefined) return record;
+			return {
+				...record,
+				...(info.title === null ? {} : { threadTitle: info.title }),
+				...(info.pinned ? { threadPinned: true } : {}),
+			};
+		});
+	};
+
+	const projectInfo = async (
+		slug: string,
+		userId: string,
+	): Promise<ProjectInfo> => {
+		const manifest = await readProjectManifest(join(userRoot(userId), slug));
+		return {
+			slug,
+			name: manifest?.name ?? (slug === "default" ? "默认项目" : slug),
+			pinned: manifest?.pinned ?? false,
+			updatedAt: manifest?.updatedAt ?? "",
+			runs: store.countByProject(slug, userId),
+		};
+	};
+
+	/** Remove the project's current delivery only when it belongs to a deleted thread. */
+	const forgetProjectDelivery = async (
+		projectDir: string,
+		deleted: ReadonlySet<string>,
+	): Promise<void> => {
+		const pointer = join(projectDir, "delivery.json");
+		try {
+			const delivery = JSON.parse(await readFile(pointer, "utf8")) as {
+				runId?: unknown;
+			};
+			if (typeof delivery.runId === "string" && deleted.has(delivery.runId)) {
+				await rm(pointer, { force: true });
+				await rm(join(projectDir, "artifacts"), {
+					recursive: true,
+					force: true,
+				});
+			}
+		} catch {
+			// A missing or unreadable pointer must not block deleting the conversation.
+		}
+	};
+
+	const waitForStopped = async (ids: readonly string[]): Promise<void> => {
+		const deadline = Date.now() + 30_000;
+		const pending = ids
+			.map((id) => handles.get(id))
+			.filter((handle): handle is Promise<RunOutcome> => handle !== undefined);
+		if (pending.length > 0) {
+			let timer: NodeJS.Timeout | undefined;
+			try {
+				await Promise.race([
+					Promise.allSettled(pending),
+					new Promise<never>((_, reject) => {
+						timer = setTimeout(
+							() => reject(new Error("任务正在停止，请稍后重试")),
+							Math.max(0, deadline - Date.now()),
+						);
+					}),
+				]);
+			} finally {
+				if (timer !== undefined) clearTimeout(timer);
+			}
+		}
+		// Another worker's row stops on its next heartbeat, so no local handle exists to await.
+		while (
+			ids.some((id) => {
+				const status = store.get(id)?.status;
+				return status !== undefined && !terminal.has(status);
+			})
+		) {
+			if (Date.now() >= deadline) throw new Error("任务正在停止，请稍后重试");
+			await new Promise<void>((resolve) => setTimeout(resolve, 200));
+		}
+	};
+
+	/** Cancel asks the run to stop; deletion may only proceed once every row is terminal. */
+	const stopForDeletion = async (
+		ids: readonly string[],
+		reason: string,
+	): Promise<void> => {
+		for (const id of ids) {
+			const control = active.get(id);
+			if (control !== undefined) {
+				control.controller.abort(new RunCancelled());
+				continue;
+			}
+			const record = store.get(id);
+			if (record === undefined) continue;
+			if (record.status === "paused") {
+				recovered.delete(id);
+				store.requestCancel(id);
+				store.cancel(id, { endedAt: Date.now(), error: reason });
+				store.appendEvent(id, { type: "run:cancelled", reason });
+				continue;
+			}
+			// Another worker's live row observes the flag on its next heartbeat.
+			if (!terminal.has(record.status) && store.owner(id) !== null)
+				store.requestCancel(id);
+		}
+		await waitForStopped(ids);
+		const live = ids.filter((id) => {
+			const status = store.get(id)?.status;
+			return status !== undefined && !terminal.has(status);
+		});
+		if (live.length > 0) throw new Error("任务仍在停止，请稍后重试");
+	};
+
 	return {
+		knowledge,
 		validateAnswer,
 		revise(parentRunId, input) {
 			const parent = store.get(parentRunId);
@@ -901,20 +1098,9 @@ export async function createRendering(input: {
 		},
 
 		history(limit = 20, userId) {
-			return store
-				.list(limit, userId === undefined ? undefined : { userId })
-				.map((record) => {
-					const memory = store
-						.events(record.id, 10)
-						.find((event) => event.type === "run:memory");
-					return memory?.type === "run:memory" && memory.turns[0]
-						? {
-								...record,
-								threadId: memory.turns[0].id,
-								threadInput: memory.turns[0].input,
-							}
-						: record;
-				});
+			return enrichThreads(
+				store.list(limit, userId === undefined ? undefined : { userId }),
+			);
 		},
 
 		eventsSince(id, afterSeq, limit) {
@@ -928,21 +1114,196 @@ export async function createRendering(input: {
 				: undefined;
 		},
 
-		async load(id, userId) {
+		async load(id, userId, afterSeq = -1) {
 			const record = store.get(id);
 			if (!record || !ownedBy(record, userId)) return undefined;
+			const page = store.eventsSince(id, afterSeq, 100000);
+			const events = page.map((entry) => entry.event);
+			const cursor = page.at(-1)?.seq ?? afterSeq;
+			// A poll already holds the thread identity; only a full load rebuilds the conversation.
+			if (afterSeq >= 0) return { record, events, cursor };
 			const conversation = await conversationView(current.config.rootDir, id);
-			return {
-				record: conversation?.turns[0]
-					? {
+			const threaded =
+				conversation?.turns[0] === undefined
+					? record
+					: {
 							...record,
 							threadId: conversation.turns[0].id,
 							threadInput: conversation.turns[0].input,
-						}
-					: record,
-				events: [...store.events(id, 100000)],
+						};
+			return {
+				record: enrichThreads([threaded])[0] ?? threaded,
+				events,
+				cursor,
 				...(conversation ? { conversation } : {}),
 			};
+		},
+
+		async projects(userId = "default") {
+			const manifests = await listProjectDirs(userRoot(userId));
+			const counts = store.countsByProject(userId);
+			const listed = new Set(manifests.map((project) => project.slug));
+			const projects: ProjectInfo[] = manifests.map((project) => ({
+				slug: project.slug,
+				name: project.name,
+				pinned: project.pinned,
+				updatedAt: project.updatedAt,
+				runs: counts.get(project.slug) ?? 0,
+			}));
+			// A run always creates its directory, but history can predate project manifests.
+			for (const [slug, runs] of counts) {
+				if (listed.has(slug)) continue;
+				projects.push({
+					slug,
+					name: slug === "default" ? "默认项目" : slug,
+					pinned: false,
+					updatedAt: "",
+					runs,
+				});
+			}
+			return projects.sort(
+				(a, b) =>
+					Number(b.pinned) - Number(a.pinned) ||
+					b.updatedAt.localeCompare(a.updatedAt) ||
+					a.name.localeCompare(b.name),
+			);
+		},
+
+		async createProject(name, userId = "default") {
+			const trimmed = name.trim();
+			if (trimmed.length === 0) throw new Error("项目名称不能为空");
+			if (trimmed.length > 40) throw new Error("项目名称不能超过 40 个字符");
+			const root = userRoot(userId);
+			const slug = slugify(trimmed);
+			if (
+				existsSync(join(root, slug)) ||
+				store.countByProject(slug, userId) > 0
+			)
+				throw new Error("同名项目已存在");
+			const project = await openProject(root, trimmed);
+			return projectInfo(project.slug, userId);
+		},
+
+		async updateProject(slug, patch, userId = "default") {
+			if (!validProjectSlug(slug)) throw new Error("项目不存在");
+			const root = userRoot(userId);
+			const dir = join(root, slug);
+			const records = store.list(100000, { project: slug, userId });
+			const manifest = await readProjectManifest(dir);
+			if (manifest === undefined && records.length === 0)
+				throw new Error("项目不存在");
+			const name =
+				patch.name === undefined
+					? (manifest?.name ?? (slug === "default" ? "默认项目" : slug))
+					: patch.name.trim();
+			if (name.length === 0) throw new Error("项目名称不能为空");
+			if (name.length > 40) throw new Error("项目名称不能超过 40 个字符");
+
+			let nextSlug = slug;
+			let nextDir = dir;
+			if (patch.name !== undefined && slugify(name) !== slug) {
+				if (records.some((record) => !terminal.has(record.status)))
+					throw new Error("项目中有任务正在执行，暂时不能修改");
+				nextSlug = slugify(name);
+				nextDir = join(root, nextSlug);
+				if (existsSync(nextDir) || store.countByProject(nextSlug, userId) > 0)
+					throw new Error("同名项目已存在");
+				await mkdir(dir, { recursive: true });
+				await rename(dir, nextDir);
+				store.renameProject(slug, nextSlug, userId);
+				store.renamePreviewProject(userId, slug, nextSlug);
+			}
+			const pinned = patch.pinned ?? manifest?.pinned ?? false;
+			await mkdir(nextDir, { recursive: true });
+			await writeProjectManifest(nextDir, {
+				slug: nextSlug,
+				name,
+				pinned,
+			});
+			return projectInfo(nextSlug, userId);
+		},
+
+		async deleteProject(slug, userId = "default") {
+			if (!validProjectSlug(slug)) throw new Error("项目不存在");
+			const key = `${userId}/${slug}`;
+			if (deleting.has(key)) throw new Error("项目正在删除，请稍后重试");
+			const dir = join(userRoot(userId), slug);
+			const records = store.list(100000, { project: slug, userId });
+			if (!existsSync(dir) && records.length === 0)
+				throw new Error("项目不存在");
+			deleting.add(key);
+			try {
+				const ids = records.map((record) => record.id);
+				await stopForDeletion(ids, "项目已删除");
+				store.deleteByProject(slug, userId);
+				store.deleteThreads([
+					...new Set([...ids, ...records.map(threadRootOf)]),
+				]);
+				store.forgetPreviews(userId, slug);
+				for (const runId of ids)
+					await rm(statePaths(current.config.rootDir).run(runId), {
+						recursive: true,
+						force: true,
+					});
+				await rm(dir, { recursive: true, force: true });
+				return { runs: ids.length };
+			} finally {
+				deleting.delete(key);
+			}
+		},
+
+		async updateThread(id, patch, userId) {
+			const record = store.get(id);
+			if (record === undefined || !ownedBy(record, userId))
+				throw new Error("会话不存在");
+			const threadId = threadRootOf(record);
+			const current = store.threads([threadId], record.userId).get(threadId);
+			let title =
+				patch.title === undefined ? (current?.title ?? null) : patch.title;
+			if (typeof title === "string") title = title.trim();
+			if (title === "") title = null;
+			if (title !== null && title.length > 80)
+				throw new Error("会话标题不能超过 80 个字符");
+			const pinned = patch.pinned ?? current?.pinned ?? false;
+			store.setThread(threadId, record.userId, { title, pinned });
+			return { id: threadId, title, pinned };
+		},
+
+		async deleteThread(id, userId) {
+			const root = store.get(id);
+			if (root === undefined || !ownedBy(root, userId))
+				throw new Error("会话不存在");
+			const threadId = threadRootOf(root);
+			const records = store.list(100000, {
+				project: root.project,
+				userId: root.userId,
+			});
+			const ids = [
+				...new Set([
+					threadId,
+					root.id,
+					...records
+						.filter((record) => threadRootOf(record) === threadId)
+						.map((record) => record.id),
+				]),
+			];
+			await stopForDeletion(ids, "会话已删除");
+			store.deleteRuns(ids);
+			store.deleteThreads(ids);
+			const projectDir = join(userRoot(root.userId), root.project);
+			await forgetConversationHead(projectDir, new Set(ids));
+			await forgetProjectDelivery(projectDir, new Set(ids));
+			for (const runId of ids) {
+				await rm(statePaths(current.config.rootDir).run(runId), {
+					recursive: true,
+					force: true,
+				});
+				await rm(join(userRoot(root.userId), root.project, ".runs", runId), {
+					recursive: true,
+					force: true,
+				});
+			}
+			return { runs: ids.length };
 		},
 
 		async listArtifacts(project, userId) {
@@ -1009,9 +1370,10 @@ export async function createRendering(input: {
 			clearInterval(resumer);
 			for (const control of active.values())
 				control.controller.abort(new RunCancelled());
-			closing = Promise.allSettled([...running, ...preparing]).then(() =>
-				store.close(),
-			);
+			closing = Promise.allSettled([...running, ...preparing]).then(() => {
+				knowledge.close();
+				store.close();
+			});
 			return closing;
 		},
 	};

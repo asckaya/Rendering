@@ -139,7 +139,7 @@ export function AttachmentPicker({
           multiple
           className="sr-only"
           aria-label={t('composer.attachmentFileInput')}
-          accept=".pdf,.html,.htm,.txt,.md,.json,.css,.csv"
+          accept=".pdf,.docx,.html,.htm,.txt,.md,.json,.css,.csv"
           onChange={(e) => {
             void upload(e.target.files);
             e.target.value = '';

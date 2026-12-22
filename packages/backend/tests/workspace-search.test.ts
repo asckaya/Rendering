@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { hostWideSearch } from "../src/core/agents/workspace-search.ts";
 
 describe("host-wide discovery guard", () => {
@@ -17,7 +17,7 @@ describe("host-wide discovery guard", () => {
 		"rg --files /home/xplough/UXagent/Rendering/config",
 		"find /tmp/task-assets -name '*.png'",
 		"grep brand /etc/os-release",
-		"pnpm build",
+		"bun run build",
 		"ls /",
 	])("allows scoped work: %s", (command) => {
 		expect(hostWideSearch(command)).toBe(false);

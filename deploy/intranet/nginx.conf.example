@@ -1,0 +1,36 @@
+# Example intranet reverse proxy. Put Rendering behind terminal TLS and SSO/Huiyan gateway.
+# Upstream Rendering runs on 127.0.0.1:8787 with RENDERING_ADMIN_TOKEN set.
+server {
+    listen 443 ssl;
+    server_name ux-employee.ceair.example;
+
+    ssl_certificate     /etc/ssl/ceair/rendering.crt;
+    ssl_certificate_key /etc/ssl/ceair/rendering.key;
+
+    # Attachments are base64 JSON up to 16 MiB; allow headroom.
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header Connection "";
+        proxy_set_header X-Accel-Buffering no;
+
+        # SSE streams and long design runs need a long read timeout (not buffered by the proxy).
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 7200s;
+        proxy_send_timeout 7200s;
+    }
+
+    # Example SSO hook (names must match rendering.env):
+    # auth_request /oauth2/auth;
+    # auth_request_set $user $upstream_http_x_auth_request_user;
+    # proxy_set_header X-Auth-Request-User $user;
+    # proxy_set_header X-Rendering-SSO-Secret "replace-with-shared-proxy-secret";
+}

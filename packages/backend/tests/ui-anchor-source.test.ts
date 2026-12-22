@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { annotateJsxSource } from "../src/core/design/ui-anchor-source.ts";
 import { collectAnchors } from "../src/core/design/ui-map.ts";
 

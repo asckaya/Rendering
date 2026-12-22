@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isMissingPath } from "../../utils/errors.ts";
 
 /** Role contracts: `config/experts/<id>/AGENTS.md`, reviewed like code and edited from the app. */
 const PROFILE_FILE = "AGENTS.md";
@@ -35,7 +36,7 @@ export async function loadExpertProfiles(
 ): Promise<ReadonlyMap<string, string>> {
 	const entries = await readdir(root, { withFileTypes: true }).catch(
 		(error: unknown) => {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+			if (isMissingPath(error)) return [];
 			throw error;
 		},
 	);
@@ -47,8 +48,7 @@ export async function loadExpertProfiles(
 					join(root, entry.name, PROFILE_FILE),
 					"utf8",
 				).catch((error: unknown) => {
-					if ((error as NodeJS.ErrnoException).code === "ENOENT")
-						return undefined;
+					if (isMissingPath(error)) return undefined;
 					throw error;
 				});
 				return [entry.name, text?.trim() ?? ""] as const;
@@ -64,7 +64,7 @@ export async function readExpertProfile(
 ): Promise<string> {
 	const text = await readFile(expertProfilePath(root, id), "utf8").catch(
 		(error: unknown) => {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+			if (isMissingPath(error)) return "";
 			throw error;
 		},
 	);

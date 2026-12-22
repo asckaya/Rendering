@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import type { Metadata } from './types';
 
-/** Catalog reads: experts, skills, workflows, themes. Cached once per connect. */
+/** Catalog reads: experts, skills and workflows. Cached once per connect. */
 export function useMetadata(connected: boolean) {
   const query = useQuery<Metadata>({
     queryKey: ['metadata'],

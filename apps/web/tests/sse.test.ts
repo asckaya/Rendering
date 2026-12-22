@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { createSseDecoder } from '../src/lib/sse';
 
 function decode(input: string, split = input.length) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { anchorChecks, collectAnchors } from "../src/core/design/ui-map.ts";
 
 describe("page anchors", () => {

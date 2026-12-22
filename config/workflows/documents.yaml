@@ -1,0 +1,29 @@
+plugin: documents
+id: documents
+title: 文档与报告
+description: 按任务生成需求 PRD、竞品分析报告与可编辑 PPT，或将 Word 文档转换为套用东航模板的可编辑 PPT；保留来源与待确认项。
+steps:
+  - id: prepare
+    title: 准备输入与任务类型
+    kind: internal
+  - id: generate
+    title: 生成文档内容
+    kind: agent
+    role: ux
+    tools:
+      - read
+      - write
+      - edit
+    read:
+      - ledger/task.md
+    write:
+      - documents
+    instructions:
+      - 先读任务说明和附件索引；只把真实输入与附件当作事实依据。
+      - 需求文档写 documents/prd.md；竞品分析写 documents/competitive-analysis.json；无 Word 附件的 PPT 任务写 documents/outline.md。
+  - id: render
+    title: 生成交付文件与检查报告
+    kind: internal
+  - id: deliver
+    title: 交付文档
+    kind: deliver

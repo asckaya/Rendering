@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import { resolveUiKitFor } from "../src/core/design/integrations/ui-kits.ts";
 import { scaffold } from "../src/core/design/scaffold.ts";
 import { resolveTarget, sourceOf } from "../src/core/design/target.ts";
@@ -44,5 +44,62 @@ describe("React scaffold", () => {
 		await expect(
 			readFile(join(dir, "src/ui-anchor-runtime.js"), "utf8"),
 		).rejects.toThrow();
+	});
+});
+
+describe("Vue scaffold", () => {
+	it("uses the configured Vue, Vite and Vue plugin versions with a runnable entry", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "vue-scaffold-"));
+		dirs.push(dir);
+		const target = resolveTarget("vue-vite");
+		await scaffold(target, dir);
+
+		const pkg = JSON.parse(
+			await readFile(join(dir, "package.json"), "utf8"),
+		) as {
+			dependencies: Record<string, string>;
+			devDependencies: Record<string, string>;
+		};
+		expect(pkg.dependencies.vue).toBe("^3.5.48");
+		expect(pkg.dependencies.react).toBeUndefined();
+		expect(pkg.devDependencies.vite).toBe("^8.4.1");
+		expect(pkg.devDependencies["@vitejs/plugin-vue"]).toBe("^6.1.2");
+
+		const vite = await readFile(join(dir, "vite.config.js"), "utf8");
+		expect(vite).toContain("import vue from '@vitejs/plugin-vue';");
+		expect(vite).toContain("plugins: [vue()]");
+		const html = await readFile(join(dir, "index.html"), "utf8");
+		expect(html).toContain('<div id="app"></div>');
+		expect(html).toContain('src="/src/main.js"');
+		const main = await readFile(join(dir, "src/main.js"), "utf8");
+		expect(main).toContain("import App from './App.vue';");
+		expect(main).toContain("import './styles.css';");
+		expect(main).toContain("createApp(App).mount('#app')");
+		const app = await readFile(join(dir, "src/App.vue"), "utf8");
+		expect(app).toContain("<template>");
+		expect(app).toContain("待生成");
+		expect(sourceOf(target)).toBe("src");
+	});
+
+	it("applies a Vue UI kit dependency and bootstrap", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "vue-kit-scaffold-"));
+		dirs.push(dir);
+		const target = resolveTarget("vue-vite");
+		const kit = resolveUiKitFor(target.id, "element-plus");
+		await scaffold(target, dir, kit);
+
+		const pkg = JSON.parse(
+			await readFile(join(dir, "package.json"), "utf8"),
+		) as {
+			dependencies: Record<string, string>;
+			devDependencies: Record<string, string>;
+		};
+		expect(pkg.dependencies.vue).toBe("^3.5.48");
+		expect(pkg.dependencies["element-plus"]).toBe("^2.14.9");
+		expect(pkg.devDependencies["@vitejs/plugin-vue"]).toBe("^6.1.2");
+		const main = await readFile(join(dir, "src/main.js"), "utf8");
+		expect(main).toContain("ElementPlus");
+		expect(main).toContain("zhCn");
+		expect(main).toContain("use(ElementPlus, { locale: zhCn })");
 	});
 });

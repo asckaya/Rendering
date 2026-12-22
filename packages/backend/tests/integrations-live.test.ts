@@ -1,25 +1,22 @@
-import { createServer, type Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { figmaProvider } from "../src/core/design/integrations/figma.ts";
 import { openDesignProvider } from "../src/core/design/integrations/opendesign.ts";
 import { penpotProvider } from "../src/core/design/integrations/penpot.ts";
 
 /**
- * Really run all three design sources: start a local HTTP server and walk the full fetch → parse path.
- *
- * fetch is not mocked here — the point is proving the network path works,
- * including method, auth header, timeout and error mapping.
+ * Fetch really crosses the network to a local server, covering method, auth header, timeout and
+ * error mapping.
  */
 
 interface Recorded {
 	method: string | undefined;
 	url: string;
-	headers: Record<string, string | string[] | undefined>;
+	headers: Record<string, string>;
 	body: string;
 }
 
 const requests: Recorded[] = [];
-let server: Server;
+let server: Bun.Server<undefined>;
 let base = "";
 
 const figmaPayload = {
@@ -75,49 +72,37 @@ const openDesignPayload = {
 	styles: { colors: { brand: "#0b318f", accent: "#e60012" } },
 };
 
-beforeAll(async () => {
-	server = createServer((request, response) => {
-		let body = "";
-		request.on("data", (chunk: Buffer) => {
-			body += chunk.toString();
-		});
-		request.on("end", () => {
+beforeAll(() => {
+	server = Bun.serve({
+		port: 0,
+		hostname: "127.0.0.1",
+		async fetch(request) {
+			const url = new URL(request.url);
+			const body = request.method === "GET" ? "" : await request.text();
 			requests.push({
 				method: request.method,
-				url: request.url ?? "",
-				headers: request.headers,
+				url: url.pathname,
+				headers: Object.fromEntries(request.headers.entries()),
 				body,
 			});
 
-			const send = (status: number, payload: unknown) => {
-				response.writeHead(status, { "content-type": "application/json" });
-				response.end(JSON.stringify(payload));
-			};
-
-			if (request.url?.startsWith("/v1/files/")) return send(200, figmaPayload);
-			if (request.url === "/api/rpc/command/get-file")
+			const send = (status: number, payload: unknown) =>
+				Response.json(payload, { status });
+			if (url.pathname.startsWith("/v1/files/")) return send(200, figmaPayload);
+			if (url.pathname === "/api/rpc/command/get-file")
 				return send(200, penpotPayload);
-			if (request.url?.startsWith("/api/projects/"))
+			if (url.pathname.startsWith("/api/projects/"))
 				return send(200, openDesignPayload);
-			if (request.url === "/forbidden/v1/files/x")
+			if (url.pathname === "/forbidden/v1/files/x")
 				return send(401, { err: "invalid token" });
-
 			return send(404, { err: "not found" });
-		});
+		},
 	});
-
-	await new Promise<void>((resolve) => {
-		server.listen(0, "127.0.0.1", resolve);
-	});
-
-	const address = server.address();
-	base = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`;
+	base = server.url.origin;
 });
 
 afterAll(async () => {
-	await new Promise<void>((resolve) => {
-		server.close(() => resolve());
-	});
+	await server.stop();
 });
 
 describe("design sources really work end to end", () => {

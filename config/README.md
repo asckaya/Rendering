@@ -27,6 +27,7 @@ Concrete, checkable decisions live in files, with provenance:
 | `policies/demand-routing.yaml` | who must handle a request, how to notify them | operations |
 | `policies/skill-matching.yaml` | per-stage skill cap | orchestration |
 | `design-templates/<id>/SKILL.md` | how to build this kind of page, with a finished example | design |
+| `ppt-templates/<id>.json` | slide size, fonts, brand colors and footer for editable PPTX output (built-in `eastern`; official `.potx` pending) | brand / document |
 
 Rules that still wait for the customer are marked `provisional`; the checker caps them at `warn`,
 so an unconfirmed threshold never blocks a delivery.

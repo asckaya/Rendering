@@ -19,6 +19,8 @@ export interface UserStore {
 	create(name: string, token?: string): { user: User; token: string };
 	/** Idempotently attach `token` to the user named `name` (used for the local default user). */
 	ensure(name: string, token: string): User;
+	/** Map an SSO identity to a local user without issuing a usable bearer token. */
+	ensureExternal(name: string): User;
 	byToken(token: string): User | undefined;
 	list(): readonly User[];
 	disable(id: string): boolean;
@@ -56,6 +58,9 @@ export function createUserStore(db: DatabaseSync): UserStore {
 	const byHash = db.prepare(
 		"SELECT id, name, created_at, disabled FROM users WHERE token_hash = ?",
 	);
+	const byName = db.prepare(
+		"SELECT id, name, created_at, disabled FROM users WHERE name = ? ORDER BY created_at LIMIT 1",
+	);
 	const all = db.prepare(
 		"SELECT id, name, created_at, disabled FROM users ORDER BY created_at",
 	);
@@ -85,6 +90,31 @@ export function createUserStore(db: DatabaseSync): UserStore {
 				if (again !== undefined) return toUser(rowSchema.parse(again));
 				throw error;
 			}
+		},
+
+		ensureExternal(name) {
+			const clean = name.trim();
+			if (clean.length === 0 || clean.length > 128)
+				throw new Error("SSO 用户标识不能为空且不能超过 128 个字符");
+			const existing = byName.get(clean);
+			if (existing !== undefined) return toUser(rowSchema.parse(existing));
+			// Deterministic id makes concurrent first logins from one identity converge on one row.
+			// The stored token hash is for a random secret that is never returned or persisted.
+			const id = `sso_${createHash("sha256").update(clean).digest("hex").slice(0, 24)}`;
+			const createdAt = Date.now();
+			try {
+				insert.run(
+					id,
+					clean,
+					digest(`external:${randomBytes(32).toString("base64url")}`),
+					createdAt,
+				);
+			} catch (error) {
+				const again = byName.get(clean);
+				if (again !== undefined) return toUser(rowSchema.parse(again));
+				throw error;
+			}
+			return { id, name: clean, createdAt, disabled: false };
 		},
 
 		byToken(token) {

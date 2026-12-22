@@ -43,6 +43,28 @@ export interface SkillPlan {
 	readonly catalogSize: number;
 }
 
+/**
+ * Stages that judge the built result instead of deciding the design. The router picks which
+ * experts a request needs; it cannot drop the reviewer, so a "requirements are complete" verdict
+ * still ends with the page being checked.
+ */
+const ALWAYS_VERIFIED: ReadonlySet<Stage> = new Set<Stage>([
+	"review",
+	"refine",
+]);
+
+/** Whether this request asks for a stage at all; internal plumbing is not gated. */
+export function wantsStage(
+	route: RoutePlan | undefined,
+	stage: Stage,
+): boolean {
+	return (
+		route === undefined ||
+		ALWAYS_VERIFIED.has(stage) ||
+		route.stages.includes(stage)
+	);
+}
+
 /** Per-stage cap comes from policy; a stage with ten skills is a stage with no focus. */
 export function planSkills(
 	requested: Readonly<Record<string, readonly string[]>>,

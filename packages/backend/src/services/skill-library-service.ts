@@ -10,6 +10,7 @@ import {
 	PRODUCT_DIRS,
 } from "../core/config/product-dirs.ts";
 import { loadSkills, parseSkill } from "../core/skills/skill-registry.ts";
+import { offlineMode } from "../utils/env.ts";
 import { redact } from "../utils/redact.ts";
 import { createSerialQueue } from "../utils/serial.ts";
 import type { Rendering } from "./rendering-service.ts";
@@ -19,6 +20,11 @@ import {
 	createSkillEvolutionService,
 	SkillEvolutionError,
 } from "./skill-evolution-service.ts";
+import type {
+	LibraryInstalledSkill,
+	LibraryResolvedSource,
+	SkillLibraryService,
+} from "./skill-library-types.ts";
 
 export class LibraryError extends Error {
 	readonly status: number;
@@ -39,88 +45,10 @@ export class LibraryError extends Error {
 	}
 }
 
-export interface LibraryInstalledSkill {
-	readonly name: string;
-	readonly description: string;
-	readonly path: string;
-	readonly source?: string;
-	readonly origin: "builtin" | "marketplace" | "local";
-	readonly removable: boolean;
-	readonly removeBlockedReason?: string;
-	readonly referencedBy: readonly {
-		readonly id: string;
-		readonly label: string;
-	}[];
-}
-
-export interface LibrarySearchSkill {
-	readonly name: string;
-	readonly slug: string;
-	readonly source: string;
-	readonly installs: number;
-	readonly url: string;
-}
-
-export interface LibraryResolvedSource {
-	readonly sourceId: string;
-	readonly source: string;
-	readonly type: string;
-	readonly url?: string;
-	readonly commit?: string;
-	readonly expiresAt: number;
-	readonly skills: readonly {
-		readonly name: string;
-		readonly description: string;
-		readonly path: string;
-		/** Raw SKILL.md for review, never evaluated or executed. */
-		readonly readme: string;
-		readonly conflict?: string;
-	}[];
-	readonly duplicates: readonly {
-		readonly name: string;
-		readonly paths: readonly string[];
-	}[];
-}
-
-export interface LibraryInstallRequest {
-	readonly sourceId: string;
-	readonly names: readonly string[];
-}
-
-export interface LibraryRemoveRequest {
-	readonly name: string;
-}
-
-export interface LibraryListResponse {
-	readonly skills: readonly LibraryInstalledSkill[];
-}
-
-export interface LibrarySearchResponse {
-	readonly query: string;
-	readonly skills: readonly LibrarySearchSkill[];
-}
-
-export interface LibraryInstallResponse extends LibraryListResponse {
-	readonly installed: readonly string[];
-}
-
-export interface LibraryRemoveResponse extends LibraryListResponse {
-	readonly removed: readonly string[];
-}
-
-export interface SkillLibraryService {
-	evolve(
-		action: string,
-		input?: unknown,
-		signal?: AbortSignal,
-	): Promise<unknown>;
-	list(): Promise<LibraryListResponse>;
-	search(query: string): Promise<LibrarySearchResponse>;
-	resolve(source: string): Promise<LibraryResolvedSource>;
-	install(request: unknown): Promise<LibraryInstallResponse>;
-	remove(request: unknown): Promise<LibraryRemoveResponse>;
-	close(): Promise<void>;
-}
+export type SkillLibraryFetch = (
+	input: Parameters<typeof globalThis.fetch>[0],
+	init?: Parameters<typeof globalThis.fetch>[1],
+) => ReturnType<typeof globalThis.fetch>;
 
 /** Explicit seams for deterministic tests; production uses the published SDK and fetch. */
 export interface SkillLibraryOptions {
@@ -132,9 +60,14 @@ export interface SkillLibraryOptions {
 		| "removeSkills"
 		| "getSupportedAgents"
 	>;
-	readonly fetch?: typeof globalThis.fetch;
+	readonly fetch?: SkillLibraryFetch;
 	readonly sourceTtlMs?: number;
+	/** Intranet mode: reject external market/GitHub lookups with an explicit offline explanation. */
+	readonly offline?: boolean;
 }
+
+const OFFLINE_MARKET_MESSAGE =
+	"当前处于内网离线模式（RENDERING_OFFLINE=1），技能市场与 GitHub 不可用。请由管理员预置技能到 config/skills 或 .agents/skills 后刷新技能库。";
 
 const nameSchema = z
 	.string()
@@ -201,6 +134,7 @@ export function createSkillLibraryService(
 ): SkillLibraryService {
 	const sdk = options.sdk ?? skillsSdk;
 	const requestFetch = options.fetch ?? globalThis.fetch;
+	const offline = options.offline ?? offlineMode();
 	const root = resolve(rendering.configuration().rootDir);
 	const managedRoot = join(root, MANAGED_SKILL_DIR);
 	const evolution = createSkillEvolutionService(rendering);
@@ -526,6 +460,8 @@ export function createSkillLibraryService(
 						"INVALID_QUERY",
 						"搜索词需要 2–200 个字符",
 					);
+				if (offline)
+					throw new LibraryError(503, "OFFLINE_MARKET", OFFLINE_MARKET_MESSAGE);
 				// Published src/find.ts uses this endpoint; search is not a public SDK export.
 				// Unlike the CLI helper, errors must not masquerade as an empty result.
 				const url = new URL("https://skills.sh/api/search");
@@ -577,6 +513,12 @@ export function createSkillLibraryService(
 			track(() =>
 				exclusive(async () => {
 					assertOpen();
+					if (offline)
+						throw new LibraryError(
+							503,
+							"OFFLINE_MARKET",
+							OFFLINE_MARKET_MESSAGE,
+						);
 					const source = sourceInput(input);
 					if (sessions.size >= 8)
 						throw new LibraryError(

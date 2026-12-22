@@ -1,5 +1,6 @@
 import { WorkflowRegistry } from "../core/run/workflow-plugin.ts";
 import { codeRevisionPlugin } from "./code-revision.ts";
+import { documentsPlugin } from "./documents/index.ts";
 import { pagePlugin } from "./page/plugin.ts";
 import type { PageState } from "./page/state.ts";
 
@@ -9,4 +10,5 @@ import type { PageState } from "./page/state.ts";
  */
 export const workflows = new WorkflowRegistry<PageState>()
 	.register(pagePlugin)
-	.register(codeRevisionPlugin);
+	.register(codeRevisionPlugin)
+	.register(documentsPlugin);

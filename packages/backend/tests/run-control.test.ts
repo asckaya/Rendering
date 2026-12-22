@@ -1,19 +1,18 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { RunCancelled } from "../src/core/run/errors.ts";
 import type { Answers, QuestionForm } from "../src/core/run/questions.ts";
 import type { RunRecord } from "../src/core/run/run-store.ts";
+import type { ActiveRun } from "../src/core/run/run-views.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { serve } from "../src/modes/http/index.ts";
-import {
-	type ActiveRun,
-	createRendering,
-} from "../src/services/rendering-service.ts";
+import { createRendering } from "../src/services/rendering-service.ts";
 
 const control = vi.hoisted(() => ({
 	executions: 0,
@@ -141,7 +140,7 @@ async function application() {
 	const store = new SqliteRunStore(openDatabase(config.databasePath));
 	const app = await createRendering({ config, store });
 	cleanups.push(() => app.close());
-	return { app, store };
+	return { app, store, config };
 }
 function releaseFirst() {
 	const release = control.release[0];
@@ -257,6 +256,38 @@ describe("real task control", () => {
 		await app.close();
 		expect(await result).toBeInstanceOf(RunCancelled);
 		expect(app.activeRuns()).toEqual([]);
+	});
+
+	it("pins a project while its run is active but refuses to move the directory", async () => {
+		const { app } = await application();
+		const run = app.run("运行中的页面", { project: "live" });
+		const result = run.result.catch((error: unknown) => error);
+		await expect.poll(() => control.executions).toBe(1);
+
+		expect(await app.updateProject("live", { pinned: true })).toMatchObject({
+			slug: "live",
+			pinned: true,
+		});
+		await expect(app.updateProject("live", { name: "改名" })).rejects.toThrow(
+			"项目中有任务正在执行",
+		);
+
+		await app.close();
+		expect(await result).toBeInstanceOf(RunCancelled);
+	});
+
+	it("deleting a project stops its live run before removing the history and files", async () => {
+		const { app, store, config } = await application();
+		const run = app.run("删除中的页面", { project: "demo" });
+		const result = run.result.catch((error: unknown) => error);
+		await expect.poll(() => control.executions).toBe(1);
+
+		expect(await app.deleteProject("demo")).toEqual({ runs: 1 });
+		expect(await result).toBeInstanceOf(RunCancelled);
+		expect(store.get(run.id)).toBeUndefined();
+		expect(
+			existsSync(join(config.workspaceRoot, "users", "default", "demo")),
+		).toBe(false);
 	});
 
 	it("cancelling while awaiting answers clears the questions so the old form can no longer be submitted", async () => {

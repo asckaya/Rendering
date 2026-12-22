@@ -10,6 +10,7 @@ import {
 } from "../core/run/artifacts.ts";
 import type { RunStore } from "../core/run/run-store.ts";
 import { statePaths } from "../core/run/state-paths.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import { mimeOf } from "../utils/mime.ts";
 
 const snapshotSchema = z
@@ -21,7 +22,7 @@ const snapshotSchema = z
 		files: z.array(
 			z.object({
 				name: z.string(),
-				kind: z.enum(["html", "json", "markdown", "asset", "archive"]),
+				kind: z.enum(["html", "json", "markdown", "pptx", "asset", "archive"]),
 				bytes: z.number().int().nonnegative(),
 				sha256: z.string().regex(/^[a-f0-9]{64}$/),
 			}),
@@ -87,7 +88,7 @@ export function previewHeaders(
 	};
 }
 function missing(error: unknown) {
-	return (error as NodeJS.ErrnoException).code === "ENOENT";
+	return isMissingPath(error);
 }
 function safeName(name: string) {
 	try {
@@ -355,7 +356,7 @@ export function createArtifactService(
 			);
 		return data;
 	}
-	/** Each user owns a workspace subtree; the default user keeps the legacy location's projects. */
+	/** Each user owns a workspace subtree. */
 	function projectRoot(project: string, userId = "default") {
 		if (!/^[\p{Letter}\p{Number}_-]+$/u.test(project))
 			throw new ArtifactAccessError("项目名称不合法", 400, "INVALID_PROJECT");
@@ -405,7 +406,9 @@ export function createArtifactService(
 								? "json"
 								: name.endsWith(".md")
 									? "markdown"
-									: "asset";
+									: name.endsWith(".pptx")
+										? "pptx"
+										: "asset";
 					artifacts.push({
 						name,
 						kind,

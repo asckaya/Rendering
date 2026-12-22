@@ -1,8 +1,7 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
+import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import axe from "axe-core";
 import { mimeOf } from "../../utils/mime.ts";
 import type { Tokens } from "../design/design-tokens.ts";
 import {
@@ -33,7 +32,6 @@ const WCAG_TARGET = 24;
 const WCAG_TARGET_TOUCH = 44;
 
 export interface BrowserCheckInput {
-	readonly browserExecutable?: string;
 	/** Static asset root (usually the project directory). */
 	readonly root: string;
 	readonly screenshotDir?: string;
@@ -68,7 +66,7 @@ export async function runBrowserChecks(
 	// The entry's directory is the document root; the entry keeps its file name.
 	const entry = normalize(input.entry);
 	const entryDir = dirname(entry);
-	const server = await serve(
+	const server = serve(
 		entryDir === "." ? input.root : join(input.root, entryDir),
 	);
 
@@ -141,23 +139,23 @@ export async function runBrowserChecks(
 						expression: "document.fonts.ready",
 						awaitPromise: true,
 					});
-					const screenshot = await session.send<{ data: string }>(
-						"Page.captureScreenshot",
-						{ format: "png", captureBeyondViewport: false },
-					);
-					if (typeof screenshot.data !== "string")
-						throw new Error("浏览器未返回截图");
+					const screenshot = await session.send("Page.captureScreenshot", {
+						format: "png",
+						captureBeyondViewport: false,
+					});
 					await writeFile(
-						join(input.screenshotDir, label + ".png"),
+						join(input.screenshotDir, `${label}.png`),
 						Buffer.from(screenshot.data, "base64"),
 					);
 					captured.add(label);
 				}
 
 				// Rotation is a real device event, so test it as one: same device, swapped axes.
+				// Only the sideways scroll is asserted, so the rotated pass reads two numbers instead
+				// of repeating the full clipped-text and tap-target sweep.
 				if (profile.kind !== "desktop") {
 					const flipped = rotated(profile);
-					const rotatedAudit = await auditProfile(session, flipped);
+					const rotatedAudit = await auditOverflow(session, flipped);
 					const label = `${profile.width}×${profile.height} → ${flipped.width}×${flipped.height}`;
 					if (rotatedAudit.scrollWidth > rotatedAudit.clientWidth + 1)
 						rotationFailures.push(
@@ -364,7 +362,7 @@ export async function runBrowserChecks(
 				findings.push(...(await axeFindings(session, axeRule)));
 
 			return findings;
-		}, input.browserExecutable);
+		});
 	} catch (error) {
 		return [
 			{
@@ -485,6 +483,27 @@ interface StyleAudit {
 	readonly glass: readonly string[];
 }
 
+/**
+ * The rotation pass only asks whether the swapped layout still fits. Reading two numbers keeps
+ * the per-element style sweep for the orientation that is actually reported.
+ */
+async function auditOverflow(
+	session: ChromeSession,
+	profile: DeviceProfile,
+): Promise<{ readonly scrollWidth: number; readonly clientWidth: number }> {
+	await applyProfile(session, profile);
+	return evaluate<{
+		readonly scrollWidth: number;
+		readonly clientWidth: number;
+	}>(
+		session,
+		`(() => {
+      const root = document.documentElement;
+      return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
+    })()`,
+	);
+}
+
 async function auditProfile(
 	session: ChromeSession,
 	profile: DeviceProfile,
@@ -542,7 +561,28 @@ async function applyProfile(
 		enabled: profile.pointer === "coarse",
 		maxTouchPoints: profile.pointer === "coarse" ? 5 : 1,
 	});
-	await sleep(160);
+	await settleViewport(session);
+}
+
+/**
+ * Give the renderer the two frames it needs to lay the new viewport out. The metric override is
+ * acknowledged by the compositor, so a frame budget replaces the blind 160 ms sleep; the deadline
+ * only exists so a wedged renderer cannot hang the check.
+ */
+async function settleViewport(session: ChromeSession): Promise<void> {
+	await evaluate<boolean>(
+		session,
+		`new Promise((done) => {
+      const deadline = performance.now() + 1000;
+      let frames = 0;
+      const tick = () => {
+        if (++frames >= 2) return done(true);
+        if (performance.now() > deadline) return done(false);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })`,
+	);
 }
 
 async function clearEmulation(session: ChromeSession): Promise<void> {
@@ -768,20 +808,9 @@ async function axeFindings(
 	session: ChromeSession,
 	rule: ItRule,
 ): Promise<readonly Finding[]> {
-	const source = axeSource();
-	if (source === undefined)
-		return [
-			{
-				check: "浏览器 · 无障碍",
-				level: "warn",
-				message: "axe-core 没有加载成功，无障碍检查未执行",
-				evidence: "检查依赖 axe-core；缺失时不假装通过",
-			},
-		];
-
 	const tags = JSON.stringify(rule.tags ?? ["wcag2a", "wcag2aa"]);
 	const expression = `(async () => {
-    ${source}
+    ${axe.source}
     const results = await axe.run(document, { runOnly: { type: 'tag', values: ${tags} } });
     return results.violations.map((item) => ({
       id: item.id,
@@ -839,16 +868,6 @@ async function axeFindings(
 	}
 }
 
-function axeSource(): string | undefined {
-	try {
-		const require = createRequire(import.meta.url);
-		const axe = require("axe-core") as { source?: unknown };
-		return typeof axe.source === "string" ? axe.source : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
 function round1(value: number): number {
 	return Math.round(value * 10) / 10;
 }
@@ -869,47 +888,32 @@ async function evaluate<T>(
 	session: ChromeSession,
 	expression: string,
 ): Promise<T> {
-	const result = (await session.send("Runtime.evaluate", {
+	const result = await session.send("Runtime.evaluate", {
 		expression,
 		returnByValue: true,
 		awaitPromise: true,
-	})) as { result?: { value?: T }; exceptionDetails?: { text?: string } };
+	});
 
 	if (result.exceptionDetails)
 		throw new Error(result.exceptionDetails.text ?? "求值失败");
-	return result.result?.value as T;
+	return result.result.value as T;
 }
 
-async function serve(
-	root: string,
-): Promise<{ url: string; close: () => Promise<void> }> {
-	const server = createServer(async (request, response) => {
-		const raw = decodeURIComponent((request.url ?? "/").split("?")[0] ?? "/");
-		const path = normalize(raw).replace(/^(\.\.[/\\])+/u, "");
-		const file = join(root, path === "/" ? "index.html" : path);
-
-		try {
-			const contents = await readFile(file);
-			response.writeHead(200, { "content-type": mimeOf(file) });
-			response.end(contents);
-		} catch {
-			response.writeHead(404).end("not found");
-		}
+function serve(root: string): { url: string; close: () => Promise<void> } {
+	const server = Bun.serve({
+		port: 0,
+		hostname: "127.0.0.1",
+		async fetch(request) {
+			const raw = decodeURIComponent(new URL(request.url).pathname);
+			const path = normalize(raw).replace(/^(\.\.[/\\])+/u, "");
+			const file = join(root, path === "/" ? "index.html" : path);
+			const contents = Bun.file(file);
+			if (!(await contents.exists()))
+				return new Response("not found", { status: 404 });
+			return new Response(contents, {
+				headers: { "content-type": mimeOf(file) },
+			});
+		},
 	});
-
-	await new Promise<void>((resolve) => {
-		server.listen(0, "127.0.0.1", resolve);
-	});
-
-	const address = server.address();
-	const port =
-		typeof address === "object" && address !== null ? address.port : 0;
-
-	return {
-		url: `http://127.0.0.1:${port}`,
-		close: () =>
-			new Promise<void>((resolve, reject) => {
-				server.close((error) => (error ? reject(error) : resolve()));
-			}),
-	};
+	return { url: server.url.origin, close: () => server.stop() };
 }

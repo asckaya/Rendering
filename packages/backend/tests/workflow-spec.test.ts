@@ -1,5 +1,5 @@
+import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import { fileConfigSchema } from "../src/core/config/config-schema.ts";
 import {
 	activeSteps,
@@ -119,7 +119,8 @@ steps:
 		);
 		const build = solo.steps.find((step) => step.id === "implement");
 
-		expect(solo.steps.filter((step) => step.kind === "agent")).toHaveLength(1);
+		// One expert writes the page; the reviewer is a second, independent reading.
+		expect(solo.steps.filter((step) => step.kind === "agent")).toHaveLength(2);
 		expect(build?.role).toBe("page-designer");
 		expect(build?.skills).toEqual(
 			expect.arrayContaining([
@@ -129,6 +130,9 @@ steps:
 				"visual-design-foundations",
 				"layout-grid",
 			]),
+		);
+		expect(solo.steps.find((step) => step.id === "review")?.role).toBe(
+			"page-checker",
 		);
 	});
 });

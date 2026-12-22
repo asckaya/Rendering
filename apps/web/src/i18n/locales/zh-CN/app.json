@@ -11,23 +11,37 @@
     "skillLibrary": "技能库",
     "experts": "专家团队",
     "workflows": "工作流",
-    "exitDemo": "退出演示",
-    "enterDemo": "进入演示",
-    "demoBadge": "演示模式",
+    "knowledge": "知识库",
     "collapseSidebar": "折叠侧边栏",
     "needsYou": "需要你",
     "justNow": "刚刚",
     "minutesAgo": "{{count}}分",
     "hoursAgo": "{{count}}时",
     "daysAgo": "{{count}}天",
-    "demoAirline": "东方航空官网首页",
-    "demoQuestion": "个人作品集",
     "noRunsInProject": "这个项目里还没有设计。",
     "syncing": "正在同步任务…",
     "noRuns": "新的设计会出现在这里。",
     "more": "更多",
     "switchLanguage": "切换为 English",
-    "newProject": "新建项目"
+    "newProject": "新建项目",
+    "pinned": "置顶",
+    "threadActions": "对话操作",
+    "projectActions": "项目操作",
+    "pin": "置顶",
+    "unpin": "取消置顶",
+    "rename": "重命名",
+    "delete": "删除",
+    "renameThread": "重命名对话",
+    "renameProject": "重命名项目",
+    "deleteThread": "删除对话",
+    "deleteProject": "删除项目",
+    "deleteThreadHint": "运行或等待中的任务会先停止。这条对话的全部轮次和产物会被永久删除，无法恢复。",
+    "deleteProjectHint": "运行或等待中的任务会先停止。项目中的 {{count}} 个设计和全部产物会被永久删除，无法恢复。",
+    "nameLabel": "名称",
+    "cancel": "取消",
+    "save": "保存",
+    "saving": "保存中…",
+    "deleting": "删除中…"
   },
   "home": {
     "subtitle": "你的多专家设计工作室。从第一笔灵感，到可预览、可检验的作品。",
@@ -39,7 +53,6 @@
       "exploreIdea": "探索一个新想法",
       "exploreIdeaPrompt": "我有一个新产品的想法，想先探索几个界面方向。请帮我明确目标用户和最重要的使用场景。"
     },
-    "seeExample": "看看一次完整的设计",
     "processPill": "设计 · 实现 · 评审",
     "headline": [
       "让想法，逐渐清晰。",
@@ -57,7 +70,6 @@
     "searchTasks": "搜索任务与命令 ⌘K",
     "conversation": "对话",
     "preview": "预览",
-    "seeExample": "查看示例",
     "toggleArtifact": "切换产物视图",
     "opening": "正在打开设计…",
     "openError": "这个任务暂时无法打开。",
@@ -73,7 +85,6 @@
     "feedbackAttached": "已附加 {{count}} 条选区反馈",
     "removeFeedback": "移除 {{target}} 的修改意见",
     "defaultFeedbackPrompt": "请按区块意见修改本轮作品。",
-    "demoReadOnly": "示例仅供浏览，返回真实工作区后即可开始设计。",
     "placeholderBusy": "设计正在进行中，你可以继续整理想法…",
     "inputLabel": "设计需求",
     "newProject": "新建项目…",
@@ -81,7 +92,7 @@
     "dismissError": "关闭提示",
     "attachFile": "添加附件",
     "attachmentUploading": "上传并解析中…",
-    "attachmentHint": "可拖入 PDF、HTML、TXT、MD、JSON、CSS、CSV · 每个≤16 MiB",
+    "attachmentHint": "可拖入 PDF、Word（DOCX）、HTML、TXT、MD、JSON、CSS、CSV · 每个≤16 MiB",
     "attachmentLimit": "每轮最多引用6个附件",
     "attachmentSize": "附件不能超过16 MiB",
     "attachmentReadError": "读取附件失败",
@@ -94,11 +105,19 @@
     "attachmentPreview": "查看解析内容",
     "attachmentMetadataPending": "附件 {{count}}（详情尚未读出，可移除）",
     "attachmentFileInput": "选择附件文件",
-    "retryAttachmentRead": "重新读取附件信息"
+    "retryAttachmentRead": "重新读取附件信息",
+    "taskTypeLabel": "任务类型",
+    "taskTypes": {
+      "auto": "自动识别",
+      "page": "页面原型",
+      "review": "质量检查",
+      "requirements": "需求文档",
+      "competitive": "竞品分析",
+      "document": "文档制作"
+    }
   },
   "conversation": {
     "designPartner": "让想法成形",
-    "demoIndicator": "演示任务 · 不会调用模型或消耗额度",
     "waitingAnswer": "开始之前，想和你确认一下。",
     "answeringHelp": "你的选择会帮助我们确定设计方向。",
     "optional": "（可选）",
@@ -137,7 +156,6 @@
     "checkReport": "检查报告",
     "conflictNotes": "协作分歧",
     "designSource": "设计源",
-    "demoAirlineConclusion": "我以东航的品牌红为点睛，用更轻盈的留白和自然色彩，让航班预订与旅行灵感各得其所。",
     "doneConclusion": "这一轮的设计与检查已完成。你可以打开交付文件查看结果，或描述想调整的地方，开始下一轮。",
     "closingPrompt": "打开预览看看吧。需要调整时，直接在下面告诉我。",
     "multiChoiceHelp": "可多选，也可以只填写下面的补充内容。",
@@ -147,23 +165,6 @@
     "busyIntro": "团队正在根据需求协作推演，生成界面与规范。",
     "retryHint": "可以调整需求重新发起。",
     "noCacheEvents": "暂无缓存事件。",
-    "highlights": "这次设计的几个重点",
-    "highlight": {
-      "brand": {
-        "title": "品牌感，更克制。",
-        "body": "让东航红出现在关键操作上，保留熟悉的品牌辨识度。"
-      },
-      "booking": {
-        "title": "预订，一步到位。",
-        "body": "搜索区前置，减少找到航班前的操作。"
-      },
-      "journey": {
-        "title": "给旅行一点想象。",
-        "body": "用目的地卡片，把功能与出发的期待连起来。"
-      }
-    },
-    "demoRequestAirline": "帮我设计一个东方航空的官网首页，遵循品牌视觉规范。希望页面清爽、有品质感，突出航班搜索和旅行目的地。",
-    "demoRequestPortfolio": "帮我做一个个人作品集首页，安静一点，能看出我在做产品设计。",
     "memory": "已接续 {{count}} 轮对话 · 查看此前需求与补充",
     "controlHelp": "先选择下面的操作，再点击底部按钮。补充意见可以留空，无需输入“确认”或“无”。",
     "planSummary": "查看方案摘要与已保留的要求",
@@ -223,7 +224,13 @@
     "commentHint": "点击页面任意元素留下意见 · Shift+点击选整个区块 · Tab 切换区块 · Esc 退出",
     "added": "意见已加入需求草稿，发送前可以继续调整。",
     "feedbackLimit": "最多加入 10 条意见，请先移除草稿中的一条。",
-    "feedbackNote": "加入草稿后，明确发送才会运行。"
+    "feedbackNote": "加入草稿后，明确发送才会运行。",
+    "filePrd": "需求文档",
+    "fileCompetitiveMd": "竞品分析报告",
+    "fileCompetitivePptx": "竞品分析 PPT",
+    "fileDeck": "演示文稿 PPT",
+    "fileOutline": "演示大纲",
+    "fileReport": "检查报告"
   },
   "status": {
     "queued": "排队中",
@@ -257,7 +264,10 @@
     "download": "下载",
     "archiveName": "{{project}}-交付包.zip",
     "panelFor": "{{file}} 内容",
-    "draftNotice": "待验收草稿 · 请预览页面与检查报告，再在会话中确认交付或继续修复。"
+    "draftNotice": "待验收草稿 · 请预览页面与检查报告，再在会话中确认交付或继续修复。",
+    "pptxTitle": "可编辑 PowerPoint 演示文稿",
+    "pptxDescription": "该演示文稿套用模板并包含可编辑的文本与形状，下载后可在 PowerPoint 或 WPS 中打开。",
+    "pptxDownload": "下载 .pptx"
   },
   "app": {
     "title": "Rendering · 设计工作台"
@@ -271,9 +281,6 @@
     "meetTeam": "认识你的团队",
     "startingPoints": "从一个方向开始",
     "draftOnly": "选择后可继续编辑需求",
-    "exampleTitle": "从想法到交付，一次完整的协作",
-    "exampleBadge": "演示",
-    "exampleDescription": "看看专家如何推演、设计，并交付一份可以检验的作品。",
     "footer": "Rendering · 让灵感有迹可循。",
     "expertsDescription": "不同视角，同一个好设计。为每位专家定义职责，让专业围绕你的想法协作。",
     "directions": {
@@ -302,9 +309,6 @@
     "collapse": "收起",
     "all": "全部 {{count}} 项",
     "interrupted": "已中断",
-    "demoLive": "进行中的协作演示",
-    "demoLiveHint": "示例事件回放，不会调用模型。",
-    "replay": "回放协作过程",
     "notCompleted": "未完成",
     "toolExecuting": "正在执行：{{name}}",
     "toolWaiting": "工具仍未返回，不代表页面有新进展。你可以停止任务，或继续等待工具返回。"

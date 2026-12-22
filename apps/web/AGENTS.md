@@ -8,6 +8,7 @@ This file lives in `apps/web/` and adds client rules to the root [AGENTS.md](../
 - The client accesses the server through one typed API entry. Components know nothing about credential storage, the filesystem or backend internals.
 - The server owns application services. The client never opens a second business implementation or infers run state from transport behaviour.
 - `App` composes layout and views. It must not become the state container for every form, install job and request; use components and hooks by responsibility and never store derived domain values twice.
+- Import server shapes only through `@rendering/backend/contracts` and the other explicit browser-safe entries. Never map a bare `@rendering/backend` path to `src/index.ts` in `tsconfig.json` or `vite.config.ts`: that entry composes every service and drags the server implementation into the client type check and build.
 
 ## Modern UI baseline
 
@@ -23,14 +24,12 @@ This file lives in `apps/web/` and adds client rules to the root [AGENTS.md](../
 - Home builds a vertical composition around the input. Short windows scroll naturally; never patch them with transforms. The sidebar's primary action and settings stay fixed and only project history scrolls.
 - Responsive decisions follow the space the content needs: navigation becomes a drawer below 1200px, the workspace switches between conversation and preview at 960px, compact settings at about 680px. Local layout reads container size, not display size.
 - Manage continuous space with min/max, flex/grid and clamp; exact numbers are for window safe areas, controls and tokens. A narrower window changes layout instead of shrinking the page or body text.
-- The default window starts wide and restores within the workspace bounds; manual resizing may still reach 640×520. One narrow-window test does not change the wide-start requirement.
 - Motion is a product requirement: entrances and exits, navigation selection, expansion, control feedback, clarification, running and delivery. Use consistent timings and easings, keep actions interruptible and never queue animations of obsolete state.
 - Animation never fakes run progress, delays an action or creates layout jumps. High-frequency token streaming does not trigger per-character layout animation. Reduced motion removes loops, displacement, scale, spring and flashing while keeping static status feedback.
 - Every surface is opaque: no vibrancy, backdrop blur or translucency, so the first paint and every overlay match the canvas. Contrast still adapts to light, dark and increased-contrast settings.
 
-## Native window, controls and accessibility
+## Controls and accessibility
 
-- Reserve space for the traffic lights and mark every interactive element no-drag. While a drawer or dialog is open, the title bar behind it stops contributing a drag region; z-index does not replace this.
 - Single-choice fields use the shared HeroUI v3 `Select` with a value-based options contract, labels, keyboard selection, required/disabled semantics and one indicator. Popovers inside a native dialog portal into that dialog to preserve top-layer hit-testing. Multi-select skills use search plus checkboxes; never hand-write a name and pretend it exists.
 - Modals use `showModal()` with a single title; the background is inert and focus enters, stays and is restored. Esc acts on the topmost picker or layer and never cascades through several dialogs.
 - Settings categories and file tabs use roving tabindex with correct ARIA wiring and arrow keys. Actions that appear on hover must also be visible on keyboard focus.
@@ -48,11 +47,10 @@ This file lives in `apps/web/` and adds client rules to the root [AGENTS.md](../
 - The default view is this run's immutable delivery. Missing snapshots are explained; only an explicit user switch moves to the project-latest files, and provenance stays visible.
 - Manifest, files, preview, source, documents and ZIP share one scope. Late responses from another scope, read failures and copy failures never present old content as success.
 - The skill market is a full flow of search, source inspection, download, real installation and management. If an API is not connected, say it is unavailable instead of wiring empty buttons; download state comes from the service, and closing the view does not cancel the job.
-- Demo data and real requests are strictly isolated. Entering or leaving the demo never touches real configuration, history or drafts and never calls a model.
 
 ## Verification
 
-Run `pnpm web:build` from the repository root and the relevant root checks for the change. The final check happens in a real browser:
+Run `bun run build` from the repository root and the relevant root checks for the change. The final check happens in a real browser:
 
 - Real mouse: drawer and modal close, splitter drag, file selection and downloads.
 - Real keyboard: Tab/Shift+Tab, arrows, Enter, Esc, shortcuts, IME, focus restore.

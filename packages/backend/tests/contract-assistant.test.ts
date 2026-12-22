@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
 import { loadConfig } from "../src/config.ts";
@@ -15,10 +15,8 @@ import {
 } from "../src/core/skills/skill-contracts.ts";
 import { serve } from "../src/modes/http/index.ts";
 import { createRendering } from "../src/services/rendering-service.ts";
-import {
-	createSkillAssistantService,
-	type SkillAssistantResult,
-} from "../src/services/skill-assistant-service.ts";
+import { createSkillAssistantService } from "../src/services/skill-assistant-service.ts";
+import type { SkillAssistantResult } from "../src/services/skill-assistant-types.ts";
 import { createSkillContractService } from "../src/services/skill-contract-service.ts";
 import { createSkillEvolutionService } from "../src/services/skill-evolution-service.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";

@@ -1,18 +1,18 @@
 # Rendering Web
 
-React 19, TypeScript and Vite build the interface; the server serves it from `apps/web/dist` together with the API. The repository is a small pnpm workspace: `packages/backend` carries the core services and the HTTP adapter, and `apps/web` is its own package.
+React 19, TypeScript and Vite build the interface; the server serves it from `apps/web/dist` together with the API. The repository is a small Bun workspace: `packages/backend` carries the core services and the HTTP adapter, and `apps/web` is its own package.
 
 Run from `rendering/`:
 
 ```sh
-pnpm install
-pnpm serve:source             # server from TypeScript source (terminal 1)
-pnpm web                      # Vite dev server (terminal 2)
-pnpm web:build                # type check and production build
-pnpm --filter @rendering/web lint
+bun install
+bun run dev                      # API from source + Vite
+# or in two terminals: bun run dev:server and bun run dev:web
+bun run build                    # backend bundle + production web build
+bun run --filter @rendering/web lint
 ```
 
-Development and build need Node.js ≥ 26.13.1. There is no desktop shell and no second business process.
+Development and build need Bun ≥ 1.5.0. There is no desktop shell and no second business process.
 
 ## Interface
 
@@ -27,15 +27,13 @@ Development and build need Node.js ≥ 26.13.1. There is no desktop shell and no
 
 Shortcuts: `⌘N` new design, `⌘K` search, `⌘B` sidebar, `⌘,` settings, `⌘Enter` send, `⌘.` stop. In narrow windows `Esc` closes the drawer.
 
-The demo workspace only uses clearly labelled front-end fixtures; it never writes real history or spends model budget.
-
 ## Services and configuration
 
 The client talks to the server over HTTP and consumes the SSE event stream; the server owns every use case. Delivered pages are served from the server's preview origin inside an isolated iframe.
 
 `rendering.config.ts` holds defaults; saved settings go to `.rendering/settings.json` and credentials to `.pi/agent/auth.json`, which the browser never sees. History lives in `.rendering/history.db`, project workspaces in `.rendering/projects/`, and per-round immutable deliveries in `.rendering/runs/<runId>/`.
 
-The Vite loopback proxy reads the service token so keys never reach React. `http://127.0.0.1:5173/?demo=1` opens the demo directly.
+The Vite loopback proxy reads the service token so keys never reach React.
 
 The workflow panel shows the real configuration; a step kind the executor does not implement fails explicitly and cannot be selected in settings.
 

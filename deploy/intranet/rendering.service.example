@@ -1,0 +1,29 @@
+# systemd unit example for a Linux x64 offline bundle extracted to /opt/rendering/bundle.
+[Unit]
+Description=Rendering UX Digital Employee (China Eastern intranet offline bundle)
+After=network.target
+
+[Service]
+Type=simple
+User=rendering
+Group=rendering
+WorkingDirectory=/opt/rendering/bundle
+Environment=RENDERING_OFFLINE=1
+EnvironmentFile=-/etc/rendering/rendering.env
+# Bun single-file mode is one process. For more concurrency, start additional instances on
+# different ports with unique RENDERING_WORKER_ID values sharing the same database.
+ExecStart=/opt/rendering/bundle/deploy/intranet/start.sh --host 127.0.0.1 --port 8787
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=120
+StandardOutput=journal
+StandardError=journal
+
+# The bundle directory can stay read-only if runtime data lives under /var/lib/rendering.
+# Uncomment and make sure config/rendering paths are pointed at writable storage first.
+# ProtectSystem=strict
+# ReadWritePaths=/var/lib/rendering /home/rendering/.pi
+
+[Install]
+WantedBy=multi-user.target

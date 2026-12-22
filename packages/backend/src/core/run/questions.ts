@@ -31,9 +31,13 @@ export interface QuestionForm {
 
 export type Answers = Readonly<Record<string, string>>;
 
+/** Ask the person running the task; undefined means nobody is listening or they cancelled. */
+export type Ask = (form: QuestionForm) => Promise<Answers | undefined>;
+
 /** Shared by discovery and specialist follow-up questions. */
 export const QUESTION_GUIDANCE = [
 	"# 澄清与补充规则",
+	"缺少关键信息时调用 ask 工具提问：调用会暂停运行并等待用户填写，答案作为工具结果返回。不要靠猜。",
 	"先读本轮累计需求，已经回答的内容不要重复问。后续回答默认补充，前面未被明确取消的要求继续有效。",
 	"功能、计算类型、模块、受众、业务场景等选项默认用 type: multi，可同时选择多项。不要把组合需求强迫成单选。",
 	"所有选项题统一用 type: multi，不使用单选。每道选项题都允许用户自行补充，用户可只填写补充内容。出现互斥选择时进一步确认，不擅自删除选择。自由问答用 type: text。",

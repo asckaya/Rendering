@@ -5,6 +5,15 @@
  * swapping the harness today or tomorrow leaves orchestration untouched.
  */
 
+import type { KnowledgeQuery } from "../knowledge/types.ts";
+import type { Ask } from "../run/questions.ts";
+
+/** Frozen knowledge versions captured when a run starts; resumed runs keep the same snapshot. */
+export interface KnowledgeSnapshotRecord {
+	readonly createdAt: number;
+	readonly versionIds: readonly string[];
+}
+
 export interface AgentRequest {
 	/** Role label, used for orchestration, logs and prompt assembly only — never for routing. */
 	readonly role: string;
@@ -23,10 +32,14 @@ export interface AgentRequest {
 	readonly mcp?: readonly string[];
 	/** Tool whitelist; empty follows the runtime default. */
 	readonly tools?: readonly string[];
+	/** Present when the caller can reach the person running the task; enables the ask tool. */
+	readonly ask?: Ask;
 	/** Design sources this expert may read; the runtime registers native function tools for them. */
 	readonly designTools?: readonly string[];
 	/** User-supplied design service URL, never a model-fillable tool argument. */
 	readonly designToolBaseUrls?: Readonly<Record<string, string>>;
+	/** Read-only design knowledge snapshot for this run; exposed to the model as `knowledge_search`. */
+	readonly knowledge?: KnowledgeQuery;
 	readonly signal?: AbortSignal;
 	/** Overrides the thinking level for this call; generation tasks should use off so reasoning does not eat the output budget. */
 	readonly thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high";

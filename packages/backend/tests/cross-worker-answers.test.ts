@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
@@ -9,9 +9,8 @@ import { createRendering } from "../src/services/rendering-service.ts";
 import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 /**
- * Two workers on one database: the second gets a different worker id, so it never reclaims the
- * first worker's lease. Answers must cross the process boundary as events, because the pending
- * question lives in the owning worker's memory.
+ * Two workers on one database: the second gets a different worker id and never reclaims the first
+ * worker's lease. Answers must cross the process boundary as events.
  */
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -102,7 +101,9 @@ describe("answers across workers", () => {
 		if (formId === undefined) throw new Error("没有待确认表单");
 
 		expect(second.answer(run.id, { decision: "确认" }, formId)).toBe(true);
-		await expect.poll(() => second.status(run.id)).toBe("done");
+		await expect
+			.poll(() => second.status(run.id), { timeout: 5000 })
+			.toBe("done");
 		await run.result;
 		const events = second.eventsSince(run.id, -1, 10_000);
 		expect(

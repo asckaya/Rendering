@@ -2,37 +2,44 @@
 
 A web design partner where a team of specialised agents turns a request into an inspectable, replayable delivery.
 
-You describe what you need, choose the delivery target, skills and constraints for this task, then watch real collaboration happen. Every round ends with an immutable snapshot — page, design tokens, checks, disagreements and a ZIP — that you can revisit, point at, and revise.
-
-Continuing a conversation restores the latest completed page in that conversation's ancestry, including editable sources and assets. Cancelled turns preserve the conversation's requirements without replacing its delivered code. Local edits patch that baseline; unrelated modules and design decisions remain in place. Cosmetic review suggestions stay in the report rather than automatically expanding a local edit into a redesign. Failed checks still enter repair, and an explicit request to continue repairing can include suggestions. A new conversation starts independently; missing or damaged selected deliveries are reported rather than replaced with another conversation's files.
+You describe what you need, choose the delivery target, skills and constraints, then watch real collaboration happen. Every round ends with an immutable snapshot — page, design tokens, checks, disagreements and a ZIP — that you can revisit and revise. A conversation resumes from its latest completed page, including editable sources and assets; cancelled turns keep their requirements without replacing delivered code.
 
 ## Requirements
 
-Node.js ≥ 26.13.1 and the pinned pnpm. `.node-version` pins the Node.js version used by CI; `package.json` pins pnpm. The monorepo has exactly one `pnpm-lock.yaml`.
+Bun ≥ 1.5.0. `.bun-version` pins the Bun version used by CI; `package.json` pins it through `packageManager`. The monorepo has exactly one `bun.lock`.
 
 ```sh
-pnpm install
+bun install
 ```
+
+For intranet environments where GitHub and many external sites are blocked, build a self-contained offline bundle on a connected staging machine with `bun run offline:bundle`: the server is compiled into one Bun executable (`bun compile`), shipped with the static web build, config, PDF.js data, the image-tool wasm and a `chrome-headless-shell` binary. The target needs no Node, pnpm, Bun, `node_modules` or external network, and offline tasks default to static HTML prototypes (no React/Vue build environment). See [内网离线部署指南](design/intranet-deployment.md).
 
 ## Commands
 
 ```sh
-pnpm web              # Vite dev server for the web client
-pnpm serve:source     # server from TypeScript source (second terminal)
-pnpm web:build        # type check and production build of the web client
-pnpm serve            # built server; serves the API and apps/web/dist
+bun run dev              # API from source + Vite, one command
+bun run dev:web          # Vite dev server only
+bun run dev:server       # API from TypeScript source only
+bun run build            # production web build
+bun run compile          # standalone server executable in dist/
+bun run start            # server from TypeScript source; serves the API and apps/web/dist
 
-pnpm typecheck        # tsc across the workspace
-pnpm lint             # Biome
-pnpm test             # isolated contract tests, no model calls
-pnpm knip             # unused exports and files
-pnpm check            # typecheck + lint + test + knip
-pnpm test:e2e         # workbench browser tests (first run: pnpm exec playwright install chromium)
-pnpm storybook         # workbench components at http://127.0.0.1:6006
-pnpm storybook:build   # static component preview under .rendering/storybook
+bun run typecheck        # tsc across the workspace
+bun run lint             # Biome
+bun run fix              # Biome safe fixes and formatting
+bun run test             # isolated contract tests, no model calls
+bun run knip             # unused exports and files
+bun run check            # typecheck + lint + test + knip
+bun run test:e2e         # browser tests (first run: bunx playwright install chromium)
+bun run storybook        # components at http://127.0.0.1:6006
+bun run storybook:build  # static component preview under .rendering/storybook
+bun run setup:browser    # install chrome-headless-shell via @puppeteer/browsers (supports mirror URL)
+bun run offline:bundle   # build a self-contained intranet bundle (Bun binary + static app + browser)
 ```
 
-One server process serves the API, the SSE stream and the built client from `apps/web/dist`. Development runs Vite next to `pnpm serve:source`; production runs `pnpm serve` after `pnpm web:build`.
+One server process serves the API, the SSE stream and the built client from `apps/web/dist`. `bun run dev` runs the API from source and Vite together; production runs `bun run start` after `bun run build`.
+
+`bun run compile` (also invoked by `bun compile`) compiles the HTTP entry ahead of time with Bun's `bun compile` into `dist/rendering-server`, and copies `photon_rs_bg.wasm` and `pdfjs/` (PDF.js CMaps and standard fonts) next to it. It passes `--aot-allow-code-from-disk` so the executable can still load `rendering.config.ts` and on-disk extensions at runtime. The executable reads `config/`, `rendering.config.ts`, `apps/web/dist` and `.rendering/` from the workspace named by `--root` (defaults to the current directory), so build the web client first when the executable should serve the UI. Deploy `rendering-server`, `photon_rs_bg.wasm` and `pdfjs/` together from `dist/`.
 
 ## Layout
 
@@ -46,7 +53,6 @@ packages/backend/
   src/contracts.ts     browser-safe public contract entry
   tests/               backend and SDK contract tests
 rendering.config.ts    repository defaults
-packages/backend/dist  built ESM output (tsdown), what the headless server runs
 config/                product configuration
   workflows/           expert-team orchestration
   experts/<id>/AGENTS.md  role contract per expert
@@ -61,29 +67,32 @@ config/                product configuration
 design/                UI spec, brand assets, task tracking
 ```
 
-Two skill sets stay apart on purpose: `config/skills/` holds the skills the product's experts use and is versioned with the product; `.agents/skills/` holds the skills for working on this repository and is restored locally from `skills-lock.json`.
+`config/skills/` holds the skills the product's experts use; `.agents/skills/` holds the skills for working on this repository and is restored locally from `skills-lock.json`.
 
-The web client talks to the server over HTTP and imports only browser-safe types and task schemas from `@rendering/backend/contracts`; it never reaches into backend internals. Shared resource roots are resolved once at the composition entry and passed down, so moving a package never moves user data.
+The web client talks to the server over HTTP and imports only browser-safe types and task schemas from `@rendering/backend/contracts`. Shared resource roots are resolved once at the composition entry and passed down, so moving a package never moves user data.
 
 ## Product behaviour
 
 - Global settings cover appearance, model connections and reusable experts. Delivery target, brand, template, theme, font scale, team, additional skills and rules belong to a single task.
-- Every round writes an immutable snapshot (page, assets, design source, tokens, report, disagreements, ZIP). History replay reads that snapshot; a project-latest view is a separate, explicitly labelled scope.
-- Collaboration progress comes from real events. Only `run:done` after a completed delivery counts as success; cancellations, timeouts and transport drops stay distinct.
-- Preview renders the delivered HTML in an isolated iframe on its own protocol and sandbox. Device modes use real viewport sizes (1440×900, 768×1024, 375×812), scaled and centred inside the canvas.
-- Point at a region of the preview to leave a comment bound to that run, scope, file and `data-ui-id`. Comments join the next task as removable context; nothing is sent to a model until you send the request.
-- The expert team page is the single place to manage experts; the skill library covers search, source inspection, install, updates and reference protection through the real service.
-- The router picks skills from the real catalog per stage; names that do not exist are dropped and reported in `matching.md`, so a run never claims a skill it did not load.
-- Adaptation is checked against a device matrix, not fixed breakpoints: desktop, tablet portrait/landscape, foldable folded/unfolded (CDP hinge + posture) and phone portrait/landscape, with a rotation pass per non-desktop profile. A layout that reflows fluidly and one that uses breakpoints both pass if nothing overflows.
-- Font tiers are three multipliers over a `rem` ramp (`core/design/type-scale.ts`). A project can override any tier in `<project>/font-tiers.json`; sizes stay relative so OS text scaling and 200% zoom keep working.
-- `config/standards/eastern-it.json` is the IT standard as data. Rules cite their basis; a rule marked `provisional` can never fail a delivery, only warn.
-- Demand routing is a policy file, not code: first matching rule wins, a manual route produces `handoff.md` / `handoff.json` and only creates a Jira issue or pushes a reminder when that integration is configured.
+- The composer exposes task types: page prototype/quality check use the page workflow; requirements docs, competitive analysis and Word-to-editable-PPT use the documents workflow (`config/workflows/documents.yaml`, `workflows/documents`). Documents tasks produce `prd.md`, `competitive-analysis.{md,json,pptx}`, or `outline.md` + `deck.pptx` plus `report.md`; the built-in east-China PPT template manifest is `config/ppt-templates/eastern.json`.
+- Offline-safe defaults: the default delivery target is `static-html` (single HTML/CSS/JS prototype, no runtime package install). With `RENDERING_OFFLINE=1` the client only offers static HTML and rejects React/Vite/Vue/Vite targets; those remain available in connected development or when an administrator provisions a separate frontend environment and sets `RENDERING_ALLOW_BUILD_TARGETS=1`. `RENDERING_OFFLINE=1` also disables skill-market/GitHub lookups with explicit errors and turns on pi offline flags.
+- Every round writes an immutable snapshot (page, assets, design source, tokens, report, disagreements, ZIP). History replay reads that snapshot; project-latest is a separate, labelled scope.
+- Only `run:done` after a completed delivery counts as success; cancellations, timeouts and transport drops stay distinct.
+- Preview renders delivered HTML in an isolated iframe on its own protocol and sandbox. Device modes use real viewports (1440×900, 768×1024, 375×812), scaled and centred.
+- Point at a region of the preview to leave a comment bound to that run, scope, file and `data-ui-id`. Comments join the next task as removable context.
+- Experts are managed on one page; the skill library covers search, source inspection, install, updates and reference protection through the real service.
+- The design knowledge base stores versioned Markdown/TXT/HTML/JSON/PDF/DOCX documents as addressable entries (for example `A12 v1.1`). Administrators import drafts, publish or roll back versions in the knowledge page; published entries are searched by experts through the `knowledge_search` tool and by people in the client. Runs freeze the published knowledge versions they started with, so later edits or rollbacks never change an active or resumed run.
+- The router picks skills from the real catalog per stage; unknown names are dropped and reported in `matching.md`.
+- Adaptation is checked against a device matrix: desktop, tablet portrait/landscape, foldable folded/unfolded and phone portrait/landscape, with a rotation pass per non-desktop profile.
+- Font tiers are three multipliers over a `rem` ramp (`core/design/type-scale.ts`). A project can override any tier in `<project>/font-tiers.json`.
+- `config/standards/eastern-it.json` is the IT standard as data; a rule marked `provisional` can only warn.
+- Demand routing is a policy file: first matching rule wins, a manual route produces `handoff.md` / `handoff.json`, and integrations notify only when configured.
 
 ## Configuration and data
 
 Defaults come from `rendering.config.ts`. Client-saved configuration lives in `.rendering/settings.json`; credentials are written by a dedicated service to `.pi/agent/auth.json` and never returned to the renderer.
 
-Optional policy and standard files, all validated with zod and failing fast when malformed:
+Optional policy and standard files are validated with zod and fail fast when malformed:
 
 | File | Shapes | Effect |
 | --- | --- | --- |
@@ -94,12 +103,14 @@ Optional policy and standard files, all validated with zod and failing fast when
 | `config/policies/demand-routing.yaml` | `{version, source, default, integrations?, rules[]}` | who must handle a request, and how to notify them |
 | `config/policies/skill-matching.yaml` | `{version, source, maxPerStage}` | how many router-picked skills one stage may carry |
 
-`integrations` only holds host/project/env-var names; tokens are read from the environment at send time and never stored in the file.
+`integrations` holds host/project/env-var names; tokens are read from the environment at send time and never stored in the file.
 
-The bundled model entry uses a loopback gateway as a portable example. Configure your own endpoint and model in the client; saved connections stay in the ignored local settings file. Keep private network addresses, credentials, machine-specific package settings and UI inspection screenshots out of Git.
+The repository ships no vendor, gateway or default model. Configure the internal China Eastern model endpoint and model ID in the client (or `models` in `rendering.config.ts`); keys are stored only in the dedicated credential file and saved connections stay in the ignored local settings file. Keep private network addresses, credentials, machine-specific package settings and UI inspection screenshots out of Git.
 
 ```text
 .rendering/history.db          run history and events
+.rendering/knowledge.db        versioned design knowledge: sources, versions, entries and FTS5 index
+.rendering/knowledge/files/    original imported knowledge documents
 .rendering/projects/<name>/    project workspace and latest-delivery pointer
 .rendering/runs/<runId>/       per-round snapshot, manifest and files
 ```
@@ -108,29 +119,34 @@ These directories are user data. Refactors and directory moves never clear histo
 
 ## HTTP surface
 
-The composer supports selecting or dropping up to six PDF, HTML, TXT, Markdown, JSON, CSS or CSV references (16 MiB per file). PDF text extraction requires `pdftotext` from Poppler on the server; scanned PDFs need OCR and are rejected with an explanation. HTML is parsed as reference text without executing scripts. Files are stored under user-specific `.rendering/imports/attachments/` directories and staged into each run's workspace. References carry into subsequent turns and can be removed from the draft; ZIP and image understanding are not included. Uploads use authenticated `POST /attachments`, with metadata at `GET /attachments/:id`.
+The composer accepts up to six PDF, Word (`.docx`), HTML, TXT, Markdown, JSON, CSS or CSV references (16 MiB per file). PDF text is extracted in-process with `unpdf`/PDF.js, including predefined CJK CMaps, with no external CLI; scanned PDFs are rejected with an explanation. Word `.docx` paragraphs and heading styles are extracted in-process for document tasks and Word-to-PPT conversion. HTML is parsed as reference text without executing scripts. Files live under user-specific `.rendering/imports/attachments/` and are staged into each run's workspace. References carry into later turns and can be removed from the draft; ZIP and image understanding are not included. Uploads use authenticated `POST /attachments`, with metadata at `GET /attachments/:id`.
 
-Continue from a selected run to retain its requirements, attachment references and an editable copy of its immutable page delivery. Each turn still has its own run and snapshot, while the sidebar groups turns into one conversation; previous turns remain accessible from the transcript. New Design starts a separate conversation.
+Continuing from a run retains its requirements, attachment references and an editable copy of its immutable page. Each turn has its own run and snapshot; the sidebar groups turns into one conversation, and previous turns stay in the transcript. Projects carry a display name and pin state in `project.json`; conversations can be renamed and pinned independently. Deleting a conversation removes every turn in its thread; deleting a project stops its runs, then removes its runs, artifacts, preview keys and directory. Renaming a project moves `users/<user>/<slug>` and rewrites that user's run records.
 
-The server exposes REST resources plus an SSE stream, with RFC 9457 style problem bodies for errors.
+The server exposes REST resources plus an SSE stream, with RFC 9457 problem bodies for errors.
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /health` | liveness plus skill count |
 | `POST /runs` | start a run, responds with `text/event-stream` |
 | `GET /runs?limit=` | recent runs |
-| `GET /runs/{id}` | record plus events |
+| `GET /runs/{id}?after=` | record plus events after a cursor |
 | `GET /runs/{id}/events` | SSE replay from `Last-Event-ID` or `?since=` |
 | `GET /session`, `POST /users` | who the token belongs to; admin-only account creation |
 | `GET /artifacts/{name}` | delivery file with correct MIME |
 | `GET /experts`, `/skills`, `/workflows`, `/capabilities` | catalogs used by the client |
+| `GET /knowledge`, `GET /knowledge/sources/{id}` | admin-only document and version listing (with entries) |
+| `GET /knowledge/search?q=&kind=&limit=&project=` | published-entry search for the caller's scope |
+| `POST /knowledge/import`, `POST /knowledge/versions/{id}/publish` | admin-only draft import and version publish/rollback |
+| `GET`/`POST /projects`, `PATCH`/`DELETE /projects/{slug}` | list, create, rename, pin or delete projects |
+| `PATCH`/`DELETE /threads/{id}` | rename, pin or delete a conversation thread |
 | `POST /runs/{id}/cancel`, `POST /runs/{id}/answers` | run control and question answers |
 
-The service listens on `127.0.0.1` by default and every endpoint except `/health` requires `Authorization: Bearer <token>`. A local install bootstraps its token from `/session`; a server issues one per person with `POST /users` and sets `RENDERING_ADMIN_TOKEN` for administration. Runs, projects and artifacts are scoped to the token's owner. `--workers N` starts a cluster; run ownership lives in SQLite leases, so any worker can serve a reconnect or a resume. Event names (`run:*`, `step:*`, `agent:*`, `question:*`) are a public contract shared by the SSE stream and the client.
+The service listens on `127.0.0.1`; every endpoint except `/health` requires `Authorization: Bearer <token>` or a trusted intranet SSO identity header. A local install bootstraps its token from `/session`; a server issues one per person with `POST /users` and sets `RENDERING_ADMIN_TOKEN` for administration. For Huiyan/SSO gateways, configure `RENDERING_SSO_HEADER` (plus a shared secret or trusted proxy list); enabling SSO disables local bootstrap and loopback admin trust. Runs, projects and artifacts are scoped to the authenticated user. `--workers N` starts a cluster; run ownership lives in SQLite leases, so any worker can serve a reconnect or resume. Event names (`run:*`, `step:*`, `agent:*`, `question:*`) are a public contract shared by the SSE stream and the client.
 
 ## Design providers
 
-`src/core/integrations/` reads external design sources into one `DesignPayload` so the orchestration layer does not depend on a specific tool.
+`src/core/integrations/` reads external design sources into one `DesignPayload`, so orchestration does not depend on a specific tool.
 
 | Provider | Reads | Notes |
 | --- | --- | --- |
@@ -138,34 +154,33 @@ The service listens on `127.0.0.1` by default and every endpoint except `/health
 | `penpot` | `get-file` RPC | self-hosted, `baseUrl` required, `Authorization: Token` |
 | `opendesign` | project API | payload shape is **assumed** until a real sample is available |
 
-`ui-kits.ts` maps the component kits to supported delivery targets, source files, dependencies, and agent guidance. For React + Vite tasks, choose **Radix UI + Lucide** in the component kit field to use accessible interaction primitives and consistent line icons styled with the active design system. **Radix UI + Phosphor Icons** offers duotone icons for dashboard cards and empty states. **shadcn/ui** seeds local Card and Badge components styled with the selected design system. Choose **shadcn/ui + Recharts** for data dashboards that need responsive charts.
+`ui-kits.ts` maps component kits to delivery targets, source files, dependencies and agent guidance. For React + Vite, **Radix UI + Lucide** provides accessible primitives and line icons; **Radix UI + Phosphor** adds duotone icons; **shadcn/ui** seeds local Card and Badge components; **shadcn/ui + Recharts** adds responsive charts.
 
-The optional `ui-ux-pro-max` task skill runs local layout and chart or interaction searches before the visual expert when selected for that stage. The visual expert receives the results in `design/ux-advice.md` alongside the project design system. Enable the skill under the task’s Skills & Rules. It requires Python 3 and uses its standard library.
+The optional `ui-ux-pro-max` task skill runs local layout and chart or interaction searches before the visual expert, and writes results to `design/ux-advice.md`. It requires Python 3 and its standard library.
 
 ## Verification
 
-`pnpm check` covers types, Biome, Vitest and Knip. Delivery, settings, skill and workflow changes need meaningful contract tests; cross-layer changes need the path from UI through adapters to services and back.
+`bun run check` covers types, Biome, bun test and Knip. Delivery, settings, skill and workflow changes need contract tests; cross-layer changes need the path from UI through adapters to services and back.
 
-Visual work still needs a real browser at wide and compact sizes, light and dark, with mouse, keyboard and reduced motion. Build success is not visual acceptance. Real-model end-to-end runs are scheduled explicitly and are never triggered by a build or a doc change.
+Visual work needs a real browser at wide and compact sizes, light and dark, with mouse, keyboard and reduced motion. Real-model end-to-end runs are scheduled explicitly and never triggered by a build or doc change.
 
 ## Commit hooks and CI
 
-`pnpm install` installs Husky's local Git hooks through the `prepare` script. Every commit checks staged whitespace and runs `pnpm check` without changing or staging files automatically. Failed checks stop the commit.
+`bun install` installs Husky hooks through the `prepare` script. Every commit checks staged whitespace and runs `bun run check` without staging files; failed checks stop the commit.
 
-For an existing checkout, run `pnpm prepare` once after pulling the hook setup: pnpm 12 can skip lifecycle scripts when a repeat install has nothing to change.
+GitHub Actions runs the same checks on pull requests and pushes to `main`, and builds the server and web client on Linux, macOS and Windows with frozen lockfiles, a read-only token and SHA-pinned Actions. These jobs never run a real model or upload local screenshots or settings.
 
-GitHub Actions runs the same quality checks on pull requests to `main` and pushes to `main`, and builds the server and the web client on Linux, macOS and Windows. CI uses frozen lockfile installs, a read-only token and SHA-pinned stable Actions; Dependabot proposes weekly Action updates. These jobs never run a real model or upload local screenshots or settings.
-
-The active [`main` ruleset](https://github.com/asckaya/Rendering/rules/27356532) is recorded in `.github/rulesets/main.json`: only `asckaya` has a user-specific bypass for direct pushes. Other contributors need a pull request, a code-owner approval, resolved review threads and all four CI checks. GitHub stores the enforced ruleset separately; after changing the JSON, an administrator must also update the repository ruleset. Private repositories require a GitHub plan that supports rulesets.
+The `main` ruleset is recorded in `.github/rulesets/main.json`: only `asckaya` has a user-specific bypass; other contributors need a pull request, a code-owner approval, resolved threads and all four CI checks. GitHub stores the enforced ruleset separately, so changing the JSON also requires an administrator to update the repository ruleset.
 
 ## Documentation
 
-- Client spec (visual and interaction baseline): [design/ui-spec.md](design/ui-spec.md)
+- Client spec: [design/ui-spec.md](design/ui-spec.md)
 - Client state, verification and open work: [design/ui-review.md](design/ui-review.md)
+- Intranet offline deployment (Bun binary, static app, browser, mirrors, SSO hook, reverse proxy): [design/intranet-deployment.md](design/intranet-deployment.md)
 - Brand assets: [design/brand/README.md](design/brand/README.md)
-- Configuration layers (principles / standards / checks): [config/README.md](config/README.md)
+- Configuration layers: [config/README.md](config/README.md)
 - Workflow configuration: [config/workflows/README.md](config/workflows/README.md)
 - Bundled skill provenance: [config/skills/NOTICE.md](config/skills/NOTICE.md)
 - Repository rules: [AGENTS.md](AGENTS.md), [web client](apps/web/AGENTS.md), [backend](packages/backend/AGENTS.md)
 
-Visual review uses desktop and phone PNGs from the current browser check. Configure the review expert with an image-capable model and declare its input as ["text", "image"] in the model configuration. Text-only reviewers receive an explicit limitation, and the report marks screenshot review as incomplete. Repair captures the changed page again before checking the assigned findings. UI UX Pro Max searches record the scenario and search questions in design/ux-advice.md; the UI handoff identifies which results it adopted.
+Visual review uses desktop and phone PNGs from the current browser check. Configure the review expert with an image-capable model and declare `["text", "image"]` as its input. Text-only reviewers receive an explicit limitation, and the report marks screenshot review as incomplete. Repair captures the changed page again before checking the assigned findings.

@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { demoRun } from '../apps/web/src/demo';
 import type { RunView } from '../apps/web/src/types';
 
 test('uploads a reference and continues in the same conversation across refresh', async ({
@@ -14,12 +13,19 @@ test('uploads a reference and continues in the same conversation across refresh'
   };
   const root: RunView = {
     record: {
-      ...demoRun.record,
       id: 'original',
       threadId: 'original',
       threadInput: '原始页面',
       input: '原始页面',
       project: 'default',
+      userId: 'default',
+      workflow: 'page',
+      status: 'done',
+      startedAt: Date.now(),
+      endedAt: Date.now(),
+      durationMs: 1000,
+      error: null,
+      summary: null,
     },
     events: [],
     conversation: {
@@ -63,7 +69,7 @@ test('uploads a reference and continues in the same conversation across refresh'
       ];
       await route.fulfill({
         contentType: 'text/event-stream',
-        body: events.map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
+        body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''),
       });
       return;
     }
@@ -72,9 +78,10 @@ test('uploads a reference and continues in the same conversation across refresh'
       '/api/health': { ok: true, skills: 0 },
       '/api/runs': { runs: submitted ? [current.record, root.record] : [root.record] },
       '/api/runs/active': { runs: [] },
+      '/api/projects': { projects: [] },
       '/api/runs/original': root,
       '/api/runs/revision': current,
-      ['/api/attachments/' + attachment.id]: attachment,
+      [`/api/attachments/${attachment.id}`]: attachment,
       '/api/library/evolution/dispatch': { kind: 'page' },
       '/api/experts': { experts: [] },
       '/api/skills': { skills: [] },

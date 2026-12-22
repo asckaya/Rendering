@@ -12,7 +12,7 @@ import {
 import { PRODUCT_DIRS } from "../core/config/product-dirs.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
 import { listDesignSystemCatalog } from "../core/design/design-system.ts";
-import { THEMES } from "../core/design/design-tokens.ts";
+import { THEMES, themeInfo } from "../core/design/design-tokens.ts";
 import {
 	DESIGN_PROVIDERS,
 	UI_KITS,
@@ -29,27 +29,16 @@ import {
 	loadSkillRoots,
 	skillDesignSystems,
 } from "../core/skills/skill-registry.ts";
+import { buildTargetsAllowed, offlineMode } from "../utils/env.ts";
 import { pageWorkflow } from "../workflows/page/index.ts";
+import { workflows as registeredWorkflows } from "../workflows/registry.ts";
 import type { Rendering } from "./rendering-service.ts";
+import {
+	type EditableSettings,
+	type SettingsSnapshot,
+	settingsSchema,
+} from "./settings-types.ts";
 
-const settingsSchema = fileConfigSchema
-	.omit({
-		database: true,
-		skillPolicy: true,
-		agentDir: true,
-		workspaceRoot: true,
-		outDir: true,
-		workflowDir: true,
-		designProvider: true,
-	})
-	.extend({
-		designProvider: fileConfigSchema.shape.designProvider
-			.unwrap()
-			.omit({ token: true })
-			.optional(),
-	})
-	.strict();
-export type EditableSettings = import("zod").output<typeof settingsSchema>;
 export class SettingsError extends Error {
 	readonly status: number;
 	constructor(message: string, status = 400) {
@@ -132,7 +121,7 @@ export function createSettingsService(rendering: Rendering) {
 			}),
 		);
 	}
-	async function snapshot() {
+	async function snapshot(): Promise<SettingsSnapshot> {
 		const config = rendering.configuration();
 		const settings = fields(rendering);
 		const [designSystems, templates, workflows] = await Promise.all([
@@ -195,8 +184,11 @@ export function createSettingsService(rendering: Rendering) {
 				],
 				designSystems,
 				templates,
-				themes: THEMES.map(({ id, name }) => ({ id, title: name })),
-				targets: TARGETS.map(({ id, title }) => ({ id, title })),
+				themes: THEMES.map(themeInfo),
+				targets: (offlineMode() && !buildTargetsAllowed()
+					? TARGETS.filter((item) => item.id === "static-html")
+					: TARGETS
+				).map(({ id, title }) => ({ id, title })),
 				uiKits: UI_KITS.map(({ id, title, targets }) => ({
 					id,
 					title,
@@ -212,13 +204,17 @@ export function createSettingsService(rendering: Rendering) {
 				),
 				workflows: workflows.map((spec) => {
 					try {
-						pageWorkflow({
-							spec,
-							experts: config.experts,
-							skills: [...rendering.skills],
-							theme: config.theme,
-							target: config.target,
-						});
+						if (spec.plugin === "page") {
+							pageWorkflow({
+								spec,
+								experts: config.experts,
+								skills: [...rendering.skills],
+								theme: config.theme,
+								target: config.target,
+							});
+						} else if (!registeredWorkflows.ids().includes(spec.plugin)) {
+							throw new Error(`未注册的工作流插件：${spec.plugin}`);
+						}
 						return {
 							id: spec.id,
 							title: spec.title,
@@ -459,6 +455,3 @@ export function createSettingsService(rendering: Rendering) {
 		},
 	};
 }
-export type SettingsSnapshot = Awaited<
-	ReturnType<ReturnType<typeof createSettingsService>["snapshot"]>
->;

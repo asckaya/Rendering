@@ -1,18 +1,18 @@
+import { afterAll, describe, expect, it } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
 import { resolveTheme } from "../src/core/design/design-tokens.ts";
 import { DEFAULT_DEVICES } from "../src/core/design/devices.ts";
 import type { ItSpec } from "../src/core/design/it-spec.ts";
 import { DEFAULT_TIERS, rampPixels } from "../src/core/design/type-scale.ts";
 import { runBrowserChecks } from "../src/core/infra/browser-checks.ts";
+import { closeBrowsers } from "../src/core/infra/cdp.ts";
 
 /**
- * Real Chrome over CDP.
- *
- * The point is the parts a string check cannot see: overflow at a foldable width, a gradient that
- * only exists in computed style, a rotation that breaks the layout. Skipped when Chrome is absent.
+ * Real Chrome over CDP, covering what a string check cannot see: overflow at a foldable width,
+ * a gradient that exists only in computed style, a rotation that breaks the layout. Skipped when
+ * Chrome is absent.
  */
 const PAGE = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -38,6 +38,8 @@ const PAGE = `<!doctype html>
 const dirs: string[] = [];
 
 afterAll(async () => {
+	// The pool keeps one browser alive for the whole process; the test run owns this one.
+	await closeBrowsers();
 	await Promise.all(
 		dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
 	);
@@ -82,7 +84,7 @@ describe("browser adaptation checks", () => {
 		const byCheck = (name: string) =>
 			findings.filter((item) => item.check === name);
 		// An explicitly configured browser must actually run, not silently take the unavailable path.
-		if (process.env.CHROME_PATH)
+		if (process.env.PUPPETEER_EXECUTABLE_PATH)
 			expect(byCheck("浏览器 · 可打开")).toHaveLength(0);
 		// Chrome may be missing on CI runners; then the whole pass degrades to one honest warning.
 		if (byCheck("浏览器 · 可打开").length > 0) {
@@ -91,7 +93,7 @@ describe("browser adaptation checks", () => {
 		}
 
 		for (const view of ["desktop", "mobile"]) {
-			const image = await readFile(join(dir, "screenshots", view + ".png"));
+			const image = await readFile(join(dir, "screenshots", `${view}.png`));
 			expect([...image.subarray(0, 8)]).toEqual([
 				137, 80, 78, 71, 13, 10, 26, 10,
 			]);

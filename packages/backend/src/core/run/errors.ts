@@ -1,9 +1,8 @@
 /**
  * Error classification.
  *
- * Cancellation versus failure used to be decided by string matching, guessed separately in
- * refine, salvage and the CLI — so a cancellation could be salvaged as a failure, or a config
- * error retried as a runtime error. Each case gets a type here and the test becomes an instanceof.
+ * Each known failure has a type, so callers branch with `instanceof` instead of guessing from
+ * messages, and a cancellation is never salvaged as a failure.
  */
 
 /** Base class for known errors: stable code for reporting and client branching. */

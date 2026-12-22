@@ -11,7 +11,6 @@ export interface PageWorkflowOptions {
 	/** Employee request, separate from quoted documents and accumulated reference text. */
 	readonly requestText?: string;
 	readonly contracts?: ContractRegistry;
-	readonly browserExecutable?: string;
 	readonly experts: readonly ExpertConfig[];
 	readonly skills: readonly Skill[];
 	readonly theme?: string;

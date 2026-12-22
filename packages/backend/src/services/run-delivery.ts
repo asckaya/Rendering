@@ -9,6 +9,7 @@ import {
 } from "../core/run/artifacts.ts";
 import type { EventBus } from "../core/run/event-bus.ts";
 import type { RunStore, RunSummary } from "../core/run/run-store.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import type { Snapshot } from "./artifact-service.ts";
 import { collectProjectSource } from "./project-source.ts";
 import type { RunOutcome } from "./rendering-service.ts";
@@ -80,7 +81,7 @@ export async function deliverRun(input: {
 		await readFile(join(snapshotDir, "delivery.json"));
 		throw new Error("该运行已有不可变交付，不能覆盖");
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		if (!isMissingPath(error)) throw error;
 	}
 	// A previous failed attempt may have written only part of the snapshot.
 	// Finish a fresh staging tree before replacing any uncommitted files.

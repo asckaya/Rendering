@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { RunCancelled } from "../src/core/run/errors.ts";
 import { createRunScheduler } from "../src/core/run/run-scheduler.ts";
 

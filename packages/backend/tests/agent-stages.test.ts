@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import type {
 	AgentRequest,
@@ -14,11 +14,8 @@ import { pageWorkflow } from "../src/workflows/page/index.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
 
 /**
- * One expert at a time.
- *
- * Each stage is exercised alone with the real configuration and the real role contract from
- * `config/experts/<id>/AGENTS.md`, so a broken prompt or an unwired stage fails here instead of
- * only inside a full run.
+ * Each stage runs alone with the real configuration and role contract from
+ * `config/experts/<id>/AGENTS.md`, so a broken prompt fails here rather than only in a full run.
  */
 const ROOT = workspaceRoot();
 const folders: string[] = [];

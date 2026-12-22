@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Layers3, MousePointer2, UsersRound } from 'lucide-react';
+import { ArrowUpRight, MousePointer2, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HomeHeading } from './HomeHeading';
@@ -80,13 +80,11 @@ export function StudioHome({
   composer,
   error,
   onDraft,
-  onDemo,
   onExperts,
 }: {
   composer: ReactNode;
   error: ReactNode;
   onDraft: (text: string) => void;
-  onDemo: () => void;
   onExperts: () => void;
 }) {
   const { t } = useTranslation();
@@ -141,30 +139,6 @@ export function StudioHome({
             ))}
           </div>
         </section>
-        <button
-          type="button"
-          onClick={onDemo}
-          className="group mt-5 flex items-center gap-4 rounded-xl border border-hairline bg-surface-secondary px-5 py-3 text-left transition-colors hover:border-hairline-strong hover:bg-default"
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-hairline-strong bg-surface text-accent">
-            <Layers3 size={21} strokeWidth={1.5} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 text-label font-medium">
-              {t('studio.exampleTitle')}
-              <span className="rounded-sm border border-hairline-strong px-1.5 py-0.5 text-micro font-normal text-muted">
-                {t('studio.exampleBadge')}
-              </span>
-            </span>
-            <span className="mt-1 block text-caption text-muted">
-              {t('studio.exampleDescription')}
-            </span>
-          </span>
-          <ArrowRight
-            size={17}
-            className="shrink-0 text-muted transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
-          />
-        </button>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-micro text-muted">
           <MousePointer2 size={12} />
           <span>{t('studio.footer')}</span>

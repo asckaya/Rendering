@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import * as browserChecks from "../src/core/infra/browser-checks.ts";
 import { openDatabase } from "../src/core/run/database.ts";
@@ -87,8 +87,6 @@ async function application(toolEvents = 0, delayMs = 0, timeoutMs = 10_000) {
 
 describe("graph through the application service", () => {
 	it("publishes an honest code revision with assets and memory while keeping its parent immutable", async () => {
-		// This service test verifies revision persistence, not Chrome performance.
-		// Real rendering stays covered by the browser adaptation integration tests.
 		const browser = vi
 			.spyOn(browserChecks, "runBrowserChecks")
 			.mockImplementation(async (input) => {

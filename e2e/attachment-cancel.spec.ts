@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { demoRun } from '../apps/web/src/demo';
 
 test('removes attachments during upload and cancels without restoring removed files', async ({
   page,
@@ -14,7 +13,19 @@ test('removes attachments during upload and cancels without restoring removed fi
     preview: '原始附件内容',
   };
   const view = {
-    record: { ...demoRun.record, id: 'edit', project: 'default', input: '附件测试' },
+    record: {
+      id: 'edit',
+      project: 'default',
+      userId: 'default',
+      workflow: 'page',
+      input: '附件测试',
+      status: 'done' as const,
+      startedAt: Date.now(),
+      endedAt: Date.now(),
+      durationMs: 1000,
+      error: null,
+      summary: null,
+    },
     events: [],
     conversation: {
       task: { attachmentIds: [id] },
@@ -42,6 +53,7 @@ test('removes attachments during upload and cancels without restoring removed fi
       '/api/health': { ok: true, skills: 0 },
       '/api/runs': { runs: [view.record] },
       '/api/runs/active': { runs: [] },
+      '/api/projects': { projects: [] },
       '/api/runs/edit': view,
       [`/api/attachments/${id}`]: existing,
       '/api/experts': { experts: [] },
@@ -98,6 +110,7 @@ test('clears an attachment read error after retry and after removing the failed 
       '/api/health': { ok: true, skills: 0 },
       '/api/runs': { runs: [] },
       '/api/runs/active': { runs: [] },
+      '/api/projects': { projects: [] },
       '/api/experts': { experts: [] },
       '/api/skills': { skills: [] },
       '/api/workflows': { workflows: [] },

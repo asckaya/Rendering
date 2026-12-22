@@ -78,9 +78,10 @@ export const CAPABILITIES: readonly Capability[] = [
 		id: "ppt-template",
 		name: "PPT 套模板",
 		category: "专家",
-		status: "contract",
-		entry: "config/skills/pptx（anthropics/skills）",
-		gap: "技能已内置，缺 pptx 工作流与公司级模板；脚本依赖 python-pptx 未安装",
+		status: "implemented",
+		entry:
+			"config/workflows/documents.yaml · core/documents/pptx.ts · config/ppt-templates/eastern.json（taskType=document/competitive）",
+		gap: "已生成可编辑文本/形状 PPTX 并支持 Word→PPT；内置模板配色来自东航品牌令牌，正式公司级 .potx 母版与版式资源待甲方提供后接入",
 	},
 	{
 		id: "theme-library",
@@ -159,11 +160,12 @@ export const CAPABILITIES: readonly Capability[] = [
 		id: "competitor",
 		name: "竞品分析",
 		category: "专家",
-		status: "contract",
-		entry: "workflows/*（预留 role: competitor）",
+		status: "implemented",
+		entry:
+			"config/workflows/documents.yaml · workflows/documents/index.ts · config/skills/ceair-competitive-analysis（taskType=competitive）",
 		contract:
-			"输入：需求描述 + 参考产品；输出：{ 产品, 做法, 可借鉴点, 差异 }[]",
-		gap: "只留角色位，未实现工作流",
+			"输入：需求描述 + 参考资料；输出：competitive-analysis.{md,json,pptx}，逐项含 产品/做法/可借鉴·需调整·不适用/理由/优先级/适用条件/来源/待确认",
+		gap: "竞品事实只来自本轮用户提供资料或可核实来源，离线环境不联网抓取竞品；真实企业竞品案例与正式公司级 PPT 模板仍需甲方提供",
 	},
 	{
 		id: "code-check",
@@ -201,8 +203,9 @@ export const CAPABILITIES: readonly Capability[] = [
 		name: "任务识别",
 		category: "编排总控",
 		status: "implemented",
-		entry: "workflows/page（classify 步骤，路由规划阶段子集）",
-		gap: "只有 page / solo 两个专家团，识别结果还不会切到别的团队",
+		entry:
+			"workflows/page（classify 步骤，路由规划阶段子集）· workflows/documents（taskType=requirements/competitive/document）",
+		gap: "需求/竞品/文档任务通过工作台任务类型或 documents 编排单独发起；page 内的 classify 结果仍只规划阶段子集，不会在页面工作流中自动切换插件",
 	},
 	{
 		id: "skill-match",
@@ -250,7 +253,7 @@ export const CAPABILITIES: readonly Capability[] = [
 		category: "PORTAL",
 		status: "implemented",
 		entry: "services/task-attachments.ts + POST /attachments + Composer",
-		gap: "支持 PDF 文字、HTML 和文本附件及会话继承；扫描件 OCR、图片理解和 ZIP 尚未实现",
+		gap: "支持 PDF 文字、Word(.docx)、HTML 和文本附件及会话继承；扫描件 OCR、图片理解和 ZIP 尚未实现",
 	},
 	{
 		id: "delivery-center",
@@ -272,6 +275,15 @@ export const CAPABILITIES: readonly Capability[] = [
 		category: "PORTAL",
 		status: "planned",
 		gap: "没有账号体系，权限范围无从挂载",
+	},
+	{
+		id: "design-knowledge",
+		name: "设计知识库（本地版）",
+		category: "平台",
+		status: "implemented",
+		entry:
+			"core/knowledge/ · services/knowledge-service.ts · core/agents/knowledge-tool.ts · modes/http/routes.ts(/knowledge*) · apps/web/src/components/KnowledgePanel.tsx",
+		gap: "当前为工作区 SQLite FTS5 关键词检索 + 版本发布/回滚 + 项目可见性 + 运行级版本快照；PostgreSQL/pgvector 多模态向量、OCR、RRF 融合、Skill 引用登记与规范同步更新/回滚、项目成员级权限仍待实现",
 	},
 	{
 		id: "demand-routing",
@@ -306,7 +318,7 @@ export const CAPABILITIES: readonly Capability[] = [
 	},
 ];
 
-export function capabilitiesByStatus(): Readonly<
+function capabilitiesByStatus(): Readonly<
 	Record<CapabilityStatus, readonly Capability[]>
 > {
 	return {

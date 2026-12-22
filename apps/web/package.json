@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:e2e": "vite --host 127.0.0.1 --mode e2e --port 5187 --strictPort",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check --config-path biome.json src scripts vite.config.ts .storybook",
-    "test": "vitest run --config vitest.config.ts",
-    "knip": "knip",
-    "brand": "node scripts/brand-assets.mjs",
+    "lint:fix": "biome check --write --config-path biome.json src scripts vite.config.ts .storybook",
+    "test": "bun test",
+    "brand": "bun scripts/brand-assets.mjs",
     "storybook": "storybook dev --host 127.0.0.1 --port 6006",
     "storybook:build": "storybook build --output-dir ../../.rendering/storybook"
   },
@@ -35,17 +36,17 @@
   "devDependencies": {
     "@storybook/react-vite": "11.0.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.11",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "storybook": "11.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "typescript": "catalog:",
+    "vite": "^8.4.1"
   },
   "engines": {
-    "node": ">=26.13.1"
+    "bun": ">=1.5.0"
   }
 }

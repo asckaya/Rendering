@@ -4,11 +4,23 @@ import {
 	ELEMENT_TEXT_MAX,
 	isElementPath,
 } from "../design/element-path.ts";
-import { fileConfigSchema } from "./config-schema.ts";
+import { designSourceSchema, fileConfigSchema } from "./config-schema.ts";
+
+const TASK_TYPES = [
+	"auto",
+	"page",
+	"review",
+	"requirements",
+	"competitive",
+	"document",
+] as const;
+export type TaskType = (typeof TASK_TYPES)[number];
 
 /** Missing task fields inherit preferences; they must never inject schema defaults. */
 export const taskOptionsSchema = z
 	.object({
+		/** Explicit task entry; document tasks route to the documents workflow unless workflow is set. */
+		taskType: z.enum(TASK_TYPES).optional(),
 		attachmentIds: z.array(z.string().uuid()).max(6).optional(),
 		conversation: z.enum(["continue", "new"]).optional(),
 		parentRunId: z
@@ -61,10 +73,7 @@ export const taskOptionsSchema = z
 			.strict()
 			.nullable()
 			.optional(),
-		designSource: fileConfigSchema.shape.designSource
-			.unwrap()
-			.nullable()
-			.optional(),
+		designSource: designSourceSchema.nullable().optional(),
 		additionalSkills: z.array(z.string().min(1)).max(100).optional(),
 		instructions: z
 			.array(z.string().trim().min(1).max(2000))

@@ -4,11 +4,7 @@ import type {
 	AgentRuntime,
 } from "../../src/core/agents/agent-runtime.ts";
 
-/**
- * Test double: returns scripted output per role.
- *
- * It exists only in tests, never in src — the runtime is always the real harness.
- */
+/** Test double: returns scripted output per role. It exists only in tests. */
 export function fakeRuntime(
 	responses: Readonly<Record<string, string>>,
 	hooks: {

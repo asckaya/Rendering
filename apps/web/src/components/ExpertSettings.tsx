@@ -26,7 +26,6 @@ export function ExpertSettings({
   selected,
   onSelect,
   workflowUsage,
-  demo,
 }: {
   experts: readonly EditableExpert[];
   models: readonly { alias: string }[];
@@ -38,7 +37,6 @@ export function ExpertSettings({
   selected: string;
   onSelect: (id: string) => void;
   workflowUsage: Readonly<Record<string, readonly string[]>>;
-  demo: boolean;
 }) {
   const { t } = useTranslation();
   const detailId = useId();
@@ -253,7 +251,7 @@ export function ExpertSettings({
                   </div>
                 ) : (
                   <p className="px-2 pb-1 text-caption leading-relaxed text-muted">
-                    {demo ? t('experts.tools.demo') : t('experts.tools.none')}
+                    {t('experts.tools.none')}
                   </p>
                 )}
                 <p className="px-2 pt-1 text-caption leading-relaxed text-muted">
@@ -292,56 +290,54 @@ export function ExpertSettings({
                   {t('experts.remove.note')}
                 </small>
               </section>
-              {!demo ? (
-                <details className="group mt-2 border-t border-hairline pt-1">
-                  <summary className={disclosure}>
-                    {t('experts.roots.summary')}
-                    <ChevronDown
-                      size={14}
-                      aria-hidden="true"
-                      className="shrink-0 text-muted transition-transform duration-150 ease-standard group-open:rotate-180"
-                    />
-                  </summary>
-                  <p className="px-2 pb-2 text-caption leading-relaxed text-muted">
-                    {t('experts.roots.description')}
-                  </p>
-                  <ul className="flex flex-col gap-1 pb-2">
-                    {skillRoots.map((root) => (
-                      <li
-                        key={root}
-                        className="flex items-center gap-2 rounded-md bg-surface-secondary px-2.5 py-1.5"
-                      >
-                        <span
-                          className="min-w-0 flex-1 truncate text-caption text-muted"
-                          title={root}
-                        >
-                          {root === catalog.builtinSkillRoot ? t('experts.roots.builtin') : root}
-                        </span>
-                        {root !== catalog.builtinSkillRoot ? (
-                          <IconButton
-                            size="xs"
-                            aria-label={t('experts.roots.removeLabel', { path: root })}
-                            onPress={() => onSkillRoots(skillRoots.filter((item) => item !== root))}
-                          >
-                            <Trash2 size={13} aria-hidden="true" />
-                          </IconButton>
-                        ) : (
-                          <small className="shrink-0 text-micro text-muted">
-                            {t('experts.roots.builtinTag')}
-                          </small>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  <PathPicker
-                    value=""
-                    kind="skill-directory"
-                    onChange={(path) => {
-                      if (path && !skillRoots.includes(path)) onSkillRoots([...skillRoots, path]);
-                    }}
+              <details className="group mt-2 border-t border-hairline pt-1">
+                <summary className={disclosure}>
+                  {t('experts.roots.summary')}
+                  <ChevronDown
+                    size={14}
+                    aria-hidden="true"
+                    className="shrink-0 text-muted transition-transform duration-150 ease-standard group-open:rotate-180"
                   />
-                </details>
-              ) : null}
+                </summary>
+                <p className="px-2 pb-2 text-caption leading-relaxed text-muted">
+                  {t('experts.roots.description')}
+                </p>
+                <ul className="flex flex-col gap-1 pb-2">
+                  {skillRoots.map((root) => (
+                    <li
+                      key={root}
+                      className="flex items-center gap-2 rounded-md bg-surface-secondary px-2.5 py-1.5"
+                    >
+                      <span
+                        className="min-w-0 flex-1 truncate text-caption text-muted"
+                        title={root}
+                      >
+                        {root === catalog.builtinSkillRoot ? t('experts.roots.builtin') : root}
+                      </span>
+                      {root !== catalog.builtinSkillRoot ? (
+                        <IconButton
+                          size="xs"
+                          aria-label={t('experts.roots.removeLabel', { path: root })}
+                          onPress={() => onSkillRoots(skillRoots.filter((item) => item !== root))}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </IconButton>
+                      ) : (
+                        <small className="shrink-0 text-micro text-muted">
+                          {t('experts.roots.builtinTag')}
+                        </small>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <PathPicker
+                  value=""
+                  kind="skill-directory"
+                  onChange={(path) => {
+                    if (path && !skillRoots.includes(path)) onSkillRoots([...skillRoots, path]);
+                  }}
+                />
+              </details>
             </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 py-16 text-center">

@@ -26,7 +26,7 @@ const BASE_SPACE = {
 	xl: "64px",
 } as const;
 
-export const baseTokens: Tokens = {
+const baseTokens: Tokens = {
 	color: {
 		"brand-primary": "#0b318f",
 		"brand-accent": "#e60012",
@@ -47,6 +47,17 @@ export interface ThemeDefinition {
 	readonly name: string;
 	readonly tokens: Tokens;
 }
+
+/** A theme as catalogs present it: the id the tasks use and the label the panels render. */
+export interface ThemeInfo {
+	readonly id: string;
+	readonly title: string;
+}
+
+export const themeInfo = ({ id, name }: ThemeDefinition): ThemeInfo => ({
+	id,
+	title: name,
+});
 
 /** Six default themes, matching the blue / violet / slate / red / orange / dark families in the request. */
 export const THEMES: readonly ThemeDefinition[] = [

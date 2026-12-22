@@ -1,6 +1,7 @@
-import { cp, mkdir, readdir, readFile, rename } from "node:fs/promises";
+import { cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import type { KnowledgeSnapshotRecord } from "../core/agents/agent-runtime.ts";
 import { materializeModels } from "../core/agents/model-registry.ts";
 import { fileConfigSchema } from "../core/config/config-schema.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
@@ -16,6 +17,7 @@ import { loadContractRelease } from "../core/skills/contract-release.ts";
 import { contractRegistrySchema } from "../core/skills/skill-contracts.ts";
 import type { Skill } from "../core/skills/skill-registry.ts";
 import { skillMetaSchema } from "../core/skills/skill-schema.ts";
+import { isMissingPath } from "../utils/errors.ts";
 import {
 	type ConversationMemory,
 	conversationMemorySchema,
@@ -92,14 +94,16 @@ const journalSchema = z.object({
 	form: formSchema.optional(),
 	resume: z.boolean(),
 	memory: conversationMemorySchema,
+	knowledge: z
+		.object({
+			createdAt: z.number(),
+			versionIds: z.array(z.string()).readonly(),
+		})
+		.optional(),
 });
 export type RunJournal = Omit<z.infer<typeof journalSchema>, "form"> & {
 	form?: QuestionForm | undefined;
 };
-/**
- * Journals now live in the run row: one durable store instead of a file beside a database that
- * already records the same run. The file helpers remain for the one-time import below.
- */
 /** A saved run's configuration over today's; fields added after that run keep today's value. */
 export function resumeConfig(
 	current: RenderingConfig,
@@ -124,35 +128,6 @@ export function readJournal(
 	const value = store.journal(id);
 	return value === undefined ? undefined : journalSchema.parse(value);
 }
-/**
- * Runs created before the column existed left `execution.json` on disk. Import each file once,
- * never overwriting a value another worker already wrote, then keep the file as `.imported`.
- */
-export async function importJournals(
-	root: string,
-	store: RunStore,
-): Promise<void> {
-	const paths = statePaths(root);
-	let ids: string[];
-	try {
-		ids = await readdir(paths.runs);
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-		throw error;
-	}
-	for (const id of ids) {
-		const path = paths.journal(id);
-		let text: string;
-		try {
-			text = await readFile(path, "utf8");
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-			throw error;
-		}
-		store.importJournal(id, journalSchema.parse(JSON.parse(text)));
-		await rename(path, `${path}.imported`);
-	}
-}
 export async function freezeExecution(input: {
 	config: RenderingConfig;
 	id: string;
@@ -164,6 +139,7 @@ export async function freezeExecution(input: {
 	skills: readonly Skill[];
 	workspace: string;
 	memory: ConversationMemory;
+	knowledge?: KnowledgeSnapshotRecord;
 }): Promise<RunJournal> {
 	const { config, id, spec } = input;
 	const contracts = await loadContractRelease(config.rootDir);
@@ -173,6 +149,7 @@ export async function freezeExecution(input: {
 		"ontology",
 		"design-systems",
 		"design-templates",
+		"ppt-templates",
 		"policies",
 		"standards",
 	]) {
@@ -183,7 +160,7 @@ export async function freezeExecution(input: {
 				{ recursive: true },
 			);
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+			if (!isMissingPath(error)) throw error;
 		}
 	}
 	try {
@@ -192,7 +169,7 @@ export async function freezeExecution(input: {
 			join(assetRoot, "config/devices.json"),
 		);
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		if (!isMissingPath(error)) throw error;
 	}
 	const skills = await Promise.all(
 		input.skills.map(async (skill) => {
@@ -233,6 +210,7 @@ export async function freezeExecution(input: {
 		activeMs: 0,
 		resume: false,
 		memory: input.memory,
+		...(input.knowledge === undefined ? {} : { knowledge: input.knowledge }),
 	};
 	return journal;
 }

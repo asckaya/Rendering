@@ -31,7 +31,6 @@ export interface DesignTemplate {
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/u;
 
 /** Parse template metadata: only the fields we actually use, ignore the rest. */
-/** Parse template metadata: only the fields we actually use, ignore the rest. */
 export function parseTemplateSource(
 	id: string,
 	source: string,

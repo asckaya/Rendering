@@ -14,7 +14,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'pnpm web --mode e2e --port 5187 --strictPort',
+    command: 'bun run --filter @rendering/web dev:e2e',
     port: 5187,
     reuseExistingServer: false,
   },

@@ -27,8 +27,8 @@ One YAML file per expert team. Editing these files changes orchestration without
 - `classify`, `match-skills` and `route-demand` are the decision steps: the first plans stages, the
   second validates the router's skill picks against `config/skills/`, the third applies
   `config/policies/demand-routing.yaml`. Leaving `route-demand` out disables this manual-handoff policy.
-- Device widths are not a step parameter any more: the browser check reads the device matrix from
-  `config/devices.json` (built-in presets when absent).
+- Device widths come from `config/devices.json` (built-in presets when absent); they are not a step
+  parameter.
 - Step `id` values must be unique.
 - A malformed file fails fast and names the offending line and field.
 
@@ -101,3 +101,6 @@ workflow adds a plugin and registers it, rather than adding another branch to `r
 The bundled `page` plugin still owns its page steps, roles and `page.html` contract; those names
 are not requirements of the engine or of the question service. `code-revision` is a second
 registered plugin and is selected by the runner instead of a `revision ? ... : ...` branch.
+`documents` (`documents.yaml`, plugin `documents`) handles requirements PRDs, competitive analysis
+and Word-to-editable-PPT tasks; the composer task types `requirements`, `competitive` and
+`document` route to it, and the plugin produces Markdown/JSON/PPTX artifacts with a check report.

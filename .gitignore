@@ -27,3 +27,8 @@ design/qa/
 
 # Test coverage output
 coverage/
+
+# Offline intranet bundle staging
+dist-offline/
+dist-offline-test/
+offline-cache/

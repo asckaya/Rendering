@@ -1,8 +1,9 @@
 import { TextArea } from '@heroui/react';
-import type { ElementFeedback } from '@rendering/backend/contracts';
+import type { ElementFeedback, TaskType } from '@rendering/backend/contracts';
 import {
   ArrowUp,
   ChevronDown,
+  FileText,
   Folder,
   LoaderCircle,
   MessageSquare,
@@ -18,6 +19,15 @@ import { AttachmentPicker } from './AttachmentPicker';
 import { IconButton } from './ui';
 import { Select } from './ui/Select';
 
+const TASK_TYPE_OPTIONS: readonly TaskType[] = [
+  'auto',
+  'page',
+  'review',
+  'requirements',
+  'competitive',
+  'document',
+];
+
 interface Props {
   attachmentIds?: readonly string[];
   onAttachmentsChange?: (ids: string[]) => void;
@@ -27,10 +37,12 @@ interface Props {
   activity: ComposerActivity;
   onStop: () => void;
   project: string;
-  projects: string[];
+  projects: { slug: string; name: string }[];
   onProject: (project: string) => void;
   onNewProject: () => void;
   onWorkflow: () => void;
+  taskType?: TaskType;
+  onTaskType?: (value: TaskType) => void;
   home: boolean;
   workflowLabel?: string;
   children?: ReactNode;
@@ -51,6 +63,8 @@ export function Composer({
   onProject,
   onNewProject,
   onWorkflow,
+  taskType = 'auto',
+  onTaskType,
   home,
   workflowLabel,
   children,
@@ -63,8 +77,7 @@ export function Composer({
   const canSend =
     (value.trim().length > 0 || feedback.length > 0 || attachmentIds.length > 0) &&
     !busy &&
-    !uploading &&
-    activity !== 'demo';
+    !uploading;
   const label = workflowLabel || t('workspace.team');
 
   return (
@@ -130,17 +143,10 @@ export function Composer({
             />
           ) : null}
           <TextArea
-            readOnly={activity === 'demo'}
             id="design-input"
             rows={home ? 3 : 2}
             value={value}
-            placeholder={
-              activity === 'demo'
-                ? t('composer.demoReadOnly')
-                : busy
-                  ? t('composer.placeholderBusy')
-                  : t('composer.placeholder')
-            }
+            placeholder={busy ? t('composer.placeholderBusy') : t('composer.placeholder')}
             aria-label={t('composer.inputLabel')}
             maxLength={16000}
             onChange={(event) => onChange(event.target.value)}
@@ -162,7 +168,21 @@ export function Composer({
           />
 
           <div className="mt-1 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1">
+            <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+              <span className="flex min-w-0 shrink-0 items-center gap-1.5 pl-0.5 text-muted">
+                <FileText size={13} strokeWidth={1.7} className="shrink-0" />
+                <Select
+                  compact
+                  aria-label={t('composer.taskTypeLabel')}
+                  value={taskType}
+                  onChange={(value) => onTaskType?.(value as TaskType)}
+                  options={TASK_TYPE_OPTIONS.map((item) => ({
+                    value: item,
+                    label: t(`composer.taskTypes.${item}`),
+                  }))}
+                />
+              </span>
+              <span className="mx-0.5 h-3 w-px shrink-0 bg-hairline-strong" />
               <span className="flex min-w-0 items-center gap-1.5 pl-0.5 text-muted">
                 <Folder size={13} strokeWidth={1.7} className="shrink-0" />
                 <Select
@@ -171,10 +191,18 @@ export function Composer({
                   value={project}
                   onChange={(value) => (value === '__new__' ? onNewProject() : onProject(value))}
                   options={[
-                    ...Array.from(new Set(['default', ...projects, project])).map((item) => ({
-                      value: item,
-                      label: item === 'default' ? t('nav.defaultProject') : item,
-                    })),
+                    ...Array.from(
+                      new Set(['default', ...projects.map((entry) => entry.slug), project]),
+                    ).map((item) => {
+                      const name = projects.find((entry) => entry.slug === item)?.name ?? item;
+                      return {
+                        value: item,
+                        label:
+                          item === 'default' && (name === '默认项目' || name === 'default')
+                            ? t('nav.defaultProject')
+                            : name,
+                      };
+                    }),
                     { value: '__new__', label: t('composer.newProject') },
                   ]}
                 />

@@ -1,8 +1,8 @@
+import { afterEach, beforeEach, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";

@@ -1,13 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
 	previewHeaders,
 	previewIsImmutable,
 } from "../src/services/artifact-service.ts";
 
 /**
- * Preview responses are served from a per-project host, so they are same-origin with the app.
- * The header must carry the allowlisted app origin, never a wildcard: a page on any site would
- * otherwise be able to read another user's delivered page.
+ * Preview responses come from a per-project host, so they are same-origin with the app. The header
+ * carries the allowlisted app origin: a wildcard would let any site read another user's page.
  */
 describe("previewHeaders", () => {
 	it("answers CORS with the allowlisted origin instead of a wildcard", () => {

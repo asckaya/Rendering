@@ -21,9 +21,11 @@ export interface StatePaths {
 	readonly contractCurrent: string;
 	readonly contractReleases: string;
 	readonly contractLock: string;
-	/** The directory holding one run's journal, graph, conversation and staging area. */
+	/** Workspace knowledge base database and imported source files. */
+	readonly knowledgeDb: string;
+	readonly knowledge: string;
+	/** The directory holding one run's graph, conversation and staging area. */
 	run(id: string): string;
-	journal(id: string): string;
 	conversation(id: string): string;
 	graph(id: string): string;
 	/** Previews the run staged for the client; see `run-preview.ts`. */
@@ -45,8 +47,9 @@ export function statePaths(root: string): StatePaths {
 		contractCurrent: join(rendering, "contract-current.json"),
 		contractReleases: join(rendering, "contract-releases"),
 		contractLock: join(rendering, "contract-update.lock"),
+		knowledgeDb: join(rendering, "knowledge.db"),
+		knowledge: join(rendering, "knowledge"),
 		run,
-		journal: (id) => join(run(id), "execution.json"),
 		conversation: (id) => join(run(id), "conversation.json"),
 		graph: (id) => join(run(id), "graph.sqlite"),
 		context: (id) => join(run(id), "context"),

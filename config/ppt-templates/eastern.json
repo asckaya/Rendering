@@ -1,0 +1,21 @@
+{
+  "id": "eastern",
+  "name": "东航模板",
+  "source": "内置模板清单：品牌色取自 config/design-systems/eastern/tokens.json。正式公司级 .potx/.pptx 母版由甲方提供后可替换 config/ppt-templates 下的模板配置与版式资源。",
+  "slideSize": {
+    "width": 12192000,
+    "height": 6858000
+  },
+  "fonts": {
+    "title": "Microsoft YaHei",
+    "body": "Microsoft YaHei"
+  },
+  "colors": {
+    "primary": "#0b318f",
+    "accent": "#e60012",
+    "text": "#10233f",
+    "muted": "#5b6b85",
+    "background": "#ffffff"
+  },
+  "footer": "中国东方航空 · UX 数字员工"
+}

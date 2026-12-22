@@ -108,7 +108,14 @@ import {
 	pointerPrompt,
 } from "./design-source.ts";
 import type { PageWorkflowOptions } from "./options.ts";
-import { parseRoute, planSkills, routePrompt, type Stage } from "./prompts.ts";
+import {
+	parseRoute,
+	planSkills,
+	routePrompt,
+	type Stage,
+	wantsStage,
+} from "./prompts.ts";
+
 import { refine } from "./refine.ts";
 import { repairFingerprint } from "./repair-fingerprint.ts";
 import { reviewFindings as scopedReviewFindings } from "./review-findings.ts";
@@ -171,9 +178,8 @@ export function createPageSteps(deps: PageStepDeps) {
 	} = deps;
 	let tokens = deps.initialTokens;
 
-	/** Whether this request asks for a stage at all; internal plumbing is not gated. */
 	const wants = (state: PageState, stage: Stage): boolean =>
-		state.route === undefined || state.route.stages.includes(stage);
+		wantsStage(state.route, stage);
 
 	/** The brief is the one file every later role reads, so it is rewritten after each answer round. */
 	async function syncBrief(ctx: StepContext<PageState>): Promise<void> {
@@ -356,9 +362,6 @@ export function createPageSteps(deps: PageStepDeps) {
 			force: true,
 		});
 		return runBrowserChecks({
-			...(options.browserExecutable
-				? { browserExecutable: options.browserExecutable }
-				: {}),
 			root: workspace,
 			screenshotDir: join(workspace, "review", "screenshots"),
 			entry,
@@ -374,7 +377,7 @@ export function createPageSteps(deps: PageStepDeps) {
 
 	function reviewImages(workspace: string): readonly string[] {
 		return ["desktop", "mobile"]
-			.map((name) => join(workspace, "review", "screenshots", name + ".png"))
+			.map((name) => join(workspace, "review", "screenshots", `${name}.png`))
 			.filter((path) => existsSync(path));
 	}
 
@@ -437,11 +440,7 @@ export function createPageSteps(deps: PageStepDeps) {
 					Object.entries(resolved.byStage)
 						.map(([stage, names]) => `${stage}←${names.join("/")}`)
 						.join("；") || "无"
-				}${
-					resolved.dropped.length === 0
-						? ""
-						: `；忽略 ${resolved.dropped.join("、")}`
-				}`,
+				}${resolved.dropped.length === 0 ? "" : `；忽略 ${resolved.dropped.join("、")}`}`,
 			);
 		}),
 
@@ -531,8 +530,7 @@ export function createPageSteps(deps: PageStepDeps) {
 		step("assemble", "装配规则", async ({ state, workspace }) => {
 			// Brand values from the design-system package are defaults; an explicit theme or
 			// imported design source still wins. Without this the delivery tokens disagree with
-			// the DESIGN.md the experts were told to follow (a real e2e run flagged 12px cards
-			// as off-token while the brand doc asks for 12–16px).
+			// the DESIGN.md the experts follow.
 			const designSystem = await designSystemOf();
 			if (designSystem !== undefined)
 				tokens = mergeDesignTokens(tokens, designSystem);
@@ -563,7 +561,7 @@ export function createPageSteps(deps: PageStepDeps) {
 			state.effectiveTokens = tokens;
 		}),
 
-		// Create the ledger: original request, plan, task table and collaboration record.
+		// Restore the previously confirmed version before this round rebuilds the ledger.
 		...(options.spec?.steps.some((item) => item.id === "baseline")
 			? [
 					step<PageState>("baseline", "恢复已确认的上一版", async (ctx) => {
@@ -583,7 +581,9 @@ export function createPageSteps(deps: PageStepDeps) {
 									await cp(
 										join(reference, "assets"),
 										join(ctx.workspace, output, "../assets"),
-										{ recursive: true },
+										{
+											recursive: true,
+										},
 									);
 								ctx.state.experts.built = output;
 							}
@@ -1362,7 +1362,7 @@ export function createPageSteps(deps: PageStepDeps) {
 				).flat(),
 				...(await Promise.all(
 					reviewImages(workspace).map(async (path) => ({
-						name: "review/screenshots/" + basename(path),
+						name: `review/screenshots/${basename(path)}`,
 						kind: "asset" as const,
 						contents: new Uint8Array(await readFile(path)),
 					})),

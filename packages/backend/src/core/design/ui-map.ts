@@ -18,7 +18,6 @@ const ANCHOR = /<([a-z][\w-]*)\b[^>]*\bdata-ui-id\s*=\s*(["'])(.*?)\2/giu;
 /**
  * Ids assembled at run time (`'flight-card-' + code`) are not static anchors: the literal fragment
  * in the source says nothing about the final id, so naming and uniqueness cannot be judged on it.
- * Real e2e runs produced exactly this false positive.
  */
 function isStaticAnchor(id: string): boolean {
 	return !/['"+$`{}]/u.test(id);

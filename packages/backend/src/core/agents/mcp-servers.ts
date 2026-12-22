@@ -5,6 +5,7 @@ import type {
 	McpServerConfig,
 	McpServerEntry,
 } from "@earendil-works/pi-coding-agent";
+import { isMissingPath } from "../../utils/errors.ts";
 
 /** A `mcp.json` problem: missing file, broken JSON, or a server the expert asked for that is not configured. */
 export class McpConfigError extends Error {
@@ -26,7 +27,7 @@ export async function selectMcpServers(
 
 	const path = join(agentDir, "mcp.json");
 	const raw = await readFile(path, "utf8").catch((error: unknown) => {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT")
+		if (isMissingPath(error))
 			throw new McpConfigError(
 				`专家要用的 MCP 服务器 ${names.join("、")} 没有配置：${path} 不存在`,
 			);

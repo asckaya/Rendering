@@ -1,3 +1,4 @@
+import { describe, expect, it } from "bun:test";
 import {
 	access,
 	mkdir,
@@ -8,7 +9,6 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import { composeDesignerPrompt } from "../src/core/agents/prompts/designer.ts";
 import type { ExpertConfig } from "../src/core/config/expert-config.ts";
 import {
@@ -194,10 +194,10 @@ describe("design-system package", () => {
 				component.files.css,
 				...(component.files.js ? [component.files.js] : []),
 			]) {
-				await expect(access(join(dir, path))).resolves.toBeUndefined();
+				await access(join(dir, path));
 			}
 		}
-		await expect(access(join(dir, "VISUAL.md"))).resolves.toBeUndefined();
+		await access(join(dir, "VISUAL.md"));
 		const mediaCard = await readFile(join(dir, "12-media-card.html"), "utf8");
 		expect(mediaCard).toContain('data-component="media-card"');
 		const dateRange = await readFile(join(dir, "01-date-range.html"), "utf8");
@@ -205,9 +205,7 @@ describe("design-system package", () => {
 		expect(catalog.compositions.map((composition) => composition.demo)).toEqual(
 			["search-panel.html"],
 		);
-		await expect(
-			access(join(dir, "search-panel.html")),
-		).resolves.toBeUndefined();
+		await access(join(dir, "search-panel.html"));
 	});
 
 	it("opens a package without a component catalog to every role", async () => {

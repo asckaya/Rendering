@@ -1,0 +1,11 @@
+[test]
+timeout = 30000
+preload = ["./tests/setup.ts"]
+coverageSkipTestFiles = true
+coverageReporter = ["text", "lcov"]
+coveragePathIgnorePatterns = [
+  "src/modes/**",
+  "src/index.ts",
+  "src/contracts.ts",
+  "tests/**",
+]

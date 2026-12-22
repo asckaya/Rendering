@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { createUserStore } from "../src/core/auth/users.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
@@ -105,6 +105,22 @@ describe("event replay", () => {
 		const rest = runs.eventsSince("run-1", first.at(-1)?.seq ?? 0);
 		expect(rest).toHaveLength(1);
 		expect(rest[0]?.event.type).toBe("step:done");
+	});
+});
+
+describe("thread memory", () => {
+	it("loads the first-run memory for a whole page in one map", () => {
+		const { runs } = store();
+		seed(runs, "run-1");
+		seed(runs, "run-2", "other");
+		runs.appendEvent("run-1", {
+			type: "run:memory",
+			task: {},
+			turns: [{ id: "run-1", input: "设计页面", answers: [] }],
+		});
+		const memories = runs.memories(["run-1", "run-2"]);
+		expect(memories.get("run-1")?.type).toBe("run:memory");
+		expect(memories.has("run-2")).toBe(false);
 	});
 });
 

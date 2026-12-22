@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { cn } from '../lib/utils';
 import { download, type RunView } from '../types';
-import { type ArtifactsState, demoContents } from '../useArtifacts';
+import type { ArtifactsState } from '../useArtifacts';
 import { DesignDocument, ReportDocument } from './ArtifactDocument';
 import { FeedbackComment, type FeedbackTarget } from './FeedbackComment';
 import { MarkdownContent } from './MarkdownContent';
@@ -47,6 +47,11 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const [width, setWidth] = useState(1440);
   const [bounds, setBounds] = useState({ width: 600, height: 700 });
   const [revision, setRevision] = useState(0);
+  // Two frames, one on top. A new delivery loads into the hidden one and is revealed only
+  // after it has painted, so the panel keeps showing the previous page instead of blanking.
+  const [slots, setSlots] = useState<[string, string]>(['', '']);
+  const [slot, setSlot] = useState<0 | 1>(0);
+  const loaded = useRef('');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -64,11 +69,16 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     'report.md': t('preview.report'),
     'conflicts.md': t('preview.conflicts'),
     'design.json': t('preview.source'),
+    'prd.md': t('preview.filePrd'),
+    'competitive-analysis.md': t('preview.fileCompetitiveMd'),
+    'competitive-analysis.pptx': t('preview.fileCompetitivePptx'),
+    'deck.pptx': t('preview.fileDeck'),
+    'outline.md': t('preview.fileOutline'),
   };
   const viewport = useRef<HTMLDivElement>(null);
-  const demo = view.record.id.startsWith('demo-');
   const file = files.find((item) => item.name === active);
   const key = `${view.record.id}/${scope.type}/${scope.id}/${active}/${file?.mtime ?? 0}/${revision}`;
+  const binary = file?.kind === 'pptx' || active.toLowerCase().endsWith('.pptx');
   const page = active.endsWith('.html') && !source;
   const ready = document.key === key && !document.loading && !document.error;
   const content = document.key === key ? document.content : '';
@@ -87,7 +97,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   );
   // The effect is keyed by the artifact identity and source mode; none of those values are read
   // in the body, but changing either invalidates the selected element.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the artifact or source view changes
   useEffect(() => {
     setTarget(null);
     setFeedbackNotice('');
@@ -140,12 +149,20 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // `scope` and `file` get a new identity on every parent render, so the effect must key on
+  // the string that actually changed — otherwise each streamed event refetched the document.
   useEffect(() => {
-    if (!file) return;
+    if (!file || loaded.current === key) return;
+    loaded.current = key;
     let disposed = false;
-    setDocument({ key, content: '', error: '', loading: true });
     setCopyError('');
-    void (demo ? Promise.resolve(demoContents[active]) : api.artifact(scope, active))
+    if (binary) {
+      setDocument({ key, content: '', error: '', loading: false });
+      return;
+    }
+    setDocument((previous) => ({ ...previous, key, error: '', loading: true }));
+    void api
+      .artifact(scope, active)
       .then((text) => {
         if (!disposed) setDocument({ key, content: text, error: '', loading: false });
       })
@@ -161,7 +178,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     return () => {
       disposed = true;
     };
-  }, [key, active, scope, demo, file]);
+  }, [key, file, binary, scope, active]);
   function refresh() {
     setRevision((value) => value + 1);
     artifacts.refresh();
@@ -173,8 +190,15 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   const delivered = manifest?.previewUrl
     ? `${manifest.previewUrl}?v=${file?.mtime ?? 0}-${revision}`
     : undefined;
-  // The demo run has no delivered file; its page ships as a document of its own.
-  const src = demo ? new URL('demo/page.html', window.location.href).href : delivered;
+  const src = delivered;
+
+  // Load the fresh delivery into the frame nobody is looking at.
+  useEffect(() => {
+    if (!ready || !src) return;
+    setSlots((current) =>
+      current[slot] === src ? current : slot === 0 ? [current[0], src] : [src, current[1]],
+    );
+  }, [ready, src, slot]);
 
   return (
     <aside
@@ -306,6 +330,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             title={source ? t('preview.rendered') : t('preview.sourceCode')}
             aria-label={source ? t('preview.rendered') : t('preview.sourceCode')}
             aria-pressed={source}
+            isDisabled={binary}
             onPress={() => setSource(!source)}
           >
             <Code2 size={14} />
@@ -314,7 +339,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             size="sm"
             title={copied ? t('conversation.copied') : t('preview.copyContent')}
             aria-label={copied ? t('conversation.copied') : t('preview.copyContent')}
-            isDisabled={!ready || !file}
+            isDisabled={!ready || !file || binary}
             onPress={async () => {
               try {
                 await navigator.clipboard.writeText(content);
@@ -441,26 +466,59 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             <span className="size-4 animate-spin rounded-full border-[1.5px] border-border border-t-muted" />
             {t('artifact.reading')}
           </div>
+        ) : binary ? (
+          <article className="m-auto flex w-full max-w-[480px] flex-col items-center gap-3 rounded-2xl border border-hairline-strong bg-surface p-8 text-center">
+            <span className="grid size-12 place-items-center rounded-xl bg-accent-soft text-accent">
+              <FileText size={22} />
+            </span>
+            <h3 className="text-section font-semibold text-foreground">
+              {t('artifact.pptxTitle')}
+            </h3>
+            <p className="text-caption leading-relaxed text-muted">
+              {t('artifact.pptxDescription')}
+            </p>
+            <span className="font-mono text-micro text-muted">
+              {active} · {(file.bytes / 1024).toFixed(1)} KB
+            </span>
+          </article>
         ) : page ? (
           <div
             className="relative shrink-0 overflow-hidden rounded-md bg-white ring-1 ring-black/10 shadow-[0_18px_60px_-24px_rgb(0_0_0/0.35)]"
             style={{ width: frameWidth * scale, height: frameHeight * scale }}
           >
-            <iframe
-              key={key}
-              ref={frame}
-              onLoad={() => configureFeedback()}
-              title={t('artifact.iframeTitle')}
-              sandbox="allow-scripts"
-              referrerPolicy="no-referrer"
-              src={src}
-              style={{
-                width: frameWidth,
-                height: frameHeight,
-                transform: `scale(${scale})`,
-                transformOrigin: 'top left',
-              }}
-            />
+            {[0, 1].map((index) =>
+              slots[index] ? (
+                <iframe
+                  key={index}
+                  ref={index === slot ? frame : undefined}
+                  title={t('artifact.iframeTitle')}
+                  sandbox="allow-scripts"
+                  referrerPolicy="no-referrer"
+                  src={slots[index]}
+                  tabIndex={index === slot ? undefined : -1}
+                  aria-hidden={index !== slot}
+                  onLoad={
+                    index === slot
+                      ? () => configureFeedback()
+                      : () => {
+                          setSlot(index as 0 | 1);
+                          configureFeedback();
+                        }
+                  }
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    width: frameWidth,
+                    height: frameHeight,
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                    opacity: index === slot ? 1 : 0,
+                    pointerEvents: index === slot ? undefined : 'none',
+                  }}
+                />
+              ) : null,
+            )}
             {target && commenting && feedbackSource ? (
               <FeedbackComment
                 key={`${key}/${target.path}`}
@@ -499,7 +557,6 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
         ) : (
           <div className="min-w-0 flex-1 py-3 font-mono text-micro leading-[1.75]">
             {content.split('\n').map((line, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a source line is keyed by its line number
               <div key={index} className="flex gap-4 px-3 hover:bg-surface-secondary">
                 <span className="w-9 shrink-0 select-none text-right text-muted/60 tabular-nums">
                   {index + 1}
@@ -555,9 +612,23 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
             type="button"
             className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-micro text-muted transition-colors hover:bg-default hover:text-foreground disabled:opacity-50"
             disabled={!ready || !file}
-            onClick={() =>
-              download(active, content, active.endsWith('.html') ? 'text/html' : 'text/plain')
-            }
+            onClick={async () => {
+              if (!file) return;
+              try {
+                setCopyError('');
+                if (binary) {
+                  download(
+                    active,
+                    await api.artifactBytes(scope, active),
+                    file.mime || 'application/octet-stream',
+                  );
+                } else {
+                  download(active, content, active.endsWith('.html') ? 'text/html' : 'text/plain');
+                }
+              } catch (error) {
+                setCopyError(error instanceof Error ? error.message : String(error));
+              }
+            }}
           >
             <ArrowDownToLine size={12} />
             {t('artifact.download')}

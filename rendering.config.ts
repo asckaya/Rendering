@@ -1,4 +1,4 @@
-import { defineConfig } from '@rendering/backend';
+import type { FileConfig } from '@rendering/backend/contracts';
 
 /**
  * 工作台配置。改这里，CLI 与 HTTP 一起生效。
@@ -6,15 +6,16 @@ import { defineConfig } from '@rendering/backend';
  * 环境变量覆盖：RENDERING_OUT / RENDERING_DB / RENDERING_TIMEOUT / RENDERING_THINKING
  * 密钥只写环境变量名，明文放 .env.local（已 gitignore）。
  */
-export default defineConfig({
+export default {
   outDir: 'out',
   database: '.rendering/history.db',
-  // 一轮完整流程（结构→视觉→实现→校验→返工）实测 20 分钟起，给足预算
-  timeoutMs: 3_600_000,
+  // 实测：设计阶段单独 37 分钟，实现阶段更长；两小时是当前流水线的合理上限
+  timeoutMs: 7_200_000,
   thinkingLevel: 'low',
   // 交付目标：static-html | react-vite | vue-vite | arkts
-  target: 'react-vite',
-  uiKit: 'react-base',
+  // 内网离线环境默认生成单页 HTML/CSS/JS 原型，不在任务运行时联网安装前端依赖；
+  // 需要 React/Vue 工程时改用对应目标，并由管理员配置内部 npm 镜像与离线缓存。
+  target: 'static-html',
   theme: 'brand-blue',
   designSystem: 'eastern',
   fontScale: 'md',
@@ -28,30 +29,28 @@ export default defineConfig({
   keepWorkspace: true,
   maxRepairRounds: 2,
 
-  // 模型仓库：专家用 alias 选。核心 registry 不内置任何厂商或网关默认值。
+  // 模型连接只写地址与模型信息；密钥在应用的「设置 → 模型与连接」填写，保存到 .pi/agent/auth.json。
   models: [
     {
-      alias: 'deepseek',
-      provider: 'llab',
-      providerName: 'LLab Gateway',
-      baseUrl: 'http://127.0.0.1:8084/v1',
+      alias: 'qwen3.8-27b',
+      provider: 'dashscope',
+      providerName: '阿里云 DashScope',
+      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
       api: 'openai-completions',
-      modelId: 'llab-rl/DeepSeek-V4.1-Flash',
-      contextWindow: 1048576,
-      // 整页 HTML 动辄上万 token；思考还会再占一份，8k 必然被截断
-      maxTokens: 384000,
+      modelId: 'qwen3.8-27b',
+      contextWindow: 262144,
       reasoning: true,
+      input: ['text', 'image'],
     },
   ],
 
-  // 每位专家的职责说明在 config/experts/<id>/AGENTS.md，这里只配模型、技能与设计工具。
+  // 每位专家的职责说明在 config/experts/<id>/AGENTS.md，这里只配技能与设计工具。
   // 「界面设计专家团」= 这四位按 config/workflows/page.yaml 的顺序协作。
   experts: [
     {
       id: 'ux',
       title: 'UX 结构与流程专家',
       brief: '决定页面结构：目标用户与主任务、信息架构、关键流程与状态、区块顺序与断点取舍',
-      model: 'deepseek',
       skills: ['information-architecture', 'user-flow-diagram', 'wireframe-spec'],
       // 设计稿里的页面结构优先读，不靠猜
       designTools: ['figma', 'penpot'],
@@ -62,7 +61,6 @@ export default defineConfig({
       id: 'ui',
       title: 'UI 视觉专家',
       brief: '把结构细化成视觉系统：颜色、字体、间距、组件规格、视觉层级与明暗两套取值',
-      model: 'deepseek',
       // theme-factory 提供主题与令牌的组织方式，六个默认色系从这里取方法
       skills: [
         'visual-design-foundations',
@@ -78,7 +76,6 @@ export default defineConfig({
       id: 'page-designer',
       title: '页面实现专家',
       brief: '按设计源生成页面代码：语义结构、设计令牌、多端适配与真实状态',
-      model: 'deepseek',
       skills: [
         'web-artifacts-builder',
         'frontend-design',
@@ -91,7 +88,6 @@ export default defineConfig({
       id: 'page-checker',
       title: '规范检查专家',
       brief: '对照结构与品牌规范检查交付物：覆盖度、可访问性、代码质量，逐条给出证据',
-      model: 'deepseek',
       // 检查要能引用 WCAG 条款与设计系统约定，而不是凭感觉挑毛病
       skills: [
         'webapp-testing',
@@ -103,4 +99,4 @@ export default defineConfig({
       mcp: [],
     },
   ],
-});
+} satisfies Partial<FileConfig>;

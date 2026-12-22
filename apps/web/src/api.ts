@@ -1,3 +1,9 @@
+import type {
+  KnowledgeKind,
+  KnowledgeSearchResult,
+  KnowledgeSourceDetail,
+  KnowledgeSourceSummary,
+} from '@rendering/backend/contracts';
 import i18n from './i18n';
 import { createSseDecoder, type SseDecoder } from './lib/sse';
 import type {
@@ -6,6 +12,7 @@ import type {
   ArtifactScope,
   ExpertInfo,
   Metadata,
+  ProjectInfo,
   RunRecord,
   RunView,
   SkillInfo,
@@ -55,17 +62,33 @@ export function setStoredToken(token: string): void {
     // A browser that blocks storage still works for this page load.
   }
 }
-let session: Promise<string | undefined> | undefined;
+interface SessionInfo {
+  token?: string;
+  user?: unknown;
+  admin?: boolean;
+}
+let session: Promise<SessionInfo> | undefined;
+function sessionInfo(): Promise<SessionInfo> {
+  if (session === undefined) {
+    const stored = storedToken();
+    session = fetch('/api/session', {
+      ...(stored === undefined ? {} : { headers: { Authorization: `Bearer ${stored}` } }),
+    })
+      .then(async (response) => {
+        if (!response.ok) return {};
+        const body = (await response.json()) as unknown;
+        return typeof body === 'object' && body !== null ? (body as SessionInfo) : {};
+      })
+      .catch(() => ({}));
+  }
+  return session;
+}
 function writeToken(): Promise<string | undefined> {
   const stored = storedToken();
   if (stored !== undefined) return Promise.resolve(stored);
-  session ??= fetch('/api/session')
-    .then((response) =>
-      response.ok ? (response.json() as Promise<{ token?: string }>) : undefined,
-    )
-    .then((body) => body?.token)
-    .catch(() => undefined);
-  return session;
+  return sessionInfo().then((info) =>
+    typeof info.token === 'string' && info.token.length > 0 ? info.token : undefined,
+  );
 }
 
 /**
@@ -84,7 +107,7 @@ export async function request<T>(
   path: string,
   body?: unknown,
   format?: 'text' | 'bytes',
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   signal?: AbortSignal,
 ): Promise<T> {
   const method_ = method ?? (body === undefined ? 'GET' : 'POST');
@@ -98,7 +121,11 @@ export async function request<T>(
     signal:
       signal ??
       AbortSignal.timeout(
-        path === '/health' ? 2500 : path.startsWith('/library/') ? 120000 : 10000,
+        path === '/health'
+          ? 2500
+          : path.startsWith('/library/') || path === '/knowledge/import'
+            ? 120000
+            : 10000,
       ),
   });
   if (!response.ok) throw await failure(response);
@@ -132,15 +159,71 @@ async function attachmentRequest(
   return result;
 }
 export const api = {
+  session: () => sessionInfo(),
+  knowledge: async () =>
+    (await request<{ sources: KnowledgeSourceSummary[] }>('/knowledge')).sources,
+  knowledgeSource: (id: string, versionId?: string) =>
+    request<KnowledgeSourceDetail>(
+      `/knowledge/sources/${encodeURIComponent(id)}${versionId === undefined ? '' : `?version=${encodeURIComponent(versionId)}`}`,
+    ),
+  knowledgeSearch: (input: {
+    query: string;
+    kind?: KnowledgeKind;
+    limit?: number;
+    project?: string;
+  }) => {
+    const params = new URLSearchParams({ q: input.query });
+    if (input.kind !== undefined) params.set('kind', input.kind);
+    if (input.limit !== undefined) params.set('limit', String(input.limit));
+    if (input.project) params.set('project', input.project);
+    return request<KnowledgeSearchResult>(`/knowledge/search?${params.toString()}`);
+  },
+  knowledgeImport: (input: {
+    name: string;
+    content: string;
+    title?: string;
+    note?: string;
+    project?: string | null;
+    sourceId?: string;
+    publish?: boolean;
+  }) => request<KnowledgeSourceDetail>('/knowledge/import', input),
+  knowledgePublish: (versionId: string) =>
+    request<KnowledgeSourceDetail>(
+      `/knowledge/versions/${encodeURIComponent(versionId)}/publish`,
+      {},
+    ),
   attachment: (id: string) => attachmentRequest(`/attachments/${encodeURIComponent(id)}`),
   uploadAttachment: (name: string, content: string, signal?: AbortSignal) =>
     attachmentRequest('/attachments', { name, content }, signal),
   health: () => request<{ ok: boolean; skills: number }>('/health'),
   runs: async (limit = 100) => (await request<{ runs: RunRecord[] }>(`/runs?limit=${limit}`)).runs,
   active: async () => (await request<{ runs: ActiveRun[] }>('/runs/active')).runs,
+  projects: async () => (await request<{ projects: ProjectInfo[] }>('/projects')).projects,
+  createProject: (name: string) => request<ProjectInfo>('/projects', { name }),
+  updateProject: (slug: string, patch: { name?: string; pinned?: boolean }) =>
+    request<ProjectInfo>(`/projects/${encodeURIComponent(slug)}`, patch, undefined, 'PATCH'),
+  deleteProject: (slug: string) =>
+    request<{ runs: number }>(
+      `/projects/${encodeURIComponent(slug)}`,
+      undefined,
+      undefined,
+      'DELETE',
+    ),
+  updateThread: (id: string, patch: { title?: string | null; pinned?: boolean }) =>
+    request<{ id: string; title: string | null; pinned: boolean }>(
+      `/threads/${encodeURIComponent(id)}`,
+      patch,
+      undefined,
+      'PATCH',
+    ),
+  deleteThread: (id: string) =>
+    request<{ runs: number }>(`/threads/${encodeURIComponent(id)}`, undefined, undefined, 'DELETE'),
   resume: (id: string) => request<{ id: string }>(`/runs/${encodeURIComponent(id)}/resume`, {}),
   cancel: (id: string) => request(`/runs/${encodeURIComponent(id)}/cancel`, {}),
-  run: (id: string) => request<RunView>(`/runs/${encodeURIComponent(id)}`),
+  run: (id: string, after?: number) =>
+    request<RunView>(
+      `/runs/${encodeURIComponent(id)}${after === undefined ? '' : `?after=${after}`}`,
+    ),
   artifacts: (scope: ArtifactScope) =>
     request<ArtifactManifest>(`/${scope.type}/${encodeURIComponent(scope.id)}/artifacts`),
   artifact: (scope: ArtifactScope, name: string) =>
@@ -175,13 +258,12 @@ export const api = {
       'DELETE',
     ),
   async metadata(): Promise<Metadata> {
-    const [experts, skills, workflows, themes] = await Promise.all([
+    const [experts, skills, workflows] = await Promise.all([
       request<{ experts: ExpertInfo[] }>('/experts'),
       request<{ skills: SkillInfo[] }>('/skills'),
       request<{ workflows: WorkflowSpec[] }>('/workflows'),
-      request<{ themes: Metadata['themes'] }>('/themes'),
     ]);
-    return { ...experts, ...skills, ...workflows, ...themes };
+    return { ...experts, ...skills, ...workflows };
   },
 };
 /** A dropped live stream resumes from its cursor for this long before the 5 s poll takes over. */
@@ -213,8 +295,8 @@ export async function stream(
   try {
     await readEvents(response.body, events);
   } catch (error) {
-    // A dropped connection is resumable once the service named the run; before that the caller
-    // keeps the failure it reports today.
+    // A dropped connection is resumable once the service named the run; before that the error
+    // is the real failure.
     if (signal.aborted || runId === undefined || delivered) throw error;
   }
   // The run delivered its result or the person stopped it: nothing is left to replay.

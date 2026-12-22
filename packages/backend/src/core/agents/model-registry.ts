@@ -26,6 +26,10 @@ export interface ModelConfig {
 	readonly contextWindow?: number | undefined;
 	readonly maxTokens?: number | undefined;
 	readonly reasoning?: boolean | undefined;
+	/** Optional thinking-level mapping forwarded to pi's model registry. */
+	readonly thinkingLevelMap?:
+		| Readonly<Record<string, string | null>>
+		| undefined;
 	readonly input?: readonly ("text" | "image")[] | undefined;
 }
 
@@ -55,8 +59,12 @@ export function materializeModels(
 		provider.models.push({
 			id: model.modelId,
 			name: model.alias,
-			...(model.input === undefined ? {} : { input: [...model.input] }),
+			// Undeclared capability stays text-only: never claim vision on the user's behalf.
+			input: [...(model.input ?? ["text"])],
 			...(model.reasoning === undefined ? {} : { reasoning: model.reasoning }),
+			...(model.thinkingLevelMap === undefined
+				? {}
+				: { thinkingLevelMap: model.thinkingLevelMap }),
 			...(model.contextWindow === undefined
 				? {}
 				: { contextWindow: model.contextWindow }),

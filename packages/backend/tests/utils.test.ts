@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { mimeOf } from "../src/utils/mime.ts";
 import { redact } from "../src/utils/redact.ts";
 import { createSerialQueue } from "../src/utils/serial.ts";

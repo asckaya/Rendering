@@ -1,11 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-	type CreateAgentSessionOptions,
-	createAgentSession,
-	createMcpExtension,
-	DefaultResourceLoader,
-	getAgentDir,
+import type {
+	CreateAgentSessionOptions,
 	ModelRuntime,
 } from "@earendil-works/pi-coding-agent";
 import { channel } from "../../utils/channel.ts";
@@ -16,9 +12,24 @@ import type {
 	AgentRequest,
 	AgentRuntime,
 } from "./agent-runtime.ts";
+import { createAskTool } from "./ask-tool.ts";
+import { createKnowledgeTool } from "./knowledge-tool.ts";
 import { selectMcpServers } from "./mcp-servers.ts";
 import { type ModelConfig, resolveModel } from "./model-registry.ts";
 import { workspaceSearchGuard } from "./workspace-search.ts";
+
+/**
+ * The agent SDK is the heaviest dependency in the server and only a run needs it. Importing it at
+ * module scope made every process pay ~700 ms of loading and its whole graph in RSS before the
+ * first request; the promise keeps later calls on the same instance.
+ */
+type AgentSdk = typeof import("@earendil-works/pi-coding-agent");
+let sdk: Promise<AgentSdk> | undefined;
+
+function agentSdk(): Promise<AgentSdk> {
+	sdk ??= import("@earendil-works/pi-coding-agent");
+	return sdk;
+}
 
 export interface PiRuntimeOptions {
 	/** Working directory, which decides project-level resource discovery. Defaults to process.cwd(). */
@@ -40,7 +51,8 @@ export interface PiRuntimeOptions {
 /**
  * pi adapter: translates AgentSession events into this project's AgentEvent.
  *
- * Models and credentials come from pi's own configuration (`~/.pi/agent`) and are not reimplemented here.
+ * Credentials always come from pi's agent directory. A task may pass its own model catalog;
+ * otherwise pi's models.json and default-model selection apply.
  * Swapping the kernel (Codex, Claude Code) only requires another AgentRuntime implementation.
  */
 export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
@@ -48,45 +60,62 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 
 	/** One ModelRuntime per adapter instance: it owns credentials and the model catalog. */
 	const runtime = (): Promise<ModelRuntime> => {
-		cached ??= ModelRuntime.create({
-			...(options.agentDir === undefined
-				? {}
-				: {
-						authPath: join(options.agentDir, "auth.json"),
-						modelsPath:
-							options.modelsPath ?? join(options.agentDir, "models.json"),
-					}),
-		});
+		cached ??= agentSdk().then(({ ModelRuntime }) =>
+			ModelRuntime.create({
+				...(options.agentDir === undefined
+					? {}
+					: {
+							authPath: join(options.agentDir, "auth.json"),
+							modelsPath:
+								options.modelsPath ?? join(options.agentDir, "models.json"),
+						}),
+			}),
+		);
 		return cached;
 	};
 
 	return {
 		id: "pi",
 		async canReadImages(alias) {
-			const target = resolveModel(options.models ?? [], alias);
-			if (!target) return false;
 			const models = await runtime();
-			return (
-				models
-					.getModel(target.provider, target.modelId)
-					?.input.includes("image") === true
-			);
+			let target: ReturnType<ModelRuntime["getModel"]>;
+			if (options.models === undefined) {
+				target = await resolveCatalogModel(
+					models,
+					alias,
+					options.agentDir ?? (await agentSdk()).getAgentDir(),
+					options.cwd ?? process.cwd(),
+				);
+			} else {
+				const resolved = resolveModel(options.models, alias);
+				target =
+					resolved === undefined
+						? undefined
+						: models.getModel(resolved.provider, resolved.modelId);
+			}
+			return target?.input.includes("image") === true;
 		},
 		async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
 			request.signal?.throwIfAborted();
-			const agentDir = options.agentDir ?? getAgentDir();
+			const agentDir = options.agentDir ?? (await agentSdk()).getAgentDir();
 			// Only the servers this expert was granted; empty means MCP stays off for this call.
 			const mcp =
 				request.mcp === undefined || request.mcp.length === 0
 					? undefined
 					: await selectMcpServers(agentDir, request.mcp);
-			const customTools = createDesignTools({
-				ids: request.designTools ?? [],
-				agentDir,
-				...(request.designToolBaseUrls === undefined
-					? {}
-					: { baseUrls: request.designToolBaseUrls }),
-			});
+			const customTools = [
+				...createDesignTools({
+					ids: request.designTools ?? [],
+					agentDir,
+					...(request.designToolBaseUrls === undefined
+						? {}
+						: { baseUrls: request.designToolBaseUrls }),
+				}),
+				...(request.ask === undefined ? [] : [createAskTool(request.ask)]),
+				...(request.knowledge === undefined
+					? []
+					: [createKnowledgeTool(request.knowledge)]),
+			];
 			if (options.models !== undefined && options.models.length === 0)
 				throw new Error("没有配置可用模型");
 			const target =
@@ -104,6 +133,8 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				throw new Error(`模型未注册：${target.provider}/${target.modelId}`);
 
 			const cwd = request.cwd ?? options.cwd ?? process.cwd();
+			const { createAgentSession, createMcpExtension, DefaultResourceLoader } =
+				await agentSdk();
 			const resourceLoader = new DefaultResourceLoader({
 				cwd,
 				agentDir,
@@ -153,6 +184,9 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			// Connects the granted servers before the first prompt; tools appear as mcp__<server>__<tool>.
 			await session.bindExtensions({});
 
+			// When no product model is configured, pi selects its own default. `session.model`
+			// is the model that will actually receive the prompt, so it decides vision support.
+			const selectedModel = session.model ?? model;
 			const stream = channel<AgentEvent>();
 			let text = "";
 			let finished = false;
@@ -241,7 +275,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				try {
 					request.signal?.throwIfAborted();
 					const screenshots = request.imagePaths ?? [];
-					const imageCapable = model?.input?.includes("image") === true;
+					const imageCapable = selectedModel?.input?.includes("image") === true;
 					const images = imageCapable
 						? await Promise.all(
 								screenshots.map(async (path) => ({
@@ -298,6 +332,50 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 }
 
 /**
+ * Resolve the model pi would use when this project supplies no registry. The settings default
+ * wins when it has a credential; otherwise the first available catalog model matches pi's own
+ * fallback for custom providers.
+ */
+async function resolveCatalogModel(
+	models: ModelRuntime,
+	alias: string | undefined,
+	agentDir: string,
+	cwd: string,
+) {
+	if (alias !== undefined) {
+		const catalog = models.getModels();
+		const exact = catalog.find(
+			(model) =>
+				model.id === alias || `${model.provider}/${model.id}` === alias,
+		);
+		return exact ?? catalog.find((model) => model.name === alias);
+	}
+	const { SettingsManager } = await agentSdk();
+	const settings = SettingsManager.create(cwd, agentDir);
+	const provider = settings.getDefaultProvider();
+	const modelId = settings.getDefaultModel();
+	if (provider !== undefined && modelId !== undefined) {
+		const found = models.getModel(provider, modelId);
+		if (found !== undefined && models.hasConfiguredAuth(found.provider))
+			return found;
+	}
+	if (modelId !== undefined) {
+		const found = models
+			.getModels()
+			.find(
+				(model) =>
+					model.id === modelId || `${model.provider}/${model.id}` === modelId,
+			);
+		if (found !== undefined && models.hasConfiguredAuth(found.provider))
+			return found;
+	}
+	const snapshot = models.getAvailableSnapshot();
+	if (snapshot.length > 0) return snapshot[0];
+	const available = await models.getAvailable();
+	return available[0];
+}
+
+/**
  * Best-effort one-line summary of what a tool call addressed: the input carries the path, the
  * command or the URL, which is what makes a recorded tool call readable later.
  */
@@ -317,7 +395,16 @@ function describeToolTarget(input: unknown): string | undefined {
 		details?.url ??
 		undefined;
 
-	return typeof target === "string" && target.length > 0
-		? target.slice(0, 160)
-		: undefined;
+	if (typeof target !== "string" || target.length === 0) return undefined;
+	const line = target.split("\n")[0]?.trim() ?? "";
+	return (details?.command === target ? commandHead(line) : line).slice(0, 160);
+}
+
+/**
+ * A shell command's leading `NAME=value` words are plumbing the agent sets up; the action is what
+ * follows them. Showing the assignment made every bash chip an unreadable absolute path.
+ */
+function commandHead(line: string): string {
+	const stripped = line.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/u, "");
+	return stripped.length > 0 ? stripped : line;
 }

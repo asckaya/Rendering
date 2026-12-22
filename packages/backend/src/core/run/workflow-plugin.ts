@@ -26,6 +26,8 @@ export interface WorkflowBuildContext {
 	readonly id: string;
 	/** Current user instruction, excluding prior turns and quoted attachments. */
 	readonly requestText?: string;
+	/** Validated per-task options; optional for direct plugin callers and tests. */
+	readonly task?: import("../config/task-options.ts").TaskOptions;
 	readonly spec: WorkflowSpec | undefined;
 	readonly config: RenderingConfig;
 	readonly experts: readonly ExpertConfig[];

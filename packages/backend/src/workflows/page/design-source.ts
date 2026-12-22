@@ -14,13 +14,13 @@ export interface DesignSource {
 	readonly notes: readonly string[];
 }
 
-export interface DesignBlock {
+interface DesignBlock {
 	readonly name: string;
 	readonly blocks: readonly string[];
 	readonly note?: string;
 }
 
-export interface DesignComponent {
+interface DesignComponent {
 	readonly name: string;
 	readonly fields: readonly string[];
 	readonly count?: number;

@@ -11,6 +11,7 @@
       "!config/design-systems/eastern/references/official-home",
       "!.agents",
       "!.rendering",
+      "!.pi",
       "!dist",
       "!apps",
       "!packages"
@@ -20,6 +21,15 @@
     {
       "includes": ["**/*.md"],
       "formatter": { "enabled": false }
+    },
+    {
+      "includes": ["config/design-systems/**/*.css"],
+      "linter": {
+        "rules": {
+          "complexity": { "noImportantStyles": "off" },
+          "style": { "noDescendingSpecificity": "off" }
+        }
+      }
     }
   ],
   "formatter": {

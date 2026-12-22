@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import {
 	mkdir,
 	mkdtemp,
@@ -16,7 +17,6 @@ import type {
 	SkillSource,
 } from "skills";
 import * as skillsSdk from "skills";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExpertConfig } from "../src/core/config/expert-config.ts";
 import {
 	MANAGED_SKILL_DIR,
@@ -27,8 +27,9 @@ import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
 import type { Rendering } from "../src/services/rendering-service.ts";
 import {
 	createSkillLibraryService,
-	type SkillLibraryService,
+	type SkillLibraryFetch,
 } from "../src/services/skill-library-service.ts";
+import type { SkillLibraryService } from "../src/services/skill-library-types.ts";
 
 const directories: string[] = [];
 const services: SkillLibraryService[] = [];
@@ -77,7 +78,7 @@ async function writeLock(root: string, names: readonly string[]) {
 	);
 }
 
-async function fixture(names = ["fresh-skill"], ttl?: number) {
+async function fixture(names = ["fresh-skill"], ttl?: number, offline = false) {
 	const root = await temporary();
 	let config = {
 		rootDir: root,
@@ -183,10 +184,11 @@ async function fixture(names = ["fresh-skill"], ttl?: number) {
 		),
 		getSupportedAgents: skillsSdk.getSupportedAgents,
 	};
-	const requestFetch = vi.fn<typeof globalThis.fetch>();
+	const requestFetch = vi.fn<SkillLibraryFetch>();
 	const service = createSkillLibraryService(rendering, {
 		sdk,
 		fetch: requestFetch,
+		offline,
 		...(ttl === undefined ? {} : { sourceTtlMs: ttl }),
 	});
 	services.push(service);
@@ -244,6 +246,24 @@ describe("skill library search", () => {
 			code: "INVALID_SEARCH_RESPONSE",
 		});
 		await expect(service.search("a")).rejects.toMatchObject({ status: 400 });
+	});
+
+	it("fails fast with an explicit offline error instead of touching the network in intranet mode", async () => {
+		const { service, requestFetch, sdk } = await fixture(
+			["fresh-skill"],
+			undefined,
+			true,
+		);
+		await expect(service.search("interface design")).rejects.toMatchObject({
+			status: 503,
+			code: "OFFLINE_MARKET",
+		});
+		await expect(service.resolve("acme/skills")).rejects.toMatchObject({
+			status: 503,
+			code: "OFFLINE_MARKET",
+		});
+		expect(requestFetch).not.toHaveBeenCalled();
+		expect(sdk.resolveSource).not.toHaveBeenCalled();
 	});
 });
 

@@ -37,7 +37,6 @@ export function TaskOptionsPanel({
   snapshot,
   loading,
   error,
-  demo = false,
   options: initialOptions,
   onChange,
   initialSection,
@@ -48,8 +47,6 @@ export function TaskOptionsPanel({
   snapshot: SettingsSnapshot | null;
   loading: boolean;
   error: string;
-  /** The demo has no configuration service, so options are described instead of fetched. */
-  demo?: boolean;
   options: TaskOptions;
   onChange: (value: TaskOptions) => void;
   initialSection: TaskSection;
@@ -67,7 +64,12 @@ export function TaskOptionsPanel({
     { id: 'skills' as const, label: t('task.sections.skills'), icon: BookOpen },
   ];
   function update<K extends keyof TaskOptions>(key: K, value: TaskOptions[K]) {
-    setOptions((previous) => ({ ...previous, [key]: value }));
+    setOptions((previous) => {
+      const next = { ...previous, [key]: value };
+      // Selecting a concrete workflow overrides the quick task-type shortcut in the composer.
+      if (key === 'workflow' && value !== undefined) delete next.taskType;
+      return next;
+    });
     setValidationError('');
   }
   const defaults = snapshot?.settings;
@@ -186,13 +188,11 @@ export function TaskOptionsPanel({
                 ) : (
                   <>
                     <p className="max-w-72 text-caption leading-relaxed text-muted">
-                      {demo ? t('task.demoUnavailable') : error || t('task.loadError')}
+                      {error || t('task.loadError')}
                     </p>
-                    {demo ? null : (
-                      <Button variant="outline" size="sm" onPress={onRefresh}>
-                        {t('task.reload')}
-                      </Button>
-                    )}
+                    <Button variant="outline" size="sm" onPress={onRefresh}>
+                      {t('task.reload')}
+                    </Button>
                   </>
                 )}
               </div>

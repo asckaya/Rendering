@@ -1,262 +1,191 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import {
-	type BrowserPool,
-	createBrowserPool,
-	defaultBrowserConcurrency,
-} from "./browser-pool.ts";
-
-/** Browser session exposing only the CDP surface we need. */
-export interface ChromeSession {
-	send<T = unknown>(
-		method: string,
-		params?: Record<string, unknown>,
-	): Promise<T>;
-	/** Subscribe to a CDP event (messages without an id). Returns the unsubscribe function. */
-	on(
-		method: string,
-		handler: (params: Record<string, unknown>) => void,
-	): () => void;
-	close(): Promise<void>;
-}
-
-const CANDIDATES = [
-	process.env.CHROME_PATH,
-	// The headless shell is the same Blink engine without the browser UI: smaller and faster
-	// for screenshots, layout and accessibility checks. Full Chrome remains the fallback.
-	process.env.CHROME_HEADLESS_SHELL_PATH,
-	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-	"/Applications/Chromium.app/Contents/MacOS/Chromium",
-	"/usr/bin/google-chrome",
-	"/usr/bin/chromium",
-].filter((path): path is string => typeof path === "string" && path.length > 0);
-
-function findChrome(executable?: string): string {
-	const found = [executable, ...CANDIDATES]
-		.filter((path): path is string => !!path)
-		.find((path) => existsSync(path));
-	if (!found)
-		throw new Error(
-			"找不到 Chrome；用 CHROME_PATH 或 CHROME_HEADLESS_SHELL_PATH 指定可执行文件",
-		);
-	return found;
-}
+import pLimit from "p-limit";
+import type { Browser, BrowserContext, CDPSession } from "puppeteer-core";
+import { capacity } from "../capacity.ts";
 
 /**
- * Every browser in this process goes through one pool: the cap is per machine, not per check.
- * Replacing it is safe at startup; a check already running keeps its own slot until it finishes.
- */
-let browsers: BrowserPool = createBrowserPool(defaultBrowserConcurrency());
-
-export function limitBrowsers(concurrency: number): void {
-	browsers = createBrowserPool(concurrency);
-}
-
-/**
- * Start a headless system Chrome and connect to CDP over a native WebSocket.
+ * The CDP surface the checks use, typed by puppeteer's protocol mapping.
  *
- * No playwright dependency: Node 26 ships WebSocket, which is enough.
+ * Checks speak CDP directly (emulation, screenshots, runtime events); puppeteer owns the browser
+ * process, the transport and the cleanup, so this module only decides lifetime and concurrency.
  */
-export async function withChrome<T>(
-	fn: (session: ChromeSession) => Promise<T>,
-	executable?: string,
-): Promise<T> {
-	return browsers.run(() => launchChrome(fn, executable));
+export interface ChromeSession {
+	readonly send: CDPSession["send"];
+	readonly on: CDPSession["on"];
 }
 
-async function launchChrome<T>(
-	fn: (session: ChromeSession) => Promise<T>,
-	executable?: string,
-): Promise<T> {
-	const profile = mkdtempSync(join(tmpdir(), "wb-chrome-"));
-	const browser = findChrome(executable);
-	// chrome-headless-shell is already headless; --headless=new only prints a second banner.
-	const headlessArgs = browser.includes("chrome-headless-shell")
-		? []
-		: ["--headless=new"];
-	const child = spawn(
-		browser,
-		[
-			...headlessArgs,
-			"--remote-debugging-port=0",
-			`--user-data-dir=${profile}`,
-			"--no-first-run",
-			"--no-default-browser-check",
-			"--disable-gpu",
-			"--hide-scrollbars",
-			// Headless Chrome has no unlockable keychain; without these macOS keeps
-			// prompting for "Chromium Safe Storage" on every throwaway profile.
-			"--password-store=basic",
-			"--use-mock-keychain",
-			"about:blank",
-		],
-		{ stdio: ["ignore", "ignore", "pipe"], detached: true },
-	);
+/** A hung renderer must not hold a check slot forever. */
+const COMMAND_TIMEOUT_MS = 30_000;
+/** Idle browsers are memory; a server between runs does not need one. */
+const IDLE_SHUTDOWN_MS = 5 * 60_000;
 
-	try {
-		const endpoint = await waitForEndpoint(child);
-		const target = await firstPageTarget(endpoint);
-		const session = await connect(target);
+const limit = pLimit(defaultBrowserConcurrency());
+let puppet: Promise<typeof import("puppeteer-core")> | undefined;
+let running: Promise<Browser> | undefined;
+let idle: NodeJS.Timeout | undefined;
+let active = 0;
+
+/** Browsers this worker may keep: a check holds a real renderer, so the count follows the cores. */
+export function defaultBrowserConcurrency(cores?: number): number {
+	return capacity(cores).browsers;
+}
+
+/** Every browser in this process goes through one cap: it is per machine, not per run. */
+export function limitBrowsers(concurrency: number): void {
+	limit.concurrency = Math.max(1, Math.floor(concurrency));
+}
+
+/**
+ * Run `fn` against a page in its own browser context.
+ *
+ * Chrome is started on first use and reused, because process start, profile init and the first
+ * paint cost more than the checks themselves; the context is fresh per call, so two runs never
+ * share cookies, storage or service workers.
+ */
+export function withChrome<T>(
+	fn: (session: ChromeSession) => Promise<T>,
+): Promise<T> {
+	return limit(async () => {
+		active += 1;
+		stopIdleShutdown();
+
 		try {
-			return await fn(session);
-		} finally {
-			await session.close();
-		}
-	} finally {
-		// Kill the whole process group: Chrome forks renderers, so killing only the parent leaves orphans.
-		if (child.pid !== undefined) {
+			const context = await (await browser()).createBrowserContext();
+			const page = await context.newPage();
+			const session: ChromeSession = await page.createCDPSession();
+			let failed: unknown;
+
 			try {
-				process.kill(-child.pid, "SIGKILL");
-			} catch {
-				child.kill("SIGKILL");
+				return await fn(session);
+			} catch (error) {
+				failed = error;
+				throw error;
+			} finally {
+				await closeContext(context, failed);
 			}
+		} finally {
+			active -= 1;
+			if (active === 0) scheduleIdleShutdown();
 		}
-		// The profile may still be locked right after the kill; a failed cleanup must not hide the original error.
-		try {
-			rmSync(profile, { recursive: true, force: true });
-		} catch {
-			// Leave the temporary directory to the system.
-		}
+	});
+}
+
+/** Stop the pooled browser. A script that ran its last check calls this instead of idling out. */
+export async function closeBrowsers(): Promise<void> {
+	stopIdleShutdown();
+	const current = running;
+	running = undefined;
+	if (current === undefined) return;
+	const instance = await current.catch(() => undefined);
+	await instance?.close();
+}
+
+/**
+ * Closing a context fails only when the browser is gone, and then the check's own error is the one
+ * that explains what happened; a successful check still reports the cleanup failure.
+ */
+async function closeContext(
+	context: BrowserContext,
+	failure: unknown,
+): Promise<void> {
+	try {
+		await context.close();
+	} catch (error) {
+		if (failure === undefined) throw error;
 	}
 }
 
-/** Read "DevTools listening on ws://…" from stderr to get the actual port. */
-function waitForEndpoint(child: ChildProcess): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const timer = setTimeout(
-			() => reject(new Error("Chrome 启动超时")),
-			15_000,
-		);
-
-		child.stderr?.on("data", (chunk: Buffer) => {
-			const match = /DevTools listening on (ws:\/\/[^\s]+)/u.exec(
-				chunk.toString(),
-			);
-			if (!match?.[1]) return;
-			clearTimeout(timer);
-
-			const url = new URL(match[1]);
-			resolve(`http://${url.host}`);
-		});
-
-		child.on("exit", (code) => {
-			clearTimeout(timer);
-			reject(new Error(`Chrome 提前退出（code ${code}）`));
-		});
-	});
-}
-
-async function firstPageTarget(endpoint: string): Promise<string> {
-	const response = await fetch(`${endpoint}/json/list`, {
-		signal: AbortSignal.timeout(10_000),
-	});
-	if (!response.ok)
-		throw new Error(`取页面 target 失败：HTTP ${response.status}`);
-	const targets = (await response.json()) as {
-		type: string;
-		webSocketDebuggerUrl?: string;
-	}[];
-	const page = targets.find(
-		(target) => target.type === "page" && target.webSocketDebuggerUrl,
-	);
-	if (!page?.webSocketDebuggerUrl) throw new Error("没有可用的页面 target");
-	return page.webSocketDebuggerUrl;
-}
-
-function connect(wsUrl: string): Promise<ChromeSession> {
-	return new Promise((resolve, reject) => {
-		const socket = new WebSocket(wsUrl);
-		let nextId = 1;
-		const pending = new Map<
-			number,
-			{ resolve: (value: unknown) => void; reject: (e: Error) => void }
-		>();
-		const listeners = new Map<
-			string,
-			Set<(params: Record<string, unknown>) => void>
-		>();
-
-		socket.addEventListener("message", (event) => {
-			const message = JSON.parse(String(event.data)) as {
-				id?: number;
-				result?: unknown;
-				error?: { message?: string };
-			};
-			if (message.id === undefined) {
-				const { method, params } = message as {
-					method?: string;
-					params?: Record<string, unknown>;
-				};
-				if (method) {
-					for (const handler of listeners.get(method) ?? [])
-						handler(params ?? {});
-				}
-				return;
-			}
-
-			const entry = pending.get(message.id);
-			if (!entry) return;
-			pending.delete(message.id);
-
-			if (message.error)
-				entry.reject(new Error(message.error.message ?? "CDP 调用失败"));
-			else entry.resolve(message.result);
-		});
-
-		let closed = false;
-		const failAll = (reason: string) => {
-			for (const [id, entry] of pending) {
-				pending.delete(id);
-				entry.reject(new Error(reason));
-			}
-			closed = true;
-		};
-
-		socket.addEventListener("close", () => {
-			failAll("CDP 连接已关闭");
-			reject(new Error("CDP 连接已关闭"));
-		});
-
-		socket.addEventListener("error", () => {
-			failAll("CDP 连接失败");
-			reject(new Error("CDP 连接失败"));
-		});
-		socket.addEventListener("open", () => {
-			resolve({
-				send<T>(
-					method: string,
-					params: Record<string, unknown> = {},
-				): Promise<T> {
-					if (closed) return Promise.reject(new Error("CDP 连接已关闭"));
-					const id = nextId++;
-					return new Promise<T>((done, fail) => {
-						pending.set(id, {
-							resolve: done as (value: unknown) => void,
-							reject: fail,
-						});
-						socket.send(JSON.stringify({ id, method, params }));
-					});
-				},
-				on(method, handler) {
-					const set = listeners.get(method) ?? new Set();
-					set.add(handler);
-					listeners.set(method, set);
-					return () => set.delete(handler);
-				},
-				close: () =>
-					new Promise<void>((done) => {
-						// A closed socket never emits close again, so resolve immediately instead of hanging forever.
-						if (closed || socket.readyState === WebSocket.CLOSED) {
-							closed = true;
-							done();
-							return;
-						}
-						socket.addEventListener("close", () => done(), { once: true });
-						socket.close();
-					}),
+function browser(): Promise<Browser> {
+	running ??= start().then(
+		(instance) => {
+			instance.once("disconnected", () => {
+				running = undefined;
 			});
-		});
+			return instance;
+		},
+		(error: unknown) => {
+			running = undefined;
+			throw error;
+		},
+	);
+	return running;
+}
+
+/**
+ * `puppeteer-core` ships no browser of its own: the shell comes from puppeteer's cache, which
+ * `bun run setup:browser` fills, unless `PUPPETEER_EXECUTABLE_PATH` names one.
+ */
+async function start(): Promise<Browser> {
+	const { default: puppeteer } = await puppeteerSdk();
+	return puppeteer.launch({
+		executablePath: await shellExecutable(),
+		// chrome-headless-shell: same Blink engine, none of the browser UI.
+		headless: "shell",
+		pipe: true,
+		protocolTimeout: COMMAND_TIMEOUT_MS,
 	});
+}
+
+/** An explicit executable wins; otherwise the newest installed shell does. */
+async function shellExecutable(): Promise<string> {
+	const configured = process.env.PUPPETEER_EXECUTABLE_PATH?.trim();
+	if (configured !== undefined && configured.length > 0) {
+		if (!existsSync(configured))
+			throw new Error(
+				`PUPPETEER_EXECUTABLE_PATH 指向的浏览器不存在：${configured}`,
+			);
+		return configured;
+	}
+	const {
+		Browser: build,
+		getInstalledBrowsers,
+		getVersionComparator,
+	} = await import("@puppeteer/browsers");
+	const shell = build.CHROMEHEADLESSSHELL;
+	const newest = (await getInstalledBrowsers({ cacheDir: puppeteerCache() }))
+		.filter((browser) => browser.browser === shell)
+		.sort((left, right) =>
+			getVersionComparator(shell)(right.buildId, left.buildId),
+		)[0];
+
+	if (newest === undefined)
+		throw new Error(
+			"没有安装 chrome-headless-shell：内网离线环境请设置 PUPPETEER_EXECUTABLE_PATH 指向预装浏览器，或由部署包提供 PUPPETEER_CACHE_DIR 缓存；联网开发机可运行 bun run setup:browser",
+		);
+	return newest.executablePath;
+}
+
+function puppeteerCache(): string {
+	const configured = process.env.PUPPETEER_CACHE_DIR;
+	if (configured !== undefined && configured.length > 0) return configured;
+	const home = homedir();
+	return process.platform === "win32"
+		? join(
+				process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"),
+				"puppeteer",
+			)
+		: join(home, ".cache", "puppeteer");
+}
+
+/** Loading puppeteer costs ~300 ms and 20 MB; a server that never checks a page does not pay it. */
+function puppeteerSdk(): Promise<typeof import("puppeteer-core")> {
+	puppet ??= import("puppeteer-core");
+	return puppet;
+}
+
+function stopIdleShutdown(): void {
+	if (idle === undefined) return;
+	clearTimeout(idle);
+	idle = undefined;
+}
+
+function scheduleIdleShutdown(): void {
+	if (idle !== undefined) return;
+	idle = setTimeout(() => {
+		idle = undefined;
+		void closeBrowsers();
+	}, IDLE_SHUTDOWN_MS);
+	idle.unref();
 }

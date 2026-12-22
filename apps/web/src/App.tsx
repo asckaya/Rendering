@@ -1,6 +1,5 @@
 import type { ElementFeedback } from '@rendering/backend/contracts';
 import {
-  ArrowUpRight,
   BookOpen,
   ChevronRight,
   Palette,
@@ -9,11 +8,20 @@ import {
   PanelRightOpen,
   Search,
 } from 'lucide-react';
-import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArtifactPane } from './components/ArtifactPane';
 import { Composer, ErrorBanner } from './components/Composer';
 import { Conversation } from './components/Conversation';
+import { ConfirmDeleteDialog, RenameDialog } from './components/EntityDialogs';
 import {
   CommandsOverlay,
   ExpertsOverlay,
@@ -22,17 +30,30 @@ import {
   type Theme,
   WorkflowOverlay,
 } from './components/Overlay';
-import { SettingsPanel } from './components/SettingsPanel';
+
+/* Panel-sized screens are their own chunks: the shell pays for them only when opened. */
+const SettingsPanel = lazy(() =>
+  import('./components/SettingsPanel').then((module) => ({ default: module.SettingsPanel })),
+);
+
 import { Sidebar } from './components/Sidebar';
 import { SkillAssistantDialog } from './components/SkillAssistantDialog';
-import { SkillLibraryPanel } from './components/SkillLibraryPanel';
+
+const SkillLibraryPanel = lazy(() =>
+  import('./components/SkillLibraryPanel').then((module) => ({
+    default: module.SkillLibraryPanel,
+  })),
+);
+const KnowledgePanel = lazy(() =>
+  import('./components/KnowledgePanel').then((module) => ({ default: module.KnowledgePanel })),
+);
+
 import { StudioHome } from './components/StudioHome';
 import { TaskOptionsPanel, type TaskSection } from './components/TaskOptionsPanel';
 import { IconButton, Segmented } from './components/ui';
-import { demoMetadata, demoRun } from './demo';
 import { cn } from './lib/utils';
+import type { ProjectInfo, RunRecord } from './types';
 import { useArtifacts } from './useArtifacts';
-import { useDemoExperts } from './useDemoExperts';
 import { useCompactNavigation } from './useLayout';
 import { useMetadata } from './useMetadata';
 import { useRendering } from './useRendering';
@@ -55,7 +76,6 @@ export function App() {
   const rendering = useRendering();
   const [project, setProject] = useState('default');
   const settings = useSettings(rendering.connected);
-  const demoExperts = useDemoExperts();
   const taskDraft = useTaskDraft(
     `${rendering.selectedId ?? 'new'}:${project}`,
     rendering.view?.conversation?.task,
@@ -66,9 +86,13 @@ export function App() {
   const [localProjects, setLocalProjects] = useState<string[]>(() =>
     readPreference('projects', []),
   );
-  const [demo, setDemo] = useState(() => new URLSearchParams(location.search).get('demo') === '1');
-  const [demoFeedback, setDemoFeedback] = useState<ElementFeedback[]>([]);
-  const realProject = useRef(project);
+  const [actionError, setActionError] = useState('');
+  const [renameTarget, setRenameTarget] = useState<
+    { kind: 'project'; project: ProjectInfo } | { kind: 'thread'; run: RunRecord } | null
+  >(null);
+  const [deleteTarget, setDeleteTarget] = useState<
+    { kind: 'project'; project: ProjectInfo } | { kind: 'thread'; run: RunRecord } | null
+  >(null);
   const [collapsed, setCollapsed] = useState(() => readPreference('collapsed', false));
   const compactNavigation = useCompactNavigation();
   const [navigationDrawer, setNavigationDrawer] = useState(false);
@@ -78,9 +102,7 @@ export function App() {
     if (compactNavigation) setNavigationDrawer((value) => !value);
     else setCollapsed((value) => !value);
   }
-  const [preview, setPreview] = useState(
-    () => new URLSearchParams(location.search).get('demo') === '1',
-  );
+  const [preview, setPreview] = useState(false);
   const [activeArtifact, setActiveArtifact] = useState('');
   const surface = useSurface();
   const page = surface.page === 'run' ? null : surface.page;
@@ -112,15 +134,42 @@ export function App() {
     void catalog.refresh();
     void settings.refresh();
   });
-  const runs = demo ? rendering.demoRuns : rendering.runs;
-  const projects = Array.from(new Set([...runs.map((run) => run.project), ...localProjects]));
+  const runs = rendering.runs;
+  const projectNames = Array.from(
+    new Set([
+      ...runs.map((run) => run.project),
+      ...rendering.projects.map((project) => project.slug),
+      ...(rendering.connected ? [] : localProjects),
+    ]),
+  );
+  const projects: ProjectInfo[] = (() => {
+    const known = new Map(rendering.projects.map((project) => [project.slug, project]));
+    for (const slug of projectNames) {
+      if (!known.has(slug))
+        known.set(slug, {
+          slug,
+          name: slug,
+          pinned: false,
+          updatedAt: '',
+          runs: runs.filter((run) => run.project === slug).length,
+        });
+    }
+    return [...known.values()].sort(
+      (a, b) =>
+        Number(b.pinned) - Number(a.pinned) ||
+        b.updatedAt.localeCompare(a.updatedAt) ||
+        a.name.localeCompare(b.name),
+    );
+  })();
+  const viewProjectName = projects.find((project) => project.slug === view?.record.project)?.name;
+  const reportActionError = (reason: unknown) =>
+    setActionError(reason instanceof Error ? reason.message : String(reason));
   const home = rendering.selectedId === null;
   const modalOpen = surface.modals.length > 0;
   const catalogProps = {
-    data: demo ? demoMetadata : catalog.data,
-    loading: !demo && catalog.loading,
-    error: demo ? '' : catalog.error || (!rendering.connected ? rendering.connectionError : ''),
-    demo,
+    data: catalog.data,
+    loading: catalog.loading,
+    error: catalog.error || (!rendering.connected ? rendering.connectionError : ''),
     onRefresh: () => {
       void rendering.refresh();
       void catalog.refresh();
@@ -195,12 +244,11 @@ export function App() {
 
   function select(id: string | null) {
     surface.showRun();
-    if (id !== rendering.selectedId) setDemoFeedback([]);
     setActiveArtifact('');
     if (!id) taskDraft.newTask(project);
     setNavigationDrawer(false);
     void rendering.select(id);
-    if (!id || id === 'demo-question') setPreview(false);
+    if (!id) setPreview(false);
     if (id) {
       const run = runs.find((item) => item.id === id);
       if (run) setProject(run.project);
@@ -211,19 +259,10 @@ export function App() {
     if (name === 'experts' || name === 'workflow') surface.showPage(name);
     else surface.openModal(name);
   }
-  function showDemo() {
-    if (!demo) realProject.current = project;
-    setDemo(true);
-    select(demoRun.record.id);
-    setProject(demoRun.record.project);
-    setActiveArtifact('');
-    setPreview(true);
-  }
   async function send() {
     if (
       (!draft.trim() && !feedback.length && !taskDraft.options.attachmentIds?.length) ||
       rendering.busyId ||
-      demo ||
       skillAssistant.busy
     )
       return;
@@ -260,20 +299,11 @@ export function App() {
               ],
             }
           : {}),
-        ...(rendering.view && rendering.view.record.project === project && !demo
+        ...(rendering.view && rendering.view.record.project === project
           ? { conversation: 'continue', parentRunId: rendering.view.record.id }
           : { conversation: 'new' }),
       },
     );
-  }
-  function exitDemo() {
-    setDemo(false);
-    setDemoFeedback([]);
-    setProject(realProject.current);
-    taskDraft.newTask(realProject.current);
-    void rendering.select(null);
-    setPreview(false);
-    setNavigationDrawer(false);
   }
   function taskOptions(section: TaskSection) {
     setTaskSection(section);
@@ -283,12 +313,10 @@ export function App() {
     setActiveArtifact(name);
     setPreview(true);
   }
-  const feedback = demo ? demoFeedback : (taskDraft.options.feedback ?? []);
+  const feedback = taskDraft.options.feedback ?? [];
   function addFeedback(item: ElementFeedback) {
     if (feedback.length >= 10) return false;
-    const next = [...feedback, item];
-    if (demo) setDemoFeedback(next);
-    else taskDraft.setOptions({ ...taskDraft.options, feedback: next });
+    taskDraft.setOptions({ ...taskDraft.options, feedback: [...feedback, item] });
     if (workspace.current && workspace.current.getBoundingClientRect().width <= 960)
       setPreview(false);
     requestAnimationFrame(() => document.getElementById('design-input')?.focus());
@@ -308,24 +336,41 @@ export function App() {
       value={draft}
       onChange={setDraft}
       onSend={send}
-      activity={demo ? 'demo' : skillAssistant.busy ? 'submitting' : rendering.activity}
+      activity={skillAssistant.busy ? 'submitting' : rendering.activity}
       onStop={skillAssistant.busy ? skillAssistant.close : rendering.stop}
       project={project}
       projects={projects}
       onProject={setProject}
       onNewProject={() => surface.openModal('project')}
       onWorkflow={() => taskOptions('design')}
+      taskType={taskDraft.options.taskType ?? 'auto'}
+      onTaskType={(value) => {
+        const next = { ...taskDraft.options };
+        if (value === 'auto') delete next.taskType;
+        else {
+          next.taskType = value;
+          delete next.workflow;
+        }
+        taskDraft.setOptions(next);
+      }}
       home={home}
       feedback={feedback}
       onRemoveFeedback={(index) => {
-        const next = feedback.filter((_, position) => position !== index);
-        if (demo) setDemoFeedback(next);
-        else taskDraft.setOptions({ ...taskDraft.options, feedback: next });
+        taskDraft.setOptions({
+          ...taskDraft.options,
+          feedback: feedback.filter((_, position) => position !== index),
+        });
       }}
       workflowLabel={
         settings.snapshot?.catalog.workflows.find(
           (workflow) =>
-            workflow.id === (taskDraft.options.workflow ?? settings.snapshot?.settings.workflow),
+            workflow.id ===
+            (taskDraft.options.workflow ??
+              (taskDraft.options.taskType === 'requirements' ||
+              taskDraft.options.taskType === 'competitive' ||
+              taskDraft.options.taskType === 'document'
+                ? 'documents'
+                : settings.snapshot?.settings.workflow)),
         )?.title ?? t('workspace.team')
       }
     >
@@ -364,7 +409,6 @@ export function App() {
             key={modal}
             {...catalogProps}
             state={settings}
-            demoState={demoExperts}
             onSaved={() => void catalog.refresh()}
             onLibrary={() => surface.openModal('library')}
             onClose={() => surface.closeModal('experts')}
@@ -380,18 +424,20 @@ export function App() {
         );
       case 'settings':
         return (
-          <SettingsPanel
-            key={modal}
-            state={settings}
-            theme={theme}
-            setTheme={setTheme}
-            tech={tech}
-            setTech={setTech}
-            onSaved={() => {
-              void catalog.refresh();
-            }}
-            onClose={() => surface.closeModal('settings')}
-          />
+          <Suspense fallback={null}>
+            <SettingsPanel
+              key={modal}
+              state={settings}
+              theme={theme}
+              setTheme={setTheme}
+              tech={tech}
+              setTech={setTech}
+              onSaved={() => {
+                void catalog.refresh();
+              }}
+              onClose={() => surface.closeModal('settings')}
+            />
+          </Suspense>
         );
       case 'task':
         return (
@@ -400,7 +446,6 @@ export function App() {
             snapshot={settings.snapshot}
             loading={settings.loading}
             error={settings.error}
-            demo={demo}
             options={taskDraft.options}
             onChange={taskDraft.setOptions}
             initialSection={taskSection}
@@ -413,12 +458,16 @@ export function App() {
         return (
           <ProjectOverlay
             key={modal}
-            projects={projects}
+            projects={projectNames}
             onClose={() => surface.closeModal('project')}
-            onCreate={(name) => {
-              setLocalProjects((previous) => [...previous, name]);
-              setProject(name);
-              taskDraft.newTask(name);
+            onCreate={async (name) => {
+              let slug = name;
+              if (rendering.connected) slug = (await rendering.createProject(name)).slug;
+              setLocalProjects((previous) =>
+                previous.includes(slug) ? previous : [...previous, slug],
+              );
+              setProject(slug);
+              taskDraft.newTask(slug);
               void rendering.select(null);
               setPreview(false);
               setNavigationDrawer(false);
@@ -430,7 +479,7 @@ export function App() {
         return (
           <CommandsOverlay
             key={modal}
-            hasMore={!demo && rendering.hasMoreHistory}
+            hasMore={rendering.hasMoreHistory}
             onLoadMore={rendering.loadMoreHistory}
             runs={runs}
             onSelect={select}
@@ -445,14 +494,16 @@ export function App() {
         );
       case 'library':
         return (
-          <SkillLibraryPanel
-            key={modal}
-            onClose={() => surface.closeModal('library')}
-            onChanged={() => {
-              void catalog.refresh();
-              void settings.refresh();
-            }}
-          />
+          <Suspense fallback={null}>
+            <SkillLibraryPanel
+              key={modal}
+              onClose={() => surface.closeModal('library')}
+              onChanged={() => {
+                void catalog.refresh();
+                void settings.refresh();
+              }}
+            />
+          </Suspense>
         );
     }
   }
@@ -460,7 +511,7 @@ export function App() {
   return (
     <div
       className={cn(
-        'app-shell relative grid h-dvh min-h-[520px] grid-rows-[minmax(0,1fr)] overflow-clip bg-canvas text-foreground',
+        'app-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] overflow-clip bg-canvas text-foreground',
         navigationVisible ? 'grid-cols-[248px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]',
         compactNavigation && 'max-[1199px]:grid-cols-[minmax(0,1fr)]',
       )}
@@ -480,7 +531,6 @@ export function App() {
         projects={projects}
         collapsed={!navigationVisible}
         drawer={compactNavigation}
-        demo={demo}
         loading={rendering.initialLoading}
         activePage={surface.page}
         onSelect={select}
@@ -493,10 +543,26 @@ export function App() {
           setPreview(false);
           setNavigationDrawer(false);
         }}
-        onDemo={showDemo}
-        onExitDemo={exitDemo}
+        onRenameProject={(project) => setRenameTarget({ kind: 'project', project })}
+        onDeleteProject={(project) => setDeleteTarget({ kind: 'project', project })}
+        onPinProject={(project) => {
+          void rendering
+            .updateProject(project.slug, { pinned: !project.pinned })
+            .catch(reportActionError);
+        }}
+        onRenameThread={(run) => setRenameTarget({ kind: 'thread', run })}
+        onDeleteThread={(run) => setDeleteTarget({ kind: 'thread', run })}
+        onPinThread={(run) => {
+          void rendering
+            .updateThread(run.threadId ?? run.id, { pinned: !run.threadPinned })
+            .catch(reportActionError);
+        }}
         onLibrary={() => {
           surface.showPage('library');
+          setNavigationDrawer(false);
+        }}
+        onKnowledge={() => {
+          surface.showPage('knowledge');
           setNavigationDrawer(false);
         }}
       />
@@ -521,9 +587,12 @@ export function App() {
             {!page && !home && view ? (
               <>
                 <span className="max-w-[180px] truncate text-caption text-muted">
-                  {view.record.project === 'default'
+                  {view.record.project === 'default' &&
+                  (viewProjectName === undefined ||
+                    viewProjectName === '默认项目' ||
+                    viewProjectName === 'default')
                     ? t('nav.defaultProject')
-                    : view.record.project}
+                    : (viewProjectName ?? view.record.project)}
                 </span>
                 <ChevronRight className="shrink-0 text-muted/60" size={12} />
               </>
@@ -531,7 +600,15 @@ export function App() {
             {page ? (
               <span className="text-label font-medium">
                 {t(
-                  `nav.${page === 'workflow' ? 'workflows' : page === 'library' ? 'skillLibrary' : 'experts'}`,
+                  `nav.${
+                    page === 'workflow'
+                      ? 'workflows'
+                      : page === 'library'
+                        ? 'skillLibrary'
+                        : page === 'knowledge'
+                          ? 'knowledge'
+                          : 'experts'
+                  }`,
                 )}
               </span>
             ) : home ? (
@@ -541,11 +618,7 @@ export function App() {
               </span>
             ) : (
               <h1 className="min-w-0 truncate text-label font-medium tracking-[-0.01em]">
-                {view?.record.id === 'demo-airline'
-                  ? t('nav.demoAirline')
-                  : view?.record.id === 'demo-question'
-                    ? t('nav.demoQuestion')
-                    : view?.record.input || t('nav.newDesign')}
+                {view?.record.threadTitle || view?.record.input || t('nav.newDesign')}
               </h1>
             )}
           </div>
@@ -568,16 +641,7 @@ export function App() {
                 ]}
               />
             ) : null}
-            {demo && home ? (
-              <button
-                type="button"
-                className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-caption text-muted transition-colors duration-150 hover:bg-default hover:text-foreground"
-                onClick={showDemo}
-              >
-                {t('workspace.seeExample')}
-                <ArrowUpRight size={13} />
-              </button>
-            ) : !page && !home ? (
+            {!page && !home ? (
               <IconButton
                 aria-label={t('workspace.toggleArtifact')}
                 title={t('workspace.toggleArtifact')}
@@ -589,12 +653,16 @@ export function App() {
             ) : null}
           </div>
         </header>
+        {actionError ? (
+          <div className="pointer-events-auto absolute inset-x-4 top-14 z-40 mx-auto max-w-[560px]">
+            <ErrorBanner message={actionError} onClose={() => setActionError('')} />
+          </div>
+        ) : null}
         {page === 'experts' ? (
           <ExpertsOverlay
             {...catalogProps}
             embedded
             state={settings}
-            demoState={demoExperts}
             onSaved={() => void catalog.refresh()}
             onLibrary={() => surface.openModal('library')}
             onClose={() => surface.showRun()}
@@ -602,14 +670,25 @@ export function App() {
         ) : page === 'workflow' ? (
           <WorkflowOverlay {...catalogProps} embedded onClose={() => surface.showRun()} />
         ) : page === 'library' ? (
-          <SkillLibraryPanel
-            embedded
-            onClose={() => surface.showRun()}
-            onChanged={() => {
-              void catalog.refresh();
-              void settings.refresh();
-            }}
-          />
+          <Suspense fallback={null}>
+            <SkillLibraryPanel
+              embedded
+              onClose={() => surface.showRun()}
+              onChanged={() => {
+                void catalog.refresh();
+                void settings.refresh();
+              }}
+            />
+          </Suspense>
+        ) : page === 'knowledge' ? (
+          <Suspense fallback={null}>
+            <KnowledgePanel
+              embedded
+              project={project}
+              projects={projects}
+              onClose={() => surface.showRun()}
+            />
+          </Suspense>
         ) : (
           <div className="@container relative flex min-h-0 flex-1 overflow-hidden">
             <div
@@ -631,7 +710,6 @@ export function App() {
                     setDraft(text);
                     document.getElementById('design-input')?.focus();
                   }}
-                  onDemo={showDemo}
                   onExperts={() => navigate('experts')}
                 />
               ) : (
@@ -656,7 +734,7 @@ export function App() {
                       }}
                       showTech={tech}
                       previewOpen={preview}
-                      controllable={rendering.controllable || demo}
+                      controllable={rendering.controllable}
                     />
                   ) : (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center text-caption text-muted">
@@ -758,6 +836,55 @@ export function App() {
       </main>
       <SkillAssistantDialog assistant={skillAssistant} />
       {surface.modals.map((modal) => renderModal(modal))}
+      {renameTarget ? (
+        <RenameDialog
+          title={renameTarget.kind === 'project' ? t('nav.renameProject') : t('nav.renameThread')}
+          value={
+            renameTarget.kind === 'project'
+              ? renameTarget.project.name
+              : (renameTarget.run.threadTitle ?? renameTarget.run.input).slice(0, 80)
+          }
+          maxLength={renameTarget.kind === 'project' ? 40 : 80}
+          onClose={() => setRenameTarget(null)}
+          onRename={async (name) => {
+            if (renameTarget.kind === 'project') {
+              const previous = renameTarget.project.slug;
+              const project = await rendering.updateProject(previous, { name });
+              setLocalProjects((items) =>
+                items.map((item) => (item === previous ? project.slug : item)),
+              );
+              setProject((current) => (current === previous ? project.slug : current));
+            } else {
+              await rendering.updateThread(renameTarget.run.threadId ?? renameTarget.run.id, {
+                title: name,
+              });
+            }
+            setRenameTarget(null);
+          }}
+        />
+      ) : null}
+      {deleteTarget ? (
+        <ConfirmDeleteDialog
+          title={deleteTarget.kind === 'project' ? t('nav.deleteProject') : t('nav.deleteThread')}
+          description={
+            deleteTarget.kind === 'project'
+              ? t('nav.deleteProjectHint', { count: deleteTarget.project.runs })
+              : t('nav.deleteThreadHint')
+          }
+          onClose={() => setDeleteTarget(null)}
+          onDelete={async () => {
+            if (deleteTarget.kind === 'project') {
+              const slug = deleteTarget.project.slug;
+              await rendering.deleteProject(slug);
+              setLocalProjects((items) => items.filter((item) => item !== slug));
+              setProject((current) => (current === slug ? 'default' : current));
+            } else {
+              await rendering.deleteThread(deleteTarget.run.threadId ?? deleteTarget.run.id);
+            }
+            setDeleteTarget(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

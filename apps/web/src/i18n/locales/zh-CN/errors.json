@@ -11,6 +11,5 @@
   "credentialSaved": "连接密钥已保存。",
   "artifactRead": "暂时无法读取交付文件。",
   "draftMissing": "待提交的需求草稿不存在",
-  "desktopOnly": "请在桌面客户端中查看技能来源。",
-  "demoApplied": "示例改动已应用，仅在本次示例会话生效。"
+  "desktopOnly": "请在桌面客户端中查看技能来源。"
 }

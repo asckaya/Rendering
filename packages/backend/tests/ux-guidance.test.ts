@@ -1,5 +1,5 @@
+import { expect, it } from "bun:test";
 import { join } from "node:path";
-import { expect, it } from "vitest";
 import { uxGuidance } from "../src/core/design/ux-guidance.ts";
 import { loadSkills } from "../src/core/skills/skill-registry.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";

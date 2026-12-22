@@ -1,10 +1,8 @@
 /**
  * The structural address of one element inside a delivered page.
  *
- * Feedback used to be limited to elements carrying `data-ui-id`: everything else was
- * unaddressable, so a comment could only land on a whole block. A page authored by a model
- * rarely tags more than its blocks, which left most of the page out of reach. A path gives
- * every element a stable enough name for the next rework pass without rewriting the markup.
+ * A path addresses every element without rewriting the markup, including pages a model wrote
+ * with few `data-ui-id` tags.
  *
  * Example: `main > section:nth-of-type(2) > h1`. Ids are used when present (`header#site-header`)
  * because they survive sibling insertions that would renumber `:nth-of-type`.

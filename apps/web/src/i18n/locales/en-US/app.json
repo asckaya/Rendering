@@ -11,23 +11,37 @@
     "skillLibrary": "Skill Library",
     "experts": "Expert Team",
     "workflows": "Workflows",
-    "exitDemo": "Exit Demo",
-    "enterDemo": "Enter Demo",
-    "demoBadge": "Demo Mode",
+    "knowledge": "Knowledge",
     "collapseSidebar": "Collapse Sidebar",
     "needsYou": "Needs You",
     "justNow": "Just now",
     "minutesAgo": "{{count}}m",
     "hoursAgo": "{{count}}h",
     "daysAgo": "{{count}}d",
-    "demoAirline": "China Eastern Airline Homepage",
-    "demoQuestion": "Personal Portfolio",
     "noRunsInProject": "No designs in this project yet.",
     "syncing": "Syncing tasks…",
     "noRuns": "New designs will show up here.",
     "more": "More",
     "switchLanguage": "Switch to 简体中文",
-    "newProject": "New project"
+    "newProject": "New project",
+    "pinned": "Pinned",
+    "threadActions": "Conversation actions",
+    "projectActions": "Project actions",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "rename": "Rename",
+    "delete": "Delete",
+    "renameThread": "Rename conversation",
+    "renameProject": "Rename project",
+    "deleteThread": "Delete conversation",
+    "deleteProject": "Delete project",
+    "deleteThreadHint": "Any running or waiting task is stopped first. Every turn and artifact in this conversation will be permanently deleted; this cannot be undone.",
+    "deleteProjectHint": "Any running or waiting task is stopped first. {{count}} designs and all artifacts in this project will be permanently deleted; this cannot be undone.",
+    "nameLabel": "Name",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "deleting": "Deleting…"
   },
   "home": {
     "subtitle": "Your multi-expert design studio. From a spark of inspiration to work you can explore and inspect.",
@@ -39,7 +53,6 @@
       "exploreIdea": "Explore a New Concept",
       "exploreIdeaPrompt": "I have a new product idea and want to explore a few UI directions. Please help clarify target users and key use cases."
     },
-    "seeExample": "Explore a Complete Design",
     "processPill": "Design · Build · Review",
     "headline": [
       "Ideas, made tangible.",
@@ -57,7 +70,6 @@
     "searchTasks": "Search Tasks & Commands ⌘K",
     "conversation": "Conversation",
     "preview": "Preview",
-    "seeExample": "Explore Example",
     "toggleArtifact": "Toggle Artifact View",
     "opening": "Opening design…",
     "openError": "Unable to open this task.",
@@ -73,7 +85,6 @@
     "feedbackAttached": "{{count}} region feedback attached",
     "removeFeedback": "Remove feedback on {{target}}",
     "defaultFeedbackPrompt": "Please update this design according to the region feedback.",
-    "demoReadOnly": "Demo mode is read-only. Return to your workspace to design.",
     "placeholderBusy": "Designing in progress — you can keep refining the brief.",
     "inputLabel": "Design brief",
     "newProject": "New project…",
@@ -81,7 +92,7 @@
     "dismissError": "Dismiss",
     "attachFile": "Attach files",
     "attachmentUploading": "Uploading and parsing…",
-    "attachmentHint": "Drop PDF, HTML, TXT, MD, JSON, CSS, CSV · ≤16 MiB each",
+    "attachmentHint": "Supports PDF, Word (DOCX), HTML, TXT, MD, JSON, CSS, CSV up to 16 MiB each",
     "attachmentLimit": "At most 6 attachments per turn",
     "attachmentSize": "Files must be at most 16 MiB",
     "attachmentReadError": "Could not read file",
@@ -94,11 +105,19 @@
     "attachmentPreview": "View extracted text",
     "attachmentMetadataPending": "Attachment {{count}} (details unavailable; removable)",
     "attachmentFileInput": "Choose attachment files",
-    "retryAttachmentRead": "Reload attachment details"
+    "retryAttachmentRead": "Reload attachment details",
+    "taskTypeLabel": "Task type",
+    "taskTypes": {
+      "auto": "Auto",
+      "page": "Page prototype",
+      "review": "Quality check",
+      "requirements": "Requirements doc",
+      "competitive": "Competitive analysis",
+      "document": "Document deck"
+    }
   },
   "conversation": {
     "designPartner": "Ideas, made tangible",
-    "demoIndicator": "Demo Task · No model calls or API credits used",
     "waitingAnswer": "Before we begin, a few quick choices to align on.",
     "answeringHelp": "Your choices help define the design direction.",
     "optional": "(Optional)",
@@ -137,7 +156,6 @@
     "checkReport": "Audit Report",
     "conflictNotes": "Conflicts",
     "designSource": "Design Source",
-    "demoAirlineConclusion": "Using China Eastern red as an accent, with airy white space and natural tones to balance flight booking and travel inspiration.",
     "doneConclusion": "This round of design and verification is complete. Open deliverables to inspect or tell me what to refine next.",
     "closingPrompt": "Open preview to explore. When you're ready to refine, tell me below.",
     "multiChoiceHelp": "Choose any options, add your own answer, or do both.",
@@ -147,23 +165,6 @@
     "busyIntro": "The team is working through the brief and building the interface and specs.",
     "retryHint": "Adjust the brief and start a new round.",
     "noCacheEvents": "No cache events yet.",
-    "highlights": "What this design focused on",
-    "highlight": {
-      "brand": {
-        "title": "Brand, held back.",
-        "body": "China Eastern red stays on the key actions so the identity still reads instantly."
-      },
-      "booking": {
-        "title": "Booking in one move.",
-        "body": "Search moved up front, cutting the work before a flight is found."
-      },
-      "journey": {
-        "title": "A little anticipation.",
-        "body": "Destination cards tie the task to the trip people are planning."
-      }
-    },
-    "demoRequestAirline": "Design a China Eastern Airlines homepage that follows the brand guidelines: calm, premium, and focused on flight search and destinations.",
-    "demoRequestPortfolio": "Design a quiet personal portfolio homepage that shows I work on product design.",
     "memory": "Continuing {{count}} previous turns · View requirements and answers",
     "controlHelp": "Choose an action below, then use the button at the bottom. Additional notes are optional; no confirmation phrase is needed.",
     "planSummary": "View the plan and retained requirements",
@@ -223,7 +224,13 @@
     "commentHint": "Click any element to comment · Shift-click selects the whole block · Tab walks blocks · Esc exits",
     "added": "Added to the task draft — you can still adjust it before sending.",
     "feedbackLimit": "Up to 10 notes — remove one from the draft first.",
-    "feedbackNote": "Added to the draft; nothing runs until you send."
+    "feedbackNote": "Added to the draft; nothing runs until you send.",
+    "filePrd": "Requirements doc",
+    "fileCompetitiveMd": "Competitive analysis",
+    "fileCompetitivePptx": "Competitive analysis PPT",
+    "fileDeck": "Presentation deck",
+    "fileOutline": "Slide outline",
+    "fileReport": "Check report"
   },
   "status": {
     "queued": "Queued",
@@ -257,7 +264,10 @@
     "download": "Download",
     "archiveName": "{{project}}-delivery.zip",
     "panelFor": "{{file}} content",
-    "draftNotice": "Draft awaiting acceptance · Review the page and checks, then accept or request further repair in the conversation."
+    "draftNotice": "Draft awaiting acceptance · Review the page and checks, then accept or request further repair in the conversation.",
+    "pptxTitle": "Editable PowerPoint presentation",
+    "pptxDescription": "This deck uses the template and contains editable text and shapes. Download it and open it in PowerPoint or WPS.",
+    "pptxDownload": "Download .pptx"
   },
   "app": {
     "title": "Rendering · Design workbench"
@@ -271,9 +281,6 @@
     "meetTeam": "Meet your team",
     "startingPoints": "A place to begin",
     "draftOnly": "Choose a direction, then make it yours",
-    "exampleTitle": "From an idea to a finished design",
-    "exampleBadge": "Demo",
-    "exampleDescription": "See how experts explore, design, and deliver work you can inspect.",
     "footer": "Rendering · Every idea leaves a trace.",
     "expertsDescription": "Different perspectives. Better design. Give each expert a role and bring their skills around your idea.",
     "directions": {
@@ -302,9 +309,6 @@
     "collapse": "Show less",
     "all": "All {{count}} activities",
     "interrupted": "Interrupted",
-    "demoLive": "Live collaboration demo",
-    "demoLiveHint": "Example event replay. No model calls.",
-    "replay": "Replay collaboration",
     "notCompleted": "Nothing completed",
     "toolExecuting": "Executing: {{name}}",
     "toolWaiting": "The tool has not returned; this does not indicate new page progress. You can stop the task or keep waiting."

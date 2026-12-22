@@ -3,7 +3,13 @@ import { dirname, isAbsolute, join, win32 } from "node:path";
 import { zip } from "fflate";
 import { z } from "zod";
 
-export type ArtifactKind = "html" | "json" | "markdown" | "asset" | "archive";
+export type ArtifactKind =
+	| "html"
+	| "json"
+	| "markdown"
+	| "pptx"
+	| "asset"
+	| "archive";
 
 export interface Artifact {
 	readonly name: string;

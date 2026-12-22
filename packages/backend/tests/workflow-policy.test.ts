@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { amendmentFor } from "../src/services/run-questions.ts";
 import { PAGE_AMENDMENT_POLICY } from "../src/workflows/page/policy.ts";
 
