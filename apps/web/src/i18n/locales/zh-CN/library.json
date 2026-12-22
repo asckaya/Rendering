@@ -115,8 +115,6 @@
     "responsiveDesign": "响应式布局",
     "svgLogoDesigner": "SVG 标志设计",
     "extractDesignSystem": "提取设计系统",
-    "webArtifactsBuilder": "页面与组件构建",
-    "webappTesting": "页面与交互测试",
     "electronDevelopment": "Electron 客户端开发",
     "vercelReactBestPractices": "React 最佳实践",
     "vercelCompositionPatterns": "React 组件组合",

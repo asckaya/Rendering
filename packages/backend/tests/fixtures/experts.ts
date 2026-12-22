@@ -24,7 +24,7 @@ export const TEST_EXPERTS: readonly ExpertConfig[] = [
 		id: "page-designer",
 		title: "页面实现专家",
 		brief: "按设计源生成页面代码：语义结构、设计令牌、多端适配与真实状态",
-		skills: ["web-artifacts-builder", "frontend-design"],
+		skills: ["frontend-design"],
 		mcp: [],
 		designTools: ["figma", "penpot"],
 	},
@@ -33,7 +33,7 @@ export const TEST_EXPERTS: readonly ExpertConfig[] = [
 		title: "规范检查专家",
 		brief:
 			"对照结构与品牌规范检查交付物：覆盖度、可访问性、代码质量，逐条给出证据",
-		skills: ["webapp-testing"],
+		skills: ["accessibility-compliance", "design-system-patterns"],
 		mcp: [],
 		designTools: ["figma", "penpot"],
 	},

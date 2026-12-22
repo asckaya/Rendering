@@ -21,8 +21,6 @@ All vendored skills are kept unchanged.
 | Skill | Commit | Purpose |
 | --- | --- | --- |
 | `frontend-design` | older | aesthetic and typographic direction for generated interfaces, away from template output |
-| `web-artifacts-builder` | older | complex React / Tailwind / shadcn/ui deliverables, used for component assembly |
-| `webapp-testing` | older | a real Playwright pass so verification has evidence instead of self-declaration |
 | `theme-factory` | current | theme + token packs for slides, docs and HTML; the blueprint for the six default theme families |
 | `pptx` | current | reading, editing and generating `.pptx` / `.potx`; the PPT template requirement, not yet wired to a workflow |
 | `skill-creator` | current | turn a repeated job into a reusable skill; the mechanism behind "把规范和组件整理成可复用的 agent" |
@@ -93,9 +91,9 @@ not merged — the bundled one wins, because `config/skills` comes first among t
 3. Reference it from an expert in `rendering.config.ts`. An expert that names a skill which does not
    exist fails the run at start instead of silently loading nothing.
 
-`webapp-testing`, `extract-design-system`, `pptx` and `skill-creator` ship scripts; install their
-dependencies (Playwright, Node script deps, `python-pptx`) as their docs describe — this repository
-does not install them for you.
+`extract-design-system`, `pptx` and `skill-creator` ship scripts; install their dependencies
+(Node script deps, `python-pptx`) as their docs describe — this repository does not install them for
+you.
 
 `extract-design-system` ships without a `LICENSE.txt`; its licence is recorded above (MIT) and the
 upstream file is expected to be added when the skill is next updated.

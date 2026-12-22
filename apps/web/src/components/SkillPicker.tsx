@@ -9,8 +9,6 @@ const knownSkillNames: Record<string, string> = {
   'responsive-design': 'responsiveDesign',
   'svg-logo-designer': 'svgLogoDesigner',
   'extract-design-system': 'extractDesignSystem',
-  'web-artifacts-builder': 'webArtifactsBuilder',
-  'webapp-testing': 'webappTesting',
   'electron-development': 'electronDevelopment',
   'vercel-react-best-practices': 'vercelReactBestPractices',
   'vercel-composition-patterns': 'vercelCompositionPatterns',

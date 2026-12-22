@@ -115,8 +115,6 @@
     "responsiveDesign": "Responsive Layout",
     "svgLogoDesigner": "SVG Logo Design",
     "extractDesignSystem": "Extract Design System",
-    "webArtifactsBuilder": "Pages & Components",
-    "webappTesting": "Page & Interaction Testing",
     "electronDevelopment": "Electron App Development",
     "vercelReactBestPractices": "React Best Practices",
     "vercelCompositionPatterns": "React Composition Patterns",

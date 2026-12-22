@@ -62,12 +62,7 @@ export default {
       id: 'page-designer',
       title: '页面实现专家',
       brief: '按设计源生成页面代码：语义结构、设计令牌、多端适配与真实状态',
-      skills: [
-        'web-artifacts-builder',
-        'frontend-design',
-        'web-component-design',
-        'ceair-web-system',
-      ],
+      skills: ['frontend-design', 'web-component-design', 'ceair-web-system'],
       mcp: [],
     },
     {
@@ -75,12 +70,7 @@ export default {
       title: '规范检查专家',
       brief: '对照结构与品牌规范检查交付物：覆盖度、可访问性、代码质量，逐条给出证据',
       // 检查要能引用 WCAG 条款与设计系统约定，而不是凭感觉挑毛病
-      skills: [
-        'webapp-testing',
-        'accessibility-compliance',
-        'design-system-patterns',
-        'ceair-web-system',
-      ],
+      skills: ['accessibility-compliance', 'design-system-patterns', 'ceair-web-system'],
       designTools: ['figma', 'penpot'],
       mcp: [],
     },
