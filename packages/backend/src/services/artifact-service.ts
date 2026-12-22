@@ -8,7 +8,7 @@ import {
 	type ArtifactKind,
 	assertArtifactName,
 } from "../core/run/artifacts.ts";
-import type { RunStore } from "../core/run/run-store.ts";
+import type { RunRecord, RunStore } from "../core/run/run-store.ts";
 import { statePaths } from "../core/run/state-paths.ts";
 import { isMissingPath } from "../utils/errors.ts";
 import { mimeOf } from "../utils/mime.ts";
@@ -41,6 +41,8 @@ export interface ArtifactInfo {
 export interface ArtifactManifest {
 	draft?: boolean;
 	draftRevision?: string;
+	/** The running static-HTML workspace is readable while the page is still being written. */
+	live?: boolean;
 	available: boolean;
 	artifacts: ArtifactInfo[];
 	previewEntry?: string;
@@ -194,7 +196,166 @@ export function createArtifactService(
 		validId(id);
 		return join(runsRoot, id);
 	};
+	const conversationSchema = z
+		.object({
+			task: z.object({ target: z.string().optional() }).passthrough(),
+		})
+		.passthrough();
+	async function runTarget(id: string): Promise<string | undefined> {
+		let raw: string;
+		try {
+			raw = await readFile(statePaths(config.rootDir).conversation(id), "utf8");
+		} catch (error) {
+			if (missing(error)) return undefined;
+			throw error;
+		}
+		try {
+			return conversationSchema.parse(JSON.parse(raw)).task.target;
+		} catch {
+			return undefined;
+		}
+	}
+	function runWorkspace(record: RunRecord) {
+		return join(projectRoot(record.project, record.userId), ".runs", record.id);
+	}
+	const LIVE_DOCS = [
+		"design/ux.md",
+		"design/ui.md",
+		"design/business.md",
+		"design/brand.md",
+	] as const;
+	const isLiveDoc = (name: string) => LIVE_DOCS.some((doc) => doc === name);
+	async function liveEntry(workspace: string) {
+		for (const name of ["dist/index.html", "index.html"]) {
+			try {
+				const { info } = await safeFile(workspace, name);
+				return { name, info };
+			} catch (error) {
+				if (error instanceof ArtifactAccessError) continue;
+				throw error;
+			}
+		}
+		return undefined;
+	}
+	async function liveDoc(
+		workspace: string,
+		name: string,
+		runId: string,
+	): Promise<ArtifactInfo | undefined> {
+		try {
+			const { info } = await safeFile(workspace, name);
+			return {
+				name,
+				kind: "markdown",
+				mime: mimeOf(name),
+				bytes: info.size,
+				mtime: info.mtimeMs,
+				runId,
+			};
+		} catch (error) {
+			if (error instanceof ArtifactAccessError) return undefined;
+			throw error;
+		}
+	}
+	async function liveManifest(
+		record: RunRecord,
+	): Promise<ArtifactManifest | undefined> {
+		if (record.status !== "running" && record.status !== "queued")
+			return undefined;
+		if ((await runTarget(record.id)) !== "static-html") return undefined;
+		const workspace = runWorkspace(record);
+		const artifacts: ArtifactInfo[] = [];
+		const entry = await liveEntry(workspace);
+		if (entry)
+			artifacts.push({
+				name: "page.html",
+				kind: "html",
+				mime: mimeOf("page.html"),
+				bytes: entry.info.size,
+				mtime: entry.info.mtimeMs,
+				runId: record.id,
+			});
+		for (const name of LIVE_DOCS) {
+			const info = await liveDoc(workspace, name, record.id);
+			if (info) artifacts.push(info);
+		}
+		if (artifacts.length === 0)
+			return {
+				available: false,
+				live: true,
+				artifacts: [],
+				code: "GENERATING",
+				reason: "页面仍在生成，文件写出后会实时更新。",
+			};
+		return {
+			available: true,
+			live: true,
+			artifacts,
+			...presentation(artifacts, entry ? "page.html" : undefined),
+		};
+	}
+	async function readLiveArtifact(record: RunRecord, name: string) {
+		const workspace = runWorkspace(record);
+		if (name === "page.html") {
+			const entry = await liveEntry(workspace);
+			if (!entry)
+				throw new ArtifactAccessError("页面尚未写出", 409, "GENERATING");
+			return readFile(join(workspace, entry.name));
+		}
+		if (isLiveDoc(name)) {
+			const { path } = await safeFile(workspace, name);
+			return readFile(path);
+		}
+		throw new ArtifactAccessError("交付文件不存在", 404, "ARTIFACT_NOT_FOUND");
+	}
+	async function readLivePreview(record: RunRecord, name: string) {
+		const workspace = runWorkspace(record);
+		if (
+			name === "page.html" ||
+			name === "dist/index.html" ||
+			name === "index.html"
+		) {
+			const entry = await liveEntry(workspace);
+			if (!entry)
+				throw new ArtifactAccessError("页面尚未写出", 409, "GENERATING");
+			return {
+				data: await readFile(join(workspace, entry.name)),
+				name: entry.name,
+			};
+		}
+		if (
+			name.startsWith("design/") &&
+			(name.endsWith(".md") || name.endsWith(".json"))
+		) {
+			const { path } = await safeFile(workspace, name);
+			return { data: await readFile(path), name };
+		}
+		const candidates: { root: string; file: string }[] = [];
+		if (name.startsWith("dist/"))
+			candidates.push({ root: workspace, file: name });
+		else {
+			candidates.push({ root: join(workspace, "dist"), file: name });
+			if (name.startsWith("assets/"))
+				candidates.push({ root: workspace, file: name });
+		}
+		for (const candidate of candidates) {
+			try {
+				const { path } = await safeFile(candidate.root, candidate.file);
+				return { data: await readFile(path), name: candidate.file };
+			} catch (error) {
+				if (error instanceof ArtifactAccessError && error.status === 404)
+					continue;
+				throw error;
+			}
+		}
+		throw new ArtifactAccessError("预览文件不存在", 404, "ARTIFACT_NOT_FOUND");
+	}
 	async function runManifest(id: string): Promise<ArtifactManifest> {
+		const record = store.get(id);
+		if (!record)
+			throw new ArtifactAccessError("任务不存在", 404, "RUN_NOT_FOUND");
+		const live = await liveManifest(record);
+		if (live !== undefined) return live;
 		const delivery = await deliveryFor(id);
 		if (delivery.kind === "unavailable") return delivery.manifest;
 		const artifacts = await Promise.all(
@@ -321,6 +482,13 @@ export function createArtifactService(
 	}
 
 	async function readRun(id: string, name: string) {
+		const record = store.get(id);
+		if (
+			record &&
+			(record.status === "running" || record.status === "queued") &&
+			(await runTarget(id)) === "static-html"
+		)
+			return readLiveArtifact(record, name);
 		const delivery = await deliveryFor(id);
 		if (delivery.kind === "unavailable")
 			throw new ArtifactAccessError(
@@ -462,6 +630,15 @@ export function createArtifactService(
 					? file
 					: `${metadata.resourceRoot}/${file}`;
 			return preview(await readProject(project, name, userId), name, false);
+		}
+		const record = store.get(host);
+		if (
+			record &&
+			(record.status === "running" || record.status === "queued") &&
+			(await runTarget(host)) === "static-html"
+		) {
+			const live = await readLivePreview(record, file);
+			return preview(live.data, live.name, false);
 		}
 		const delivery = await deliveryFor(host);
 		if (delivery.kind === "unavailable")

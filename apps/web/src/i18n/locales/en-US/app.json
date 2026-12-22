@@ -248,7 +248,8 @@
     "download": "Download",
     "archiveName": "{{project}}-delivery.zip",
     "panelFor": "{{file}} content",
-    "draftNotice": "Draft awaiting acceptance · Review the page and checks, then accept or request further repair in the conversation."
+    "draftNotice": "Draft awaiting acceptance · Review the page and checks, then accept or request further repair in the conversation.",
+    "liveNotice": "Live preview · Reading generated files and refreshing as they change."
   },
   "app": {
     "title": "Rendering · Design workbench"

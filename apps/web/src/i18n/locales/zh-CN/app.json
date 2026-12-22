@@ -248,7 +248,8 @@
     "download": "下载",
     "archiveName": "{{project}}-交付包.zip",
     "panelFor": "{{file}} 内容",
-    "draftNotice": "待验收草稿 · 请预览页面与检查报告，再在会话中确认交付或继续修复。"
+    "draftNotice": "待验收草稿 · 请预览页面与检查报告，再在会话中确认交付或继续修复。",
+    "liveNotice": "实时预览 · 正在读取已生成文件，更新后会自动刷新。"
   },
   "app": {
     "title": "Rendering · 设计工作台"

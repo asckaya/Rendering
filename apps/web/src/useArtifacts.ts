@@ -22,6 +22,11 @@ export function useArtifacts(view: RunView | undefined, connected: boolean) {
     // The service only knows a run once it accepted the submission; asking earlier earns a 404
     // for the client-side id. Any accepted run has at least its start event persisted.
     enabled: id !== '' && (view?.events.length ?? 0) > 0,
+    refetchInterval: (query) => {
+      if (latest || !connected) return false;
+      if (status !== 'running' && status !== 'queued') return false;
+      return query.state.data?.live ? 1000 : false;
+    },
   });
   return {
     files: query.data?.artifacts ?? [],

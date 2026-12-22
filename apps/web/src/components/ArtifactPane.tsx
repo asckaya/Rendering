@@ -72,7 +72,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
   };
   const viewport = useRef<HTMLDivElement>(null);
   const file = files.find((item) => item.name === active);
-  const key = `${view.record.id}/${scope.type}/${scope.id}/${active}/${file?.mtime ?? 0}/${revision}`;
+  const key = `${view.record.id}/${scope.type}/${scope.id}/${active}/${file?.mtime ?? 0}/${file?.bytes ?? 0}/${revision}`;
   const page = active.endsWith('.html') && !source;
   const ready = document.key === key && !document.loading && !document.error;
   const content = document.key === key ? document.content : '';
@@ -178,7 +178,7 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
     width === 1440 ? 900 : width === 768 ? 1024 : width === 375 ? 812 : bounds.height;
   const scale = Math.min(1, bounds.width / frameWidth, bounds.height / frameHeight);
   const delivered = manifest?.previewUrl
-    ? `${manifest.previewUrl}?v=${file?.mtime ?? 0}-${revision}`
+    ? `${manifest.previewUrl}?v=${file?.mtime ?? 0}-${file?.bytes ?? 0}-${revision}`
     : undefined;
   const src = delivered;
 
@@ -375,6 +375,13 @@ export function ArtifactPane({ view, artifacts, active, onTab, onClose, onFeedba
           role="status"
         >
           {t('artifact.draftNotice')}
+        </p>
+      ) : manifest?.live ? (
+        <p
+          className="shrink-0 border-b border-hairline bg-accent-soft px-3 py-2 text-label text-accent-soft-foreground"
+          role="status"
+        >
+          {t('artifact.liveNotice')}
         </p>
       ) : null}
 
