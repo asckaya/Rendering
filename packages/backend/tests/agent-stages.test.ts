@@ -181,6 +181,9 @@ describe("every expert runs on its own", () => {
 
 		const routerCall = calls.find((call) => call.role === "router");
 		expect(routerCall?.skills).toEqual([]);
+		expect(routerCall?.tools).toEqual([]);
+		expect(routerCall?.mcp).toEqual([]);
+		expect(routerCall?.designTools).toEqual([]);
 		expect(routerCall?.prompt).not.toContain("# 专家：");
 	});
 

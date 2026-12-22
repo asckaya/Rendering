@@ -7,11 +7,22 @@ import { createPiRuntime } from "../src/core/agents/pi-adapter.ts";
 
 type SdkEvent = {
 	type: string;
-	assistantMessageEvent?: { type: string; delta: string };
+	assistantMessageEvent?: { type: string; delta?: string };
 	toolName?: string;
 	toolCallId?: string;
 	args?: Record<string, unknown>;
+	result?: unknown;
+	durationMs?: number;
 	isError?: boolean;
+	message?: {
+		role: string;
+		stopReason?: string;
+		provider?: string;
+		model?: string;
+		responseModel?: string;
+		content?: unknown[];
+		usage?: Record<string, unknown>;
+	};
 };
 const sdk = vi.hoisted(() => ({
 	create: vi.fn(),
@@ -98,6 +109,185 @@ async function collect(events: AsyncIterable<AgentEvent>) {
 }
 
 describe("real session arguments and lifecycle of the pi adapter", () => {
+	it("emits every reported token counter for each finished model call", async () => {
+		sdk.prompt.mockImplementation(async () => {
+			sdk.listener?.({
+				type: "message_end",
+				message: {
+					role: "assistant",
+					stopReason: "stop",
+					provider: "llab",
+					model: "luban/Qwen3.8-27B",
+					usage: {
+						input: 120,
+						output: 30,
+						cacheRead: 500,
+						cacheWrite: 40,
+						cacheWrite1h: 5,
+						reasoning: 12,
+						imageOutput: 0,
+						totalTokens: 690,
+						cost: {
+							input: 0.0001,
+							output: 0.0002,
+							cacheRead: 0.00005,
+							cacheWrite: 0.00001,
+							total: 0.00036,
+							totalFromProvider: true,
+						},
+					},
+				},
+			});
+			sdk.listener?.({ type: "agent_settled" });
+		});
+		const events = await collect(
+			createPiRuntime().run({ role: "writer", prompt: "生成", cwd: "/task" }),
+		);
+		expect(events).toContainEqual({
+			type: "turn",
+			stopReason: "stop",
+			model: "luban/Qwen3.8-27B",
+			provider: "llab",
+			input: 120,
+			output: 30,
+			cacheRead: 500,
+			cacheWrite: 40,
+			cacheWrite1h: 5,
+			reasoning: 12,
+			imageOutput: 0,
+			totalTokens: 690,
+			cost: {
+				input: 0.0001,
+				output: 0.0002,
+				cacheRead: 0.00005,
+				cacheWrite: 0.00001,
+				total: 0.00036,
+				providerReported: true,
+			},
+		});
+	});
+
+	it("streams thinking deltas and records the final thinking and text on the turn", async () => {
+		sdk.prompt.mockImplementation(async () => {
+			sdk.listener?.({ type: "message_start", message: { role: "assistant" } });
+			sdk.listener?.({
+				type: "message_update",
+				assistantMessageEvent: { type: "thinking_delta", delta: "先看需求" },
+			});
+			sdk.listener?.({
+				type: "message_update",
+				assistantMessageEvent: { type: "text_delta", delta: "完成" },
+			});
+			sdk.listener?.({
+				type: "message_end",
+				message: {
+					role: "assistant",
+					stopReason: "stop",
+					content: [
+						{ type: "thinking", thinking: "先看需求，再写代码" },
+						{ type: "text", text: "完成" },
+					],
+					usage: {
+						input: 10,
+						output: 5,
+						cacheRead: 0,
+						cacheWrite: 0,
+						totalTokens: 15,
+						cost: {
+							input: 0,
+							output: 0,
+							cacheRead: 0,
+							cacheWrite: 0,
+							total: 0,
+						},
+					},
+				},
+			});
+			sdk.listener?.({ type: "agent_settled" });
+		});
+		const events = await collect(
+			createPiRuntime().run({ role: "writer", prompt: "生成", cwd: "/task" }),
+		);
+		expect(events).toContainEqual({ type: "thinking", text: "先看需求" });
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				type: "turn",
+				stopReason: "stop",
+				thinking: "先看需求，再写代码",
+				text: "完成",
+			}),
+		);
+	});
+
+	it("keeps tool arguments and readable result text, including truncation", async () => {
+		sdk.prompt.mockImplementation(async () => {
+			sdk.listener?.({
+				type: "tool_execution_start",
+				toolName: "bash",
+				toolCallId: "call-1",
+				args: { command: "ls -la" },
+			});
+			sdk.listener?.({
+				type: "tool_execution_end",
+				toolName: "bash",
+				toolCallId: "call-1",
+				result: { content: [{ type: "text", text: "file1\nfile2" }] },
+				durationMs: 25,
+				isError: false,
+			});
+			sdk.listener?.({
+				type: "tool_execution_start",
+				toolName: "read",
+				toolCallId: "call-2",
+				args: { path: "big.txt" },
+			});
+			sdk.listener?.({
+				type: "tool_execution_end",
+				toolName: "read",
+				toolCallId: "call-2",
+				result: { content: [{ type: "text", text: "x".repeat(13000) }] },
+				isError: false,
+			});
+			sdk.listener?.({ type: "agent_settled" });
+		});
+		const events = await collect(
+			createPiRuntime().run({ role: "writer", prompt: "生成", cwd: "/task" }),
+		);
+		const started = events.find(
+			(event) =>
+				event.type === "tool" &&
+				event.callId === "call-1" &&
+				event.phase === "started",
+		);
+		expect(started).toMatchObject({
+			input: expect.stringContaining('"command": "ls -la"'),
+		});
+		const completed = events.find(
+			(event) =>
+				event.type === "tool" &&
+				event.callId === "call-1" &&
+				event.phase === "completed",
+		);
+		expect(completed).toMatchObject({
+			target: "ls -la",
+			input: expect.stringContaining('"command": "ls -la"'),
+			output: "file1\nfile2",
+			ok: true,
+			durationMs: 25,
+		});
+		const truncated = events.find(
+			(event) =>
+				event.type === "tool" &&
+				event.callId === "call-2" &&
+				event.phase === "completed",
+		);
+		expect(truncated).toMatchObject({ outputTruncated: true });
+		if (truncated?.type === "tool") {
+			expect(truncated.output).toHaveLength(12000);
+			expect(truncated.inputTruncated).toBeUndefined();
+		}
+	});
+
 	it("reports a pending tool before it completes and pairs the final result by call id", async () => {
 		let finish: (() => void) | undefined;
 		sdk.prompt.mockImplementation(async () => {

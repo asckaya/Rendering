@@ -3,7 +3,7 @@
 name: mobile-app
 title: 移动端页面
 description: 手机端单页或 App 核心界面，底部标签栏、卡片列表、首屏即操作。
-triggers: [手机, 移动端, App, 小程序, 手机端, 掌上, mobile]
+triggers: [手机端, 移动端页面, 移动端首页, 移动应用, 移动版页面, 小程序, 手机 App, App 首页, mobile app, 掌上应用]
 mode: prototype
 craft: [state-coverage, accessibility-baseline, touch-targets]
 ---

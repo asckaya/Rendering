@@ -1,3 +1,4 @@
+import type { DesignSystem } from "../../core/design/design-system.ts";
 import { type Check, check, type Finding } from "../../core/run/checks.ts";
 import type { PageState } from "./state.ts";
 
@@ -19,13 +20,63 @@ export interface CheckOwners {
 export function pageChecks(
 	owners: CheckOwners,
 	fileBased = false,
+	designSystem?: DesignSystem | (() => DesignSystem | undefined),
 ): readonly Check<PageState>[] {
 	const designerRole = owners.designer;
 	const brandRole = owners.ui ?? designerRole;
 	const requiredExperts = [owners.ux, owners.ui, owners.designer].filter(
 		(id): id is string => id !== undefined,
 	);
+	const designSystemOf = () =>
+		typeof designSystem === "function" ? designSystem() : designSystem;
 	return [
+		...(designSystem === undefined
+			? []
+			: [
+					check<PageState>(
+						"component-library",
+						"复用了设计系统组件库",
+						({ html }) => {
+							const required = designSystemOf()?.requiredComponents ?? [];
+							if (required.length === 0) return [];
+							const missing = required.filter((component) => {
+								if (!html.includes(component.markup)) return true;
+								if (!html.includes(component.style)) return true;
+								return (
+									component.script !== undefined &&
+									!html.includes(component.script)
+								);
+							});
+							if (missing.length === 0) {
+								return [
+									{
+										check: "复用了设计系统组件库",
+										level: "pass",
+										message: `${required.length} 个必需组件均已复用`,
+									},
+								];
+							}
+							return [
+								{
+									check: "复用了设计系统组件库",
+									level: "fail",
+									owner: designerRole,
+									message: `缺少 ${missing.length} 个设计系统组件`,
+									evidence: missing
+										.map((component) =>
+											[
+												`${component.label}：需包含 ${component.markup}、${component.style}`,
+												...(component.script === undefined
+													? []
+													: [`、${component.script}`]),
+											].join(""),
+										)
+										.join("；"),
+								},
+							];
+						},
+					),
+				]),
 		check<PageState>("token-source", "颜色来自 token", ({ html }) => {
 			const stripped = html.replace(
 				/--color-[a-z0-9-]+\s*:\s*#[0-9a-f]{3,8}\s*(?:;|(?=\}))/giu,

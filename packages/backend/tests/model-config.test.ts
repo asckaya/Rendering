@@ -49,6 +49,29 @@ describe("model configuration", () => {
 		expect(registry.providers.test.models[0].input).toEqual(["text"]);
 	});
 
+	it("materializes model compat overrides", async () => {
+		const dir = await root();
+		materializeModels(
+			[
+				{
+					alias: "qwen",
+					provider: "test",
+					baseUrl: "http://localhost",
+					api: "openai-completions",
+					modelId: "qwen",
+					compat: { thinkingFormat: "qwen-chat-template" },
+				},
+			],
+			dir,
+		);
+		const registry = JSON.parse(
+			await readFile(join(dir, "models.json"), "utf8"),
+		);
+		expect(registry.providers.test.models[0].compat).toEqual({
+			thinkingFormat: "qwen-chat-template",
+		});
+	});
+
 	it("keeps the design-provider token when settings save the same provider", async () => {
 		const dir = await root();
 		await writeFile(

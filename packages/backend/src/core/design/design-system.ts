@@ -9,6 +9,14 @@ import { isMissingPath } from "../../utils/errors.ts";
  * The most valuable idea borrowed from OpenDesign: **a design system is data, not constants in code**,
  * so rebranding swaps a directory and never the implementation.
  */
+export interface RequiredComponent {
+	readonly id: string;
+	readonly label: string;
+	readonly markup: string;
+	readonly style: string;
+	readonly script?: string;
+}
+
 export interface DesignSystem {
 	readonly id: string;
 	readonly name: string;
@@ -22,8 +30,8 @@ export interface DesignSystem {
 		readonly content: string;
 	}[];
 	/**
-	 * Files the agent may read on demand. Only the path and one-line purpose enter the prompt;
-	 * their contents stay on disk so a large component or page reference cannot crowd out the task.
+	 * Files the agent may read on demand. Paths and one-line purposes enter the prompt; entries
+	 * marked `injectFor` also carry their full contents for those audiences.
 	 */
 	readonly catalog?: readonly {
 		readonly path: string;
@@ -32,7 +40,15 @@ export interface DesignSystem {
 		readonly usage?: string;
 		/** Expert ids allowed to see this file. Omitted means every expert. */
 		readonly audience?: readonly string[];
+		/** Audiences that receive the full file contents inline in their prompt. */
+		readonly injectFor?: readonly string[];
+		/** Audiences required to read the file before implementation. */
+		readonly requiredFor?: readonly string[];
+		/** File contents loaded for `injectFor` audiences. */
+		readonly content?: string;
 	}[];
+	/** Component-library markers the delivered page must contain. */
+	readonly requiredComponents?: readonly RequiredComponent[];
 }
 
 /** An entry in the design-system picker. */
@@ -48,7 +64,10 @@ interface ReferenceManifest {
 		readonly summary: string;
 		readonly usage?: string;
 		readonly audience?: readonly string[];
+		readonly injectFor?: readonly string[];
+		readonly requiredFor?: readonly string[];
 	}[];
+	readonly requiredComponents?: readonly RequiredComponent[];
 }
 
 export async function loadDesignSystem(
@@ -99,10 +118,18 @@ export async function loadDesignSystem(
 		);
 		if (content !== undefined) references.push({ path, content });
 	}
+	const catalog = [];
 	for (const entry of manifest?.catalog ?? []) {
-		await access(join(dir, entry.path)).catch(() => {
+		const path = join(dir, entry.path);
+		await access(path).catch(() => {
 			throw new Error(`设计系统「${id}」的 catalog 文件不存在：${entry.path}`);
 		});
+		if (entry.injectFor === undefined || entry.injectFor.length === 0) {
+			catalog.push(entry);
+			continue;
+		}
+		const content = await readFile(path, "utf8");
+		catalog.push({ ...entry, content });
 	}
 	return {
 		id,
@@ -111,7 +138,10 @@ export async function loadDesignSystem(
 		tokens,
 		dir,
 		references,
-		...(manifest?.catalog === undefined ? {} : { catalog: manifest.catalog }),
+		...(manifest?.catalog === undefined ? {} : { catalog }),
+		...(manifest?.requiredComponents === undefined
+			? {}
+			: { requiredComponents: manifest.requiredComponents }),
 	};
 }
 
@@ -151,6 +181,11 @@ export function designSystemContext(
 						...granted.map((entry) =>
 							[
 								`- ${join(system.dir, entry.path)} — ${entry.summary}`,
+								...(entry.injectFor?.includes(audience)
+									? ["  处理：下文已全文注入，按其中的结构、约束和用法实现。"]
+									: entry.requiredFor?.includes(audience)
+										? ["  处理：实现前必须先用 read 读取，不得跳过。"]
+										: []),
 								...(entry.usage === undefined
 									? []
 									: [`  读取方式：${entry.usage}`]),
@@ -158,6 +193,51 @@ export function designSystemContext(
 						),
 					].join("\n\n"),
 				]),
+		...granted.flatMap((entry) =>
+			entry.injectFor?.includes(audience) && entry.content !== undefined
+				? [
+						[
+							`## 已注入资料：${join(system.dir, entry.path)}`,
+							entry.content,
+						].join("\n\n"),
+					]
+				: [],
+		),
+	].join("\n\n");
+}
+
+/**
+ * Top-level implementation prerequisite for audiences that own component reuse.
+ * Injected files live in the design-system context; read-required files stay on disk.
+ */
+export function designSystemImplementationContext(
+	system: DesignSystem,
+	audience: string,
+): string | undefined {
+	const required = (system.catalog ?? []).filter(
+		(entry) =>
+			entry.injectFor?.includes(audience) ||
+			entry.requiredFor?.includes(audience),
+	);
+	if (required.length === 0) return undefined;
+	const lines = required.map((entry) =>
+		[
+			`- ${join(system.dir, entry.path)} — ${entry.summary}`,
+			...(entry.injectFor?.includes(audience)
+				? [
+						"  处理：全文已注入下方设计系统资料，必须按其中的结构、约束和用法实现。",
+					]
+				: [
+						"  处理：写页面代码前必须先用 read 读取；大文件可按需分段读取，但不得跳过。",
+					]),
+			...(entry.usage === undefined ? [] : [`  要求：${entry.usage}`]),
+		].join("\n"),
+	);
+	return [
+		"# 实现前必须使用设计系统组件库",
+		"以下资料是本任务的实现输入，不是可选参考。写页面代码之前必须先读或使用；组件库有匹配组件时必须复用其 markup、样式与行为，不得另写同名交互，也不得用自建样式代替组件库样式。",
+		...lines,
+		"交付后平台会检查组件库结构标记、样式规则和初始化逻辑；缺失会被判为失败并进入返工。",
 	].join("\n\n");
 }
 

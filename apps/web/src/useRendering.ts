@@ -451,7 +451,13 @@ export function useRendering() {
             record: {
               ...view.record,
               status,
-              ...(event.type === 'run:done' ? { durationMs: event.ms, endedAt: Date.now() } : {}),
+              ...(event.type === 'run:done'
+                ? {
+                    durationMs: event.ms,
+                    endedAt: Date.now(),
+                    ...(event.usage === undefined ? {} : { usage: event.usage }),
+                  }
+                : {}),
               ...(event.type === 'run:fail' ? { error: event.error } : {}),
             },
             events: [...view.events, event],

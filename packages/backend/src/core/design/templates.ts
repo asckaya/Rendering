@@ -74,7 +74,9 @@ export function pickTemplate(
 				text.includes(trigger.toLowerCase()),
 			).length,
 		}))
-		.sort((a, b) => b.score - a.score);
+		.sort(
+			(a, b) => b.score - a.score || a.template.id.localeCompare(b.template.id),
+		);
 
 	const best = scored[0];
 	if (best !== undefined && best.score > 0) return best.template;

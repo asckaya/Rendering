@@ -7,6 +7,7 @@ import type { ExpertConfig } from "../../core/config/expert-config.ts";
 import {
 	type DesignSystem,
 	designSystemContext,
+	designSystemImplementationContext,
 } from "../../core/design/design-system.ts";
 import {
 	describeTools,
@@ -23,7 +24,7 @@ const HANDOFF_GUIDANCE: Readonly<Record<string, string>> = {
 	ux: "用文字线框或区域表表达主任务、各区块关系、控件与窄屏取舍。引用已有资料，保留已确认功能。交接完成后结束本阶段，不编写实现代码。",
 	ui: "沿用 UX 决策，集中交接视觉重点、资产引用、组件状态和桌面手机的验收要点。检索限于本轮提供的素材和参考，不重复抄录完整结构或规范。",
 	implement:
-		"按已确认需求与设计交接实现。已确认的品牌条款和项目组件规范优先于通用审美建议。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
+		"按已确认需求与设计交接实现。写页面前先读本轮注入/指定的设计系统与组件库资料；有匹配组件时必须复用其 markup、样式和行为（单文件交付按组件库说明内联样式与初始化脚本），不得另写同名交互或自建替代样式。已确认的品牌条款和项目组件规范优先于通用审美建议。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
 	review:
 		"先读取存在的自动检查结果，补充需求覆盖与设计判断；只报告最重要的三到五项，标明严重程度、证据、负责人和验收方式，不重复实现专家已验证且没有变化的检查，不修改页面。",
 	refine:
@@ -135,10 +136,10 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 	): AgentRequest {
 		const configured = step(stepId);
 		const role = configured?.role ?? request.role;
-		// The router is a plain call: no expert, no skills, no persona.
-		const member =
-			role === "router" && !experts.has(role) ? undefined : expert(role);
-		const names = stageSkills(stepId, role);
+		// The router is a plain call: no expert, no skills, no tools, no persona.
+		const isRouter = role === "router";
+		const member = isRouter && !experts.has(role) ? undefined : expert(role);
+		const names = isRouter ? [] : stageSkills(stepId, role);
 		// A saved derivative inherits its source's contract even when it is the only selected skill.
 		const contractNames = new Set(names);
 		for (const name of names) {
@@ -158,7 +159,15 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			member && designSystem
 				? designSystemContext(designSystem, member.id)
 				: undefined;
+		const implementationContext =
+			member && designSystem
+				? designSystemImplementationContext(designSystem, member.id)
+				: undefined;
 		const sections = [
+			...(implementationContext === undefined ? [] : [implementationContext]),
+			...(brandContext && !request.prompt.includes(brandContext)
+				? [brandContext]
+				: []),
 			...(options.contracts
 				? [skillContractContext(options.contracts, [...contractNames])]
 				: []),
@@ -179,10 +188,6 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 			...(member?.designTools?.length
 				? [describeTools(member.designTools)]
 				: []),
-			// Implementation prompts already contain this exact block; repair calls may not.
-			...(brandContext && !request.prompt.includes(brandContext)
-				? [brandContext]
-				: []),
 			...(requirements ? [requirements] : []),
 			...(member && HANDOFF_GUIDANCE[stepId]
 				? ["# 执行与交接约定", HANDOFF_GUIDANCE[stepId] ?? ""]
@@ -194,10 +199,14 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		];
 		const model = configured?.model ?? member?.model ?? request.model;
 		const thinkingLevel = member?.thinkingLevel ?? request.thinkingLevel;
-		const tools = request.readOnly
-			? ["read"]
-			: (configured?.tools ?? member?.tools ?? request.tools);
-		const mcp = configured?.mcp ?? member?.mcp ?? request.mcp ?? [];
+		const tools = isRouter
+			? []
+			: request.readOnly
+				? ["read"]
+				: (configured?.tools ?? member?.tools ?? request.tools);
+		const mcp = isRouter
+			? []
+			: (configured?.mcp ?? member?.mcp ?? request.mcp ?? []);
 		return {
 			...request,
 			role,
@@ -205,7 +214,11 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 				.filter((section) => section.length > 0)
 				.join("\n\n---\n\n"),
 			skills: names,
-			designTools: request.readOnly ? [] : (member?.designTools ?? []),
+			designTools: isRouter
+				? []
+				: request.readOnly
+					? []
+					: (member?.designTools ?? []),
 			...(options.designProvider?.baseUrl
 				? {
 						designToolBaseUrls: {
@@ -213,7 +226,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 						},
 					}
 				: {}),
-			mcp: request.readOnly ? [] : mcp,
+			mcp: isRouter || request.readOnly ? [] : mcp,
 			...(model === undefined ? {} : { model }),
 			...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 			...(tools === undefined ? {} : { tools }),
@@ -304,7 +317,9 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 					};
 					prepared.prompt = `当前任务工作目录（所有相对路径均基于此目录）：${prepared.cwd}\n需求文件：${prepared.cwd}/brief.md；设计文件：${prepared.cwd}/design/ux.md、${prepared.cwd}/design/ui.md（仅在对应阶段已产出时存在）。文件缺失请报告，不要从服务器根目录搜索任务文件。\n\n${prepared.prompt}`;
 					for await (const event of runtime.run(prepared)) {
-						if (event.type === "tool")
+						if (event.type === "thinking")
+							publish({ type: "agent:thinking", text: event.text });
+						else if (event.type === "tool")
 							publish({
 								type: "agent:tool",
 								name: event.name,
@@ -318,14 +333,36 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 									: { durationMs: event.durationMs }),
 								...(event.target === undefined ? {} : { target: event.target }),
 								...(event.ok === undefined ? {} : { ok: event.ok }),
+								...(event.input === undefined ? {} : { input: event.input }),
+								...(event.output === undefined ? {} : { output: event.output }),
+								...(event.inputTruncated === true
+									? { inputTruncated: true }
+									: {}),
+								...(event.outputTruncated === true
+									? { outputTruncated: true }
+									: {}),
 							});
 						else if (event.type === "turn")
 							publish({
 								type: "agent:turn",
 								stopReason: event.stopReason,
+								...(event.model === undefined ? {} : { model: event.model }),
+								...(event.provider === undefined
+									? {}
+									: { provider: event.provider }),
+								...(event.thinking === undefined
+									? {}
+									: { thinking: event.thinking }),
+								...(event.text === undefined ? {} : { text: event.text }),
 								input: event.input,
 								output: event.output,
 								cacheRead: event.cacheRead,
+								cacheWrite: event.cacheWrite,
+								cacheWrite1h: event.cacheWrite1h,
+								reasoning: event.reasoning,
+								imageOutput: event.imageOutput,
+								totalTokens: event.totalTokens,
+								...(event.cost === undefined ? {} : { cost: event.cost }),
 							});
 						yield event;
 					}

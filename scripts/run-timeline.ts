@@ -68,6 +68,9 @@ const steps = new Map<
     input: number;
     output: number;
     cached: number;
+    cacheWrite: number;
+    reasoning: number;
+    total: number;
     toolMs: number;
     tools: number;
   }
@@ -82,6 +85,9 @@ for (const row of events) {
     input: 0,
     output: 0,
     cached: 0,
+    cacheWrite: 0,
+    reasoning: 0,
+    total: 0,
     toolMs: 0,
     tools: 0,
   };
@@ -90,10 +96,17 @@ for (const row of events) {
     state.title = row.payload.title;
   if (row.type === 'step:done' && typeof row.payload.ms === 'number') state.ms += row.payload.ms;
   if (row.type === 'agent:turn') {
+    const input = number(row.payload.input);
+    const output = number(row.payload.output);
+    const cached = number(row.payload.cacheRead);
+    const cacheWrite = number(row.payload.cacheWrite);
     state.turns += 1;
-    state.input += number(row.payload.input);
-    state.output += number(row.payload.output);
-    state.cached += number(row.payload.cacheRead);
+    state.input += input;
+    state.output += output;
+    state.cached += cached;
+    state.cacheWrite += cacheWrite;
+    state.reasoning += number(row.payload.reasoning);
+    state.total += number(row.payload.totalTokens);
   }
   if (row.type === 'agent:tool' && row.payload.phase === 'completed') {
     state.tools += 1;
@@ -113,12 +126,27 @@ console.log(
   `${id}  ${String(run.project)}  ${String(run.status)}  ${seconds(number(run.duration_ms))}`,
 );
 console.log(
-  `${'步骤'.padEnd(16)} ${'耗时'.padStart(8)} ${'占比'.padStart(5)} ${'轮次'.padStart(4)} ${'输入'.padStart(8)} ${'输出'.padStart(7)} ${'缓存'.padStart(8)} ${'工具'.padStart(8)}`,
+  `${'步骤'.padEnd(16)} ${'耗时'.padStart(8)} ${'占比'.padStart(5)} ${'轮次'.padStart(4)} ${'输入'.padStart(8)} ${'输出'.padStart(7)} ${'缓存读'.padStart(9)} ${'缓存写'.padStart(8)} ${'推理'.padStart(8)} ${'总计'.padStart(10)} ${'工具'.padStart(8)}`,
 );
 for (const step of steps.values())
   console.log(
-    `${step.title.padEnd(16)} ${seconds(step.ms).padStart(8)} ${share(step.ms).padStart(5)} ${String(step.turns).padStart(4)} ${String(step.input).padStart(8)} ${String(step.output).padStart(7)} ${String(step.cached).padStart(8)} ${seconds(step.toolMs).padStart(8)}`,
+    `${step.title.padEnd(16)} ${seconds(step.ms).padStart(8)} ${share(step.ms).padStart(5)} ${String(step.turns).padStart(4)} ${String(step.input).padStart(8)} ${String(step.output).padStart(7)} ${String(step.cached).padStart(9)} ${String(step.cacheWrite).padStart(8)} ${String(step.reasoning).padStart(8)} ${String(step.total).padStart(10)} ${seconds(step.toolMs).padStart(8)}`,
   );
+const totals = [...steps.values()].reduce(
+  (sum, step) => ({
+    turns: sum.turns + step.turns,
+    input: sum.input + step.input,
+    output: sum.output + step.output,
+    cached: sum.cached + step.cached,
+    cacheWrite: sum.cacheWrite + step.cacheWrite,
+    reasoning: sum.reasoning + step.reasoning,
+    total: sum.total + step.total,
+  }),
+  { turns: 0, input: 0, output: 0, cached: 0, cacheWrite: 0, reasoning: 0, total: 0 },
+);
+console.log(
+  `${'合计'.padEnd(16)} ${''.padStart(8)} ${''.padStart(5)} ${String(totals.turns).padStart(4)} ${String(totals.input).padStart(8)} ${String(totals.output).padStart(7)} ${String(totals.cached).padStart(9)} ${String(totals.cacheWrite).padStart(8)} ${String(totals.reasoning).padStart(8)} ${String(totals.total).padStart(10)}`,
+);
 
 console.log('');
 for (const [phase, ids] of PHASES) {

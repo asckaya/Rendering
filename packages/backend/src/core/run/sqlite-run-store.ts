@@ -10,6 +10,7 @@ import type {
 	RunSummary,
 	StoredEvent,
 } from "./run-store.ts";
+import type { TokenUsage } from "./usage.ts";
 
 /**
  * Rows are validated rather than asserted: `node:sqlite` hands back plain records, and a schema
@@ -41,8 +42,51 @@ const runRow = z.object({
 	owner: z.string().nullable(),
 	lease_until: z.number().nullable(),
 	cancel_requested: z.number(),
+	usage_calls: z.number().nullable(),
+	usage_input_tokens: z.number().nullable(),
+	usage_output_tokens: z.number().nullable(),
+	usage_cache_read_tokens: z.number().nullable(),
+	usage_cache_write_tokens: z.number().nullable(),
+	usage_cache_write_1h_tokens: z.number().nullable(),
+	usage_reasoning_tokens: z.number().nullable(),
+	usage_image_output_tokens: z.number().nullable(),
+	usage_total_tokens: z.number().nullable(),
+	usage_cost_input: z.number().nullable(),
+	usage_cost_output: z.number().nullable(),
+	usage_cost_cache_read: z.number().nullable(),
+	usage_cost_cache_write: z.number().nullable(),
+	usage_cost_total: z.number().nullable(),
+	usage_cost_provider_reported: z.number().nullable(),
 });
 type RunRow = z.infer<typeof runRow>;
+
+/** Every RunRecord query joins the roll-up aliases the row schema expects. */
+const RUN_SELECT = `
+	SELECT r.*,
+		u.calls AS usage_calls,
+		u.input_tokens AS usage_input_tokens,
+		u.output_tokens AS usage_output_tokens,
+		u.cache_read_tokens AS usage_cache_read_tokens,
+		u.cache_write_tokens AS usage_cache_write_tokens,
+		u.cache_write_1h_tokens AS usage_cache_write_1h_tokens,
+		u.reasoning_tokens AS usage_reasoning_tokens,
+		u.image_output_tokens AS usage_image_output_tokens,
+		u.total_tokens AS usage_total_tokens,
+		u.cost_input AS usage_cost_input,
+		u.cost_output AS usage_cost_output,
+		u.cost_cache_read AS usage_cost_cache_read,
+		u.cost_cache_write AS usage_cost_cache_write,
+		u.cost_total AS usage_cost_total,
+		u.cost_provider_reported AS usage_cost_provider_reported
+	FROM runs r LEFT JOIN run_usage u ON u.run_id = r.id
+`;
+
+interface CallMeta {
+	readonly step: string;
+	readonly stopReason: string;
+	readonly provider?: string;
+	readonly model?: string;
+}
 
 const artifactRow = z.object({
 	name: z.string(),
@@ -118,14 +162,130 @@ export class SqliteRunStore implements RunStore {
 	appendEvent(runId: string, event: RenderingEvent): number {
 		// Sequence is allocated by the database, never by a process cache: two workers can append
 		// to one run (recovery, cross-worker answers) and must not mint the same position.
-		const row = z.object({ seq: z.number() }).parse(
-			this.#sql(
-				`INSERT INTO events (run_id, seq, at, type, payload)
+		const at = Date.now();
+		const insert = () =>
+			z.object({ seq: z.number() }).parse(
+				this.#sql(
+					`INSERT INTO events (run_id, seq, at, type, payload)
 						 VALUES (?, (SELECT COALESCE(MAX(seq), -1) + 1 FROM events WHERE run_id = ?), ?, ?, ?)
 						 RETURNING seq`,
-			).get(runId, runId, Date.now(), event.type, JSON.stringify(event)),
+				).get(runId, runId, at, event.type, JSON.stringify(event)),
+			);
+		if (event.type !== "agent:turn") return insert().seq;
+		// The event and its token records commit together: a recorded call never exists
+		// without its event, and the run roll-up never drifts from the event log.
+		this.#db.exec("BEGIN IMMEDIATE");
+		try {
+			const { seq } = insert();
+			this.#storeCall(
+				runId,
+				seq,
+				at,
+				{
+					step: event.step,
+					stopReason: event.stopReason,
+					...(event.model === undefined ? {} : { model: event.model }),
+					...(event.provider === undefined ? {} : { provider: event.provider }),
+				},
+				event,
+			);
+			this.#db.exec("COMMIT");
+			return seq;
+		} catch (error) {
+			this.#db.exec("ROLLBACK");
+			throw error;
+		}
+	}
+
+	#storeCall(
+		runId: string,
+		seq: number,
+		at: number,
+		meta: CallMeta,
+		usage: TokenUsage,
+	): void {
+		this.#sql(
+			`INSERT OR REPLACE INTO model_calls (
+				run_id, seq, at, step, provider, model, stop_reason,
+				input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+				cache_write_1h_tokens, reasoning_tokens, image_output_tokens, total_tokens,
+				cost_input, cost_output, cost_cache_read, cost_cache_write, cost_total,
+				cost_provider_reported
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		).run(
+			runId,
+			seq,
+			at,
+			meta.step,
+			meta.provider ?? null,
+			meta.model ?? null,
+			meta.stopReason,
+			usage.input,
+			usage.output,
+			usage.cacheRead,
+			usage.cacheWrite,
+			usage.cacheWrite1h,
+			usage.reasoning,
+			usage.imageOutput,
+			usage.totalTokens,
+			usage.cost?.input ?? null,
+			usage.cost?.output ?? null,
+			usage.cost?.cacheRead ?? null,
+			usage.cost?.cacheWrite ?? null,
+			usage.cost?.total ?? null,
+			usage.cost === undefined ? null : usage.cost.providerReported ? 1 : 0,
 		);
-		return row.seq;
+		const costInput = usage.cost?.input ?? null;
+		const costOutput = usage.cost?.output ?? null;
+		const costCacheRead = usage.cost?.cacheRead ?? null;
+		const costCacheWrite = usage.cost?.cacheWrite ?? null;
+		const costTotal = usage.cost?.total ?? null;
+		const costProvider =
+			usage.cost === undefined ? null : usage.cost.providerReported ? 1 : 0;
+		this.#sql(
+			`INSERT INTO run_usage (
+				run_id, calls, input_tokens, output_tokens, cache_read_tokens,
+				cache_write_tokens, cache_write_1h_tokens, reasoning_tokens,
+				image_output_tokens, total_tokens, cost_input, cost_output,
+				cost_cache_read, cost_cache_write, cost_total, cost_provider_reported
+			) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(run_id) DO UPDATE SET
+				calls = calls + 1,
+				input_tokens = input_tokens + excluded.input_tokens,
+				output_tokens = output_tokens + excluded.output_tokens,
+				cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,
+				cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens,
+				cache_write_1h_tokens = cache_write_1h_tokens + excluded.cache_write_1h_tokens,
+				reasoning_tokens = reasoning_tokens + excluded.reasoning_tokens,
+				image_output_tokens = image_output_tokens + excluded.image_output_tokens,
+				total_tokens = total_tokens + excluded.total_tokens,
+				cost_input = CASE WHEN cost_input IS NULL OR excluded.cost_input IS NULL THEN NULL ELSE cost_input + excluded.cost_input END,
+				cost_output = CASE WHEN cost_output IS NULL OR excluded.cost_output IS NULL THEN NULL ELSE cost_output + excluded.cost_output END,
+				cost_cache_read = CASE WHEN cost_cache_read IS NULL OR excluded.cost_cache_read IS NULL THEN NULL ELSE cost_cache_read + excluded.cost_cache_read END,
+				cost_cache_write = CASE WHEN cost_cache_write IS NULL OR excluded.cost_cache_write IS NULL THEN NULL ELSE cost_cache_write + excluded.cost_cache_write END,
+				cost_total = CASE WHEN cost_total IS NULL OR excluded.cost_total IS NULL THEN NULL ELSE cost_total + excluded.cost_total END,
+				cost_provider_reported = CASE
+					WHEN cost_total IS NULL OR excluded.cost_total IS NULL THEN NULL
+					WHEN cost_provider_reported = 1 AND excluded.cost_provider_reported = 1 THEN 1
+					ELSE 0
+				END`,
+		).run(
+			runId,
+			usage.input,
+			usage.output,
+			usage.cacheRead,
+			usage.cacheWrite,
+			usage.cacheWrite1h,
+			usage.reasoning,
+			usage.imageOutput,
+			usage.totalTokens,
+			costInput,
+			costOutput,
+			costCacheRead,
+			costCacheWrite,
+			costTotal,
+			costProvider,
+		);
 	}
 
 	addArtifacts(runId: string, artifacts: readonly ArtifactRecord[]): void {
@@ -202,26 +362,26 @@ export class SqliteRunStore implements RunStore {
 		const clauses: string[] = [];
 		const values: (string | number)[] = [];
 		if (filter.project !== undefined) {
-			clauses.push("project = ?");
+			clauses.push("r.project = ?");
 			values.push(filter.project);
 		}
 		if (filter.userId !== undefined) {
-			clauses.push("user_id = ?");
+			clauses.push("r.user_id = ?");
 			values.push(filter.userId);
 		}
 		const where = clauses.length === 0 ? "" : `WHERE ${clauses.join(" AND ")}`;
 		const rows = this.#sql(
-			`SELECT * FROM runs ${where} ORDER BY started_at DESC LIMIT ?`,
+			`${RUN_SELECT} ${where} ORDER BY r.started_at DESC LIMIT ?`,
 		).all(...values, limit);
 		return runRow.array().parse(rows).map(toRecord);
 	}
 
 	recoverable(owner: string, limit: number): readonly RunRecord[] {
 		const rows = this.#sql(
-			`SELECT * FROM runs
-         WHERE status IN ('queued', 'running', 'paused')
-           AND (owner = ? OR (owner IS NULL AND status = 'paused'))
-         ORDER BY started_at DESC LIMIT ?`,
+			`${RUN_SELECT}
+         WHERE r.status IN ('queued', 'running', 'paused')
+           AND (r.owner = ? OR (r.owner IS NULL AND r.status = 'paused'))
+         ORDER BY r.started_at DESC LIMIT ?`,
 		).all(owner, limit);
 		return runRow.array().parse(rows).map(toRecord);
 	}
@@ -357,7 +517,7 @@ export class SqliteRunStore implements RunStore {
 	get(id: string): RunRecord | undefined {
 		const row = runRow
 			.optional()
-			.parse(this.#sql("SELECT * FROM runs WHERE id = ?").get(id));
+			.parse(this.#sql(`${RUN_SELECT} WHERE r.id = ?`).get(id));
 		return row ? toRecord(row) : undefined;
 	}
 
@@ -627,6 +787,32 @@ function toRecord(row: RunRow): RunRecord {
 					warn: row.warn_count ?? 0,
 					fail: row.fail_count ?? 0,
 				};
+	const usage =
+		row.usage_calls === null
+			? undefined
+			: {
+					calls: row.usage_calls,
+					input: row.usage_input_tokens ?? 0,
+					output: row.usage_output_tokens ?? 0,
+					cacheRead: row.usage_cache_read_tokens ?? 0,
+					cacheWrite: row.usage_cache_write_tokens ?? 0,
+					cacheWrite1h: row.usage_cache_write_1h_tokens ?? 0,
+					reasoning: row.usage_reasoning_tokens ?? 0,
+					imageOutput: row.usage_image_output_tokens ?? 0,
+					totalTokens: row.usage_total_tokens ?? 0,
+					...(row.usage_cost_total === null
+						? {}
+						: {
+								cost: {
+									input: row.usage_cost_input ?? 0,
+									output: row.usage_cost_output ?? 0,
+									cacheRead: row.usage_cost_cache_read ?? 0,
+									cacheWrite: row.usage_cost_cache_write ?? 0,
+									total: row.usage_cost_total,
+									providerReported: row.usage_cost_provider_reported === 1,
+								},
+							}),
+				};
 
 	return {
 		id: row.id,
@@ -640,5 +826,6 @@ function toRecord(row: RunRow): RunRecord {
 		durationMs: row.duration_ms,
 		error: row.error,
 		summary,
+		...(usage === undefined ? {} : { usage }),
 	};
 }

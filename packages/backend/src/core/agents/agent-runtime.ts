@@ -6,6 +6,7 @@
  */
 
 import type { Ask } from "../run/questions.ts";
+import type { TokenUsage } from "../run/usage.ts";
 
 export interface AgentRequest {
 	/** Role label, used for orchestration, logs and prompt assembly only — never for routing. */
@@ -38,6 +39,8 @@ export interface AgentRequest {
 
 export type AgentEvent =
 	| { readonly type: "delta"; readonly text: string }
+	/** Streaming reasoning text, emitted while the model is still thinking. */
+	| { readonly type: "thinking"; readonly text: string }
 	| {
 			readonly type: "tool";
 			readonly name: string;
@@ -49,18 +52,26 @@ export type AgentEvent =
 			readonly target?: string;
 			/** False when the tool itself failed; the agent usually reacts in its next message. */
 			readonly ok?: boolean;
+			/** Tool arguments as readable text, capped before leaving the runtime. */
+			readonly input?: string;
+			/** Tool result as readable text, capped before leaving the runtime. */
+			readonly output?: string;
+			readonly inputTruncated?: boolean;
+			readonly outputTruncated?: boolean;
 	  }
 	/**
 	 * One finished model call. `stopReason` is the provider's own verdict: `length` means the
-	 * output budget ran out, which is how a turn ends without text or tool calls.
+	 * output budget ran out, which is how a turn ends without text or tool calls. Every
+	 * common token counter from the provider is carried on the event itself.
 	 */
-	| {
+	| ({
 			readonly type: "turn";
 			readonly stopReason: string;
-			readonly input: number;
-			readonly output: number;
-			readonly cacheRead: number;
-	  }
+			readonly model?: string;
+			readonly provider?: string;
+			readonly thinking?: string;
+			readonly text?: string;
+	  } & TokenUsage)
 	| { readonly type: "end"; readonly text: string };
 
 export interface AgentRuntime {

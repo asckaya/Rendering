@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { AgentRuntime } from "../src/core/agents/agent-runtime.ts";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import type { RuleLayer } from "../src/core/config/rule-resolver.ts";
+import { loadDesignSystem } from "../src/core/design/design-system.ts";
 import * as browserChecks from "../src/core/infra/browser-checks.ts";
 import { writeArtifacts } from "../src/core/run/artifacts.ts";
 import { OutputBudgetError } from "../src/core/run/errors.ts";
@@ -403,6 +404,32 @@ describe("pageWorkflow", () => {
 		expect(events.at(-1)?.type).toBe("step:done");
 		expect(events.some((event) => event.type === "run:done")).toBe(false);
 	});
+});
+
+it("fails a static page that does not reuse required design-system components", async () => {
+	const system = await loadDesignSystem(
+		join(ROOT, "config/design-systems"),
+		"eastern",
+	);
+	const check = pageChecks({ designer: "dev" }, false, system).find(
+		(item) => item.id === "component-library",
+	);
+	if (!check) throw new Error("Missing component-library check");
+
+	const state = initialPageState();
+	state.html = "<html><body><h1>自定义页面</h1></body></html>";
+	const failed = await check.run(state);
+	expect(failed[0]?.level).toBe("fail");
+	expect(failed[0]?.owner).toBe("dev");
+	expect(failed[0]?.evidence).toContain("search-panel");
+
+	state.html = [
+		"<style>.cw-search{} .cw-quick{} .cw-notice{} .cw-media-card{}</style>",
+		'<div data-component="search-panel" data-component="quick-links" data-component="service-notice" data-component="media-card"></div>',
+		"<script>setupSearch(); setupNotice();</script>",
+	].join("");
+	const passed = await check.run(state);
+	expect(passed[0]?.level).toBe("pass");
 });
 
 it("accepts numbered CSS color tokens while still detecting literal component colors", async () => {

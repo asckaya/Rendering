@@ -108,6 +108,7 @@ export function pageWorkflow(
 			...(enabled("ui") ? { ui: agents.ui } : {}),
 		},
 		target.id !== "static-html",
+		options.designSystem === undefined ? undefined : () => designSystemCache,
 	).filter((check) => target.checks.includes(check.id));
 	const orderOf = (id: string) => order.get(id) ?? 0;
 	const wants = (state: PageState, stage: Stage) =>

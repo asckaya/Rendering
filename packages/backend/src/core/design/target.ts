@@ -33,6 +33,7 @@ export const TARGETS: readonly Target[] = [
 			"structure",
 			"viewport",
 			"page-content",
+			"component-library",
 			"expert-contract",
 			"workspace-build",
 			"experts",

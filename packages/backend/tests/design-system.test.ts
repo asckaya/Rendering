@@ -44,7 +44,7 @@ describe("design-system package", () => {
 		expect(system?.tokens.color?.["brand-primary"]).toBe("#0b318f");
 	});
 
-	it("keeps the component index on disk and lists it for on-demand reading", async () => {
+	it("injects the component index and required demos for the implementer", async () => {
 		const system = await loadDesignSystem(
 			join(ROOT, "config/design-systems"),
 			"eastern",
@@ -55,18 +55,39 @@ describe("design-system package", () => {
 		]);
 		expect(system?.catalog?.map((entry) => entry.path)).toEqual([
 			"components/index.json",
+			"components/README.md",
+			"components/VISUAL.md",
 			"components/tokens.json",
+			"components/ui.css",
+			"components/ui.js",
 			"references/official-home/README.md",
 			"components/catalog.json",
+			"components/search-panel.html",
+			"components/10-quick-links.html",
+			"components/11-service-notice.html",
+			"components/12-media-card.html",
+		]);
+		expect(system?.requiredComponents?.map((entry) => entry.id)).toEqual([
+			"search-panel",
+			"quick-links",
+			"service-notice",
+			"media-card",
 		]);
 
 		const context = system ? designSystemContext(system, "page-designer") : "";
-		// A one-line index is allowed; the component contracts must not be pasted into every prompt.
 		expect(context).toContain("可用资料");
 		expect(context).toContain("components/index.json");
 		expect(context).toContain(".ui-demo__stage");
 		expect(context).toContain('"brand-primary": "#0b318f"');
-		expect(context).not.toContain('"anatomy"');
+		expect(context).toContain("已注入资料：");
+		expect(context).toContain('"anatomy"');
+		expect(context).toContain('data-component="search-panel"');
+		expect(context).toContain('data-component="media-card"');
+
+		const ui = system ? designSystemContext(system, "ui") : "";
+		expect(ui).toContain("components/index.json");
+		expect(ui).not.toContain("已注入资料：");
+		expect(ui).not.toContain('"anatomy"');
 	});
 
 	it("only gives a role the catalog files the package opens to it", async () => {
@@ -121,9 +142,17 @@ describe("design-system package", () => {
 			{ role: "page-designer", prompt: "做一个东航首页" },
 			system,
 		);
+		expect(request.prompt.startsWith("# 实现前必须使用设计系统组件库")).toBe(
+			true,
+		);
 		expect(request.prompt).toContain(join(system.dir, "components/index.json"));
+		expect(request.prompt).toContain(join(system.dir, "components/VISUAL.md"));
+		expect(request.prompt).toContain(
+			join(system.dir, "components/search-panel.html"),
+		);
 		expect(request.prompt).toContain(".ui-demo__stage");
-		expect(request.prompt).not.toContain('"anatomy"');
+		expect(request.prompt).toContain('"anatomy"');
+		expect(request.prompt).toContain('data-component="search-panel"');
 	});
 
 	it("hides a brand-scoped skill when another design system is active", async () => {
@@ -327,6 +356,13 @@ describe("design templates", () => {
 		expect(pickTemplate(templates, "做一个航旅首页")?.id).toBe("landing-page");
 		expect(pickTemplate(templates, "做一个管理后台看板")?.id).toBe("dashboard");
 		expect(pickTemplate(templates, "手机端 App 首页")?.id).toBe("mobile-app");
+		expect(pickTemplate(templates, "做一个移动端页面")?.id).toBe("mobile-app");
+		expect(
+			pickTemplate(
+				templates,
+				"做一个响应式官网首页，适配桌面、平板和手机，包含移动端抽屉导航与 APP 下载入口",
+			)?.id,
+		).toBe("landing-page");
 		// Falls back when nothing matches
 		expect(pickTemplate(templates, "随便来个页面")?.id).toBe("landing-page");
 	});

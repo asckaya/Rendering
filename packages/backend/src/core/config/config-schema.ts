@@ -23,6 +23,24 @@ export const designSourceSchema = z.object({
 	path: z.string(),
 });
 
+const modelCompatSchema = z.object({
+	thinkingFormat: z
+		.enum([
+			"ant-ling",
+			"baseten",
+			"chat-template",
+			"deepseek",
+			"openai",
+			"openrouter",
+			"qwen",
+			"qwen-chat-template",
+			"string-thinking",
+			"together",
+			"zai",
+		])
+		.optional(),
+});
+
 const modelSchema = z.object({
 	alias: z.string().min(1),
 	provider: z.string().min(1),
@@ -42,6 +60,7 @@ const modelSchema = z.object({
 		.array(z.enum(["text", "image"]))
 		.min(1)
 		.optional(),
+	compat: modelCompatSchema.optional(),
 });
 
 const skillPolicySchema = z.object({

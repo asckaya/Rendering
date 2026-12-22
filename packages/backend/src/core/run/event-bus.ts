@@ -1,4 +1,5 @@
 import type { ElementFeedback } from "../config/task-options.ts";
+import type { TokenUsage } from "./usage.ts";
 
 /**
  * Orchestration events: one flat stream consumed by the UI, the CLI and logs.
@@ -117,6 +118,13 @@ export type RenderingEvent =
 			readonly attempt?: number;
 			readonly text: string;
 	  }
+	/** Streaming reasoning delta; the final thinking text is persisted on `agent:turn`. */
+	| {
+			readonly type: "agent:thinking";
+			readonly step: string;
+			readonly attempt?: number;
+			readonly text: string;
+	  }
 	| {
 			readonly type: "agent:tool";
 			readonly step: string;
@@ -130,16 +138,21 @@ export type RenderingEvent =
 			readonly target?: string;
 			/** False when the tool call itself failed. */
 			readonly ok?: boolean;
+			readonly input?: string;
+			readonly output?: string;
+			readonly inputTruncated?: boolean;
+			readonly outputTruncated?: boolean;
 	  }
-	/** One finished model call, with the provider's own stop reason and token counts. */
-	| {
+	/** One finished model call, with the provider's own stop reason, thinking and token usage. */
+	| ({
 			readonly type: "agent:turn";
 			readonly step: string;
 			readonly stopReason: string;
-			readonly input: number;
-			readonly output: number;
-			readonly cacheRead: number;
-	  }
+			readonly model?: string;
+			readonly provider?: string;
+			readonly thinking?: string;
+			readonly text?: string;
+	  } & TokenUsage)
 	/** Prompt prefix fingerprint: a changed hash invalidates the cache and drift names the section. */
 	| {
 			readonly type: "prompt:cache";
@@ -152,6 +165,7 @@ export type RenderingEvent =
 			readonly type: "run:done";
 			readonly ms: number;
 			readonly files: readonly string[];
+			readonly usage?: import("./usage.ts").RunUsage;
 	  }
 	| { readonly type: "run:fail"; readonly error: string }
 	| { readonly type: "run:cancelled"; readonly reason: string };
@@ -167,6 +181,11 @@ export type StepEvent =
 			readonly changed: readonly string[];
 	  }
 	| {
+			readonly type: "agent:thinking";
+			readonly attempt?: number;
+			readonly text: string;
+	  }
+	| {
 			readonly type: "agent:tool";
 			readonly name: string;
 			readonly callId?: string;
@@ -175,14 +194,19 @@ export type StepEvent =
 			readonly durationMs?: number;
 			readonly target?: string;
 			readonly ok?: boolean;
+			readonly input?: string;
+			readonly output?: string;
+			readonly inputTruncated?: boolean;
+			readonly outputTruncated?: boolean;
 	  }
-	| {
+	| ({
 			readonly type: "agent:turn";
 			readonly stopReason: string;
-			readonly input: number;
-			readonly output: number;
-			readonly cacheRead: number;
-	  }
+			readonly model?: string;
+			readonly provider?: string;
+			readonly thinking?: string;
+			readonly text?: string;
+	  } & TokenUsage)
 	| {
 			readonly type: "question:asked";
 			readonly formId: string;

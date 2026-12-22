@@ -21,6 +21,21 @@ test('shows a waiting tool before completion and keeps one call after refresh', 
     events: [
       { type: 'step:start', step: 'implement', title: '生成页面' },
       {
+        type: 'agent:turn',
+        step: 'implement',
+        stopReason: 'toolUse',
+        model: 'luban/Qwen3.8-27B',
+        provider: 'llab',
+        input: 100,
+        output: 20,
+        cacheRead: 0,
+        cacheWrite: 0,
+        cacheWrite1h: 0,
+        reasoning: 0,
+        imageOutput: 0,
+        totalTokens: 120,
+      },
+      {
         type: 'agent:tool',
         step: 'implement',
         name: 'bash',
@@ -28,6 +43,7 @@ test('shows a waiting tool before completion and keeps one call after refresh', 
         phase: 'started',
         startedAt: Date.now() - 120000,
         target: 'find . -name brief.md',
+        input: '{"command":"find . -name brief.md"}',
       },
     ],
   };
@@ -75,11 +91,18 @@ test('shows a waiting tool before completion and keeps one call after refresh', 
     durationMs: 120000,
     target: 'find . -name brief.md',
     ok: true,
+    input: '{"command":"find . -name brief.md"}',
+    output: './brief.md',
   });
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.reload();
   await page.getByRole('button', { name: /工具等待状态验证/ }).click();
   await expect(warning).not.toBeVisible();
-  await expect(page.getByText('1 次工具调用', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 轮详情', { exact: true })).toBeVisible();
+  await page.locator('summary').filter({ hasText: '1 轮详情' }).click();
+  await expect(page.locator('summary').filter({ hasText: '第 1 轮' })).toContainText(
+    '1 次工具调用',
+  );
+  await expect(page.getByText('思考', { exact: true })).not.toBeVisible();
   await expect(page.getByText('正在执行：bash', { exact: false })).not.toBeVisible();
 });

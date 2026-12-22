@@ -4,15 +4,14 @@ import {
   CircleDashed,
   CirclePause,
   LoaderCircle,
-  Terminal,
   TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { duration } from '../lib/format';
-import { activityFromEvents } from '../lib/run-activity';
+import { type ActivityRound, activityFromEvents, runUsageFromEvents } from '../lib/run-activity';
 import { cn } from '../lib/utils';
-import type { RunView } from '../types';
+import type { RunUsage, RunView } from '../types';
 import { MarkdownContent } from './MarkdownContent';
 
 function ExecutingTool({
@@ -49,6 +48,203 @@ function ExecutingTool({
   );
 }
 
+function TokenSummary({ usage }: { usage: RunUsage }) {
+  const { t, i18n } = useTranslation();
+  if (usage.calls === 0) return null;
+  const format = (value: number) => new Intl.NumberFormat(i18n.language).format(value);
+  const breakdown = [
+    { key: 'tokenInput', value: usage.input },
+    { key: 'tokenOutput', value: usage.output },
+    { key: 'tokenCacheRead', value: usage.cacheRead },
+    { key: 'tokenCacheWrite', value: usage.cacheWrite },
+    { key: 'tokenReasoning', value: usage.reasoning },
+  ].filter((part) => part.value > 0);
+  return (
+    <details className="group/tokens mt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-micro text-muted">
+        <span>
+          {t('activity.tokenBreakdown')} · {t('activity.tokenCalls', { count: usage.calls })} ·{' '}
+          {t('activity.tokenTotal', { tokens: format(usage.totalTokens) })}
+        </span>
+        <ChevronDown
+          size={11}
+          className="shrink-0 transition-transform group-open/tokens:rotate-180"
+        />
+      </summary>
+      {breakdown.length ? (
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-micro text-muted">
+          {breakdown.map((part) => (
+            <span key={part.key}>{t(`activity.${part.key}`, { tokens: format(part.value) })}</span>
+          ))}
+        </div>
+      ) : null}
+    </details>
+  );
+}
+
+function ToolDetail({
+  label,
+  text,
+  truncated,
+  pending,
+  error,
+}: {
+  label: string;
+  text?: string;
+  truncated: boolean;
+  pending?: boolean;
+  error?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <h5 className="text-micro font-medium text-muted">{label}</h5>
+      {pending ? (
+        <p className="mt-1 text-micro text-muted">{t('activity.toolPendingResult')}</p>
+      ) : text !== undefined && text.length > 0 ? (
+        <>
+          <pre
+            className={cn(
+              'mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-hairline bg-workspace p-2 font-mono text-micro',
+              error ? 'text-danger' : 'text-foreground',
+            )}
+          >
+            {text}
+          </pre>
+          {truncated ? (
+            <p className="mt-1 text-micro text-muted">{t('activity.truncated')}</p>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function RoundDetails({ rounds }: { rounds: readonly ActivityRound[] }) {
+  const { t, i18n } = useTranslation();
+  if (rounds.length === 0) return null;
+  const format = (value: number) => new Intl.NumberFormat(i18n.language).format(value);
+  return (
+    <details className="group/rounds mt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-micro text-muted">
+        <span>{t('activity.rounds', { count: rounds.length })}</span>
+        <ChevronDown
+          size={11}
+          className="shrink-0 transition-transform group-open/rounds:rotate-180"
+        />
+      </summary>
+      <div className="mt-2 space-y-2">
+        {rounds.map((round, roundIndex) => {
+          const turn = round.turn;
+          return (
+            <details
+              key={round.id}
+              className="group/round rounded-lg border border-hairline bg-workspace"
+            >
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 text-micro text-muted [&::-webkit-details-marker]:hidden">
+                <span className="font-medium text-foreground">
+                  {t('activity.round', { index: roundIndex + 1 })}
+                </span>
+                {turn?.model ? <span className="font-mono">{turn.model}</span> : null}
+                {turn !== undefined ? (
+                  <span>{t('activity.tokenTotal', { tokens: format(turn.totalTokens) })}</span>
+                ) : (
+                  <span className="text-accent">{t('activity.roundInProgress')}</span>
+                )}
+                {round.tools.length > 0
+                  ? t('conversation.toolCalls', { count: round.tools.length })
+                  : null}
+                <ChevronDown
+                  size={11}
+                  className="ml-auto shrink-0 transition-transform group-open/round:rotate-180"
+                />
+              </summary>
+              <div className="space-y-3 border-t border-hairline px-3 py-2.5">
+                {round.thinking.length > 0 ? (
+                  <section>
+                    <h4 className="text-micro font-medium text-muted">{t('activity.thinking')}</h4>
+                    <div className="mt-1 whitespace-pre-wrap break-words text-caption leading-relaxed text-muted">
+                      {round.thinking}
+                    </div>
+                  </section>
+                ) : null}
+                {round.text.length > 0 ? (
+                  <section>
+                    <h4 className="text-micro font-medium text-muted">
+                      {t('activity.roundOutput')}
+                    </h4>
+                    <div className="mt-1 whitespace-pre-wrap break-words text-caption leading-relaxed text-foreground">
+                      {round.text}
+                    </div>
+                  </section>
+                ) : null}
+                {round.tools.length > 0 ? (
+                  <section>
+                    <h4 className="text-micro font-medium text-muted">
+                      {t('activity.toolDetails', { count: round.tools.length })}
+                    </h4>
+                    <div className="mt-1.5 space-y-1.5">
+                      {round.tools.map((tool, toolIndex) => (
+                        <details
+                          key={`${tool.callId ?? tool.name}-${toolIndex}`}
+                          className="group/tool rounded-md border border-hairline bg-surface"
+                        >
+                          <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-1.5 text-micro [&::-webkit-details-marker]:hidden">
+                            <span className="font-mono font-medium text-foreground">
+                              {tool.name}
+                            </span>
+                            {tool.target ? (
+                              <span
+                                className="min-w-0 flex-1 truncate text-muted"
+                                title={tool.target}
+                              >
+                                {tool.target}
+                              </span>
+                            ) : (
+                              <span className="flex-1" />
+                            )}
+                            <span className={tool.ok === false ? 'text-danger' : 'text-muted'}>
+                              {tool.ok === false
+                                ? t('activity.toolFailed')
+                                : tool.phase === 'completed'
+                                  ? tool.durationMs === undefined
+                                    ? t('activity.toolSucceeded')
+                                    : `${t('activity.toolSucceeded')} · ${duration(tool.durationMs, t)}`
+                                  : t('activity.toolRunning')}
+                            </span>
+                            <ChevronDown
+                              size={11}
+                              className="shrink-0 text-muted transition-transform group-open/tool:rotate-180"
+                            />
+                          </summary>
+                          <div className="space-y-2 border-t border-hairline px-2.5 py-2">
+                            <ToolDetail
+                              label={t('activity.toolInput')}
+                              text={tool.input}
+                              truncated={tool.inputTruncated === true}
+                            />
+                            <ToolDetail
+                              label={t('activity.toolResult')}
+                              text={tool.output}
+                              truncated={tool.outputTruncated === true}
+                              pending={tool.phase === 'started' && tool.output === undefined}
+                              error={tool.ok === false}
+                            />
+                          </div>
+                        </details>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+              </div>
+            </details>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 export function RunActivity({
   view,
   showTech,
@@ -58,9 +254,16 @@ export function RunActivity({
   showTech: boolean;
   controllable: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const activities = activityFromEvents(view.events);
+  const eventUsage = runUsageFromEvents(view.events);
+  // A record loaded mid-run carries a snapshot; newer agent:turn events stay authoritative until
+  // the run settles and the persisted roll-up catches up.
+  const runUsage =
+    view.record.usage !== undefined && view.record.usage.calls >= eventUsage.calls
+      ? view.record.usage
+      : eventUsage;
   const live = controllable && ['running', 'queued', 'paused'].includes(view.record.status);
   const completed = activities.filter((item) => item.terminal?.type === 'step:done').length;
   const latestOutput = activities.findLast((item) => item.text.trim());
@@ -116,6 +319,12 @@ export function RunActivity({
               ? t('activity.notCompleted')
               : t('activity.completed', { count: completed })}
             {view.record.durationMs ? ` · ${duration(view.record.durationMs, t)}` : ''}
+            {runUsage.calls > 0
+              ? ` · ${t('activity.tokenCalls', { count: runUsage.calls })} · ${t(
+                  'activity.tokenTotal',
+                  { tokens: new Intl.NumberFormat(i18n.language).format(runUsage.totalTokens) },
+                )}`
+              : ''}
           </p>
         </div>
         <button
@@ -213,32 +422,8 @@ export function RunActivity({
                             : status}
                       </p>
                     )}
-                    {item.tools.length ? (
-                      <details className="mt-3">
-                        <summary className="flex cursor-pointer list-none items-center gap-2 text-micro text-muted">
-                          <Terminal size={12} />
-                          {t('conversation.toolCalls', { count: item.tools.length })}
-                          <ChevronDown size={11} />
-                        </summary>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {item.tools.map((tool) => (
-                            <code
-                              key={`${tool.name}-${tool.target}-${tool.ok}`}
-                              className={cn(
-                                'max-w-[18rem] truncate rounded-md border border-hairline bg-workspace px-2 py-1 font-mono text-micro',
-                                tool.ok === false ? 'text-danger' : 'text-muted',
-                              )}
-                              title={tool.target}
-                            >
-                              {tool.name}
-                              {tool.target ? (
-                                <span className="text-muted/70"> · {tool.target}</span>
-                              ) : null}
-                            </code>
-                          ))}
-                        </div>
-                      </details>
-                    ) : null}
+                    <TokenSummary usage={item.usage} />
+                    <RoundDetails rounds={item.rounds} />
                     {running
                       ? item.tools
                           .filter((tool) => tool.phase === 'started')

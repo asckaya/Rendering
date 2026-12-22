@@ -467,8 +467,9 @@ export async function createRendering(input: {
 		active.set(id, control);
 		bus.subscribe((event) => {
 			eventLog?.record(id, event);
-			// Streaming deltas serve live rendering only and are not persisted: hundreds of KB per run, and replay does not need them.
-			if (event.type === "agent:delta") {
+			// Streaming deltas and live thinking serve the open page only: they are not persisted,
+			// and a turn event carries the final thinking text for replay.
+			if (event.type === "agent:delta" || event.type === "agent:thinking") {
 				stream.push(event);
 				return;
 			}

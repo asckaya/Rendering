@@ -9,7 +9,8 @@
 	},
 	"exports": {
 		"./contracts": "./src/contracts.ts",
-		"./preview-feedback": "./src/core/infra/preview-feedback.ts"
+		"./preview-feedback": "./src/core/infra/preview-feedback.ts",
+		"./usage": "./src/core/run/usage.ts"
 	},
 	"scripts": {
 		"dev": "bun --watch src/modes/http/main.ts --root ../.. --workers 1",

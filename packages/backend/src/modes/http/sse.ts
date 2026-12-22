@@ -73,7 +73,12 @@ class SseChannel implements SseStream {
 
 	async writeEvent(value: unknown, id?: number): Promise<void> {
 		if (this.#aborted) return;
-		if (typeOf(value) === "agent:delta" && this.#backedUp()) return;
+		const type = typeOf(value);
+		if (
+			(type === "agent:delta" || type === "agent:thinking") &&
+			this.#backedUp()
+		)
+			return;
 		await this.#write(formatEvent(value, id));
 	}
 

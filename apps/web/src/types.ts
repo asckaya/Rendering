@@ -5,8 +5,11 @@ import type {
   ProjectInfo,
   RenderingEvent,
   RunRecord,
+  RunUsage,
   SkillInfo,
   TaskOptions,
+  TokenCost,
+  TokenUsage,
   WorkflowSpec,
 } from '@rendering/backend/contracts';
 
@@ -16,8 +19,11 @@ export type {
   ProjectInfo,
   RenderingEvent,
   RunRecord,
+  RunUsage,
   SkillInfo,
   TaskOptions,
+  TokenCost,
+  TokenUsage,
   WorkflowSpec,
 };
 export type ComposerActivity = 'idle' | 'submitting' | 'running' | 'stopping';

@@ -13,6 +13,23 @@ export type ModelApi =
  * The registry is supplied by `rendering.config.ts`. This module deliberately has no
  * default model: a generic harness must not silently pick a vendor, gateway or context size.
  */
+export type ModelThinkingFormat =
+	| "ant-ling"
+	| "baseten"
+	| "chat-template"
+	| "deepseek"
+	| "openai"
+	| "openrouter"
+	| "qwen"
+	| "qwen-chat-template"
+	| "string-thinking"
+	| "together"
+	| "zai";
+
+export interface ModelCompat {
+	readonly thinkingFormat?: ModelThinkingFormat | undefined;
+}
+
 export interface ModelConfig {
 	/** Alias used by expert configuration. */
 	readonly alias: string;
@@ -27,6 +44,7 @@ export interface ModelConfig {
 	readonly maxTokens?: number | undefined;
 	readonly reasoning?: boolean | undefined;
 	readonly input?: readonly ("text" | "image")[] | undefined;
+	readonly compat?: ModelCompat | undefined;
 }
 
 /**
@@ -62,6 +80,7 @@ export function materializeModels(
 				? {}
 				: { contextWindow: model.contextWindow }),
 			...(model.maxTokens === undefined ? {} : { maxTokens: model.maxTokens }),
+			...(model.compat === undefined ? {} : { compat: model.compat }),
 		});
 	}
 

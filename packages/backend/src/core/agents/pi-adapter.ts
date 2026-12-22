@@ -7,6 +7,7 @@ import type {
 import { channel } from "../../utils/channel.ts";
 import { createDesignTools } from "../design/tools/pi-design-tools.ts";
 import { OutputBudgetError } from "../run/errors.ts";
+import { normalizeUsage } from "../run/usage.ts";
 import type {
 	AgentEvent,
 	AgentRequest,
@@ -200,6 +201,10 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			// target; the end event carries the outcome, so pair them and emit once.
 			const targets = new Map<string, string>();
 			const toolStarts = new Map<string, number>();
+			const toolInputs = new Map<
+				string,
+				{ readonly input?: string; readonly inputTruncated?: boolean }
+			>();
 			// The provider's stop verdict decides whether a turn produced anything at all.
 			let stopped: string | undefined;
 			const unsubscribe = session.subscribe((event) => {
@@ -209,24 +214,42 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				) {
 					const message = event.message;
 					stopped = message.stopReason;
+					const model = message.responseModel ?? message.model;
+					const thinking = contentText(message.content, "thinking", "thinking");
+					const finalText = contentText(message.content, "text", "text");
 					stream.push({
 						type: "turn",
 						stopReason: message.stopReason,
-						input: message.usage.input,
-						output: message.usage.output,
-						cacheRead: message.usage.cacheRead,
+						...(typeof model === "string" && model.length > 0 ? { model } : {}),
+						...(typeof message.provider === "string" &&
+						message.provider.length > 0
+							? { provider: message.provider }
+							: {}),
+						...(thinking === undefined || thinking.length === 0
+							? {}
+							: { thinking }),
+						...(finalText === undefined || finalText.length === 0
+							? {}
+							: { text: finalText }),
+						...normalizeUsage(message.usage),
 					});
 					return;
 				}
 
-				if (
-					event.type === "message_update" &&
-					event.assistantMessageEvent.type === "text_delta"
-				) {
-					const delta = event.assistantMessageEvent.delta;
-					text += delta;
-					stream.push({ type: "delta", text: delta });
-					return;
+				if (event.type === "message_update") {
+					if (event.assistantMessageEvent.type === "text_delta") {
+						const delta = event.assistantMessageEvent.delta;
+						text += delta;
+						stream.push({ type: "delta", text: delta });
+						return;
+					}
+					if (event.assistantMessageEvent.type === "thinking_delta") {
+						stream.push({
+							type: "thinking",
+							text: event.assistantMessageEvent.delta,
+						});
+						return;
+					}
 				}
 
 				if (event.type === "tool_execution_start") {
@@ -234,6 +257,9 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 					if (target !== undefined) targets.set(event.toolCallId, target);
 					const startedAt = Date.now();
 					toolStarts.set(event.toolCallId, startedAt);
+					const input = formatToolInput(event.args);
+					if (input.input !== undefined)
+						toolInputs.set(event.toolCallId, input);
 					stream.push({
 						type: "tool",
 						name: event.toolName,
@@ -241,6 +267,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 						phase: "started",
 						startedAt,
 						...(target === undefined ? {} : { target }),
+						...input,
 					});
 					return;
 				}
@@ -251,6 +278,15 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 					targets.delete(event.toolCallId);
 					const startedAt = toolStarts.get(event.toolCallId);
 					toolStarts.delete(event.toolCallId);
+					const input = toolInputs.get(event.toolCallId) ?? { input: "{}" };
+					toolInputs.delete(event.toolCallId);
+					const output = formatToolResult(event.result);
+					const durationMs =
+						typeof event.durationMs === "number"
+							? event.durationMs
+							: startedAt === undefined
+								? undefined
+								: Date.now() - startedAt;
 					stream.push({
 						type: "tool",
 						name: event.toolName,
@@ -258,9 +294,14 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 						phase: "completed",
 						...(startedAt === undefined
 							? {}
-							: { startedAt, durationMs: Date.now() - startedAt }),
+							: {
+									startedAt,
+									...(durationMs === undefined ? {} : { durationMs }),
+								}),
 						ok: !event.isError,
 						...(target === undefined ? {} : { target }),
+						...input,
+						...output,
 					});
 					return;
 				}
@@ -369,6 +410,97 @@ async function resolveCatalogModel(
 	if (snapshot.length > 0) return snapshot[0];
 	const available = await models.getAvailable();
 	return available[0];
+}
+
+// Tool input and result text is kept for the expandable per-round UI, bounded so one file read or
+// shell dump cannot blow up the event log. Images are summarized rather than carrying base64.
+const TOOL_DETAIL_LIMIT = 12_000;
+
+function stringField(value: unknown, key: string): string | undefined {
+	if (typeof value !== "object" || value === null || !(key in value))
+		return undefined;
+	const field = (value as Record<string, unknown>)[key];
+	return typeof field === "string" ? field : undefined;
+}
+
+function contentText(
+	content: unknown,
+	blockType: string,
+	field: string,
+): string | undefined {
+	if (!Array.isArray(content)) return undefined;
+	const parts: string[] = [];
+	for (const block of content) {
+		if (typeof block !== "object" || block === null) continue;
+		if (stringField(block, "type") !== blockType) continue;
+		const text = stringField(block, field);
+		if (text !== undefined) parts.push(text);
+	}
+	return parts.length > 0 ? parts.join("") : undefined;
+}
+
+function printable(value: unknown): string | undefined {
+	if (value === undefined) return undefined;
+	if (typeof value === "string") return value;
+	try {
+		return JSON.stringify(value, null, 2);
+	} catch {
+		return String(value);
+	}
+}
+
+function clipped(text: string): {
+	readonly text: string;
+	readonly truncated: boolean;
+} {
+	return text.length > TOOL_DETAIL_LIMIT
+		? { text: text.slice(0, TOOL_DETAIL_LIMIT), truncated: true }
+		: { text, truncated: false };
+}
+
+function formatToolInput(args: unknown): {
+	readonly input: string;
+	readonly inputTruncated?: boolean;
+} {
+	const detail = clipped(printable(args) ?? "{}");
+	return {
+		input: detail.text,
+		...(detail.truncated ? { inputTruncated: true } : {}),
+	};
+}
+
+function formatToolResult(result: unknown): {
+	readonly output: string;
+	readonly outputTruncated?: boolean;
+} {
+	let readable: unknown = result;
+	if (typeof result === "object" && result !== null) {
+		const content = (result as { content?: unknown }).content;
+		if (Array.isArray(content)) {
+			const parts: string[] = [];
+			for (const item of content) {
+				if (typeof item !== "object" || item === null) {
+					parts.push(String(item));
+					continue;
+				}
+				const type = stringField(item, "type");
+				if (type === "text") {
+					const text = stringField(item, "text");
+					if (text !== undefined) parts.push(text);
+				} else if (type === "image") parts.push("[image]");
+				else {
+					const text = printable(item);
+					if (text !== undefined) parts.push(text);
+				}
+			}
+			if (parts.length > 0) readable = parts.join("\n");
+		}
+	}
+	const detail = clipped(printable(readable) ?? "");
+	return {
+		output: detail.text,
+		...(detail.truncated ? { outputTruncated: true } : {}),
+	};
 }
 
 /**

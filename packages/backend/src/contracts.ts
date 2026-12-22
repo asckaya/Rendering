@@ -33,6 +33,11 @@ export type {
 } from "./core/run/run-store.ts";
 export type { ActiveRun, ProjectInfo } from "./core/run/run-views.ts";
 export type { TraceEntry } from "./core/run/trace.ts";
+export type {
+	RunUsage,
+	TokenCost,
+	TokenUsage,
+} from "./core/run/usage.ts";
 export type { StepSpec, WorkflowSpec } from "./core/run/workflow-spec.ts";
 export type {
 	ContractAssessment,

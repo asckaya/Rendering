@@ -138,10 +138,12 @@ export async function deliverRun(input: {
 		await clearRunOutputs(workspace, artifactsDir);
 	await input.beforeFinish?.();
 	store.finish(id, { endedAt: Date.now(), durationMs: result.ms, summary });
+	const usage = store.get(id)?.usage;
 	bus.emit({
 		type: "run:done",
 		ms: result.ms,
 		files: metadata.files.map((file) => file.name),
+		...(usage === undefined ? {} : { usage }),
 	});
 	return { id, result, files: delivery.files, workspace };
 }

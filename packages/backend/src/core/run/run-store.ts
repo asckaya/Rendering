@@ -1,5 +1,6 @@
 import type { RenderingEvent } from "./event-bus.ts";
 import type { Answers, QuestionForm } from "./questions.ts";
+import type { RunUsage } from "./usage.ts";
 
 export type RunStatus =
 	/** Queued: the project already has a run, waiting for the lock. */
@@ -36,6 +37,8 @@ export interface RunRecord {
 	readonly durationMs: number | null;
 	readonly error: string | null;
 	readonly summary: RunSummary | null;
+	/** Aggregated token usage over every recorded model call; absent before the first call. */
+	readonly usage?: RunUsage;
 }
 
 /** One stored event with its position in the run's stream, used for replay after a reconnect. */

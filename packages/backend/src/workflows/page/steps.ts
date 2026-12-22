@@ -895,10 +895,8 @@ export function createPageSteps(deps: PageStepDeps) {
 					{
 						role: designerRole,
 						cwd: ctx.workspace,
-						// Three layers: designer persona + full design system + template workflow.
+						// Design system context is prepended by role-requests so it stays above the expert and skills.
 						prompt: composeDesignerPrompt({
-							designSystem,
-							designSystemAudience: designerRole,
 							template,
 							brief: ctx.input,
 							notes: ctx.state.consultation,
@@ -923,7 +921,7 @@ export function createPageSteps(deps: PageStepDeps) {
 											"完成后简述实际改动文件、影响范围和必要的验证。不要重新规划其他模块，不自行扩展本轮范围；历史需求用于约束保留，不是本轮重做清单。",
 										]
 									: [
-											"动手顺序：第一件事就是用 write 写出可运行的完整页面，再回头补细节；不要把这一轮花在读文件上。",
+											"动手顺序：先读本轮注入/指定的设计系统、组件库和参考资料；有匹配组件时复用其 markup、样式与行为并按要求内联，然后再写可运行页面，最后补状态与细节。不要跳过组件规范另写替代实现。",
 										]),
 								...(ctx.state.consultation.length === 0
 									? []

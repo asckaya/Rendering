@@ -55,6 +55,10 @@ export default defineConfig({
         import.meta.dirname,
         '../../packages/backend/src/core/infra/preview-feedback.ts',
       ),
+      '@rendering/backend/usage': resolve(
+        import.meta.dirname,
+        '../../packages/backend/src/core/run/usage.ts',
+      ),
     },
   },
   build: {

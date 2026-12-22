@@ -16,7 +16,8 @@
       "@rendering/backend/contracts": ["../../packages/backend/src/contracts.ts"],
       "@rendering/backend/preview-feedback": [
         "../../packages/backend/src/core/infra/preview-feedback.ts"
-      ]
+      ],
+      "@rendering/backend/usage": ["../../packages/backend/src/core/run/usage.ts"]
     }
   },
   "include": ["src", "tests", "vite.config.ts", ".storybook"]

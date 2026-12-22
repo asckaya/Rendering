@@ -48,6 +48,52 @@ CREATE TABLE IF NOT EXISTS artifacts (
   PRIMARY KEY (run_id, name)
 );
 
+-- Every model call's token counters, keyed by the seq of its agent:turn event.
+CREATE TABLE IF NOT EXISTS model_calls (
+  run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  step TEXT NOT NULL DEFAULT '',
+  provider TEXT,
+  model TEXT,
+  stop_reason TEXT NOT NULL DEFAULT '',
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_1h_tokens INTEGER NOT NULL DEFAULT 0,
+  reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+  image_output_tokens INTEGER NOT NULL DEFAULT 0,
+  total_tokens INTEGER NOT NULL DEFAULT 0,
+  cost_input REAL,
+  cost_output REAL,
+  cost_cache_read REAL,
+  cost_cache_write REAL,
+  cost_total REAL,
+  cost_provider_reported INTEGER,
+  PRIMARY KEY (run_id, seq)
+);
+
+-- Run-level roll-up maintained with each model call, so run lists stay one query.
+CREATE TABLE IF NOT EXISTS run_usage (
+  run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+  calls INTEGER NOT NULL DEFAULT 0,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_1h_tokens INTEGER NOT NULL DEFAULT 0,
+  reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+  image_output_tokens INTEGER NOT NULL DEFAULT 0,
+  total_tokens INTEGER NOT NULL DEFAULT 0,
+  cost_input REAL,
+  cost_output REAL,
+  cost_cache_read REAL,
+  cost_cache_write REAL,
+  cost_total REAL,
+  cost_provider_reported INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS threads (
   id         TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL,
@@ -76,6 +122,7 @@ CREATE INDEX IF NOT EXISTS runs_project_idx ON runs(project, started_at DESC);
 CREATE INDEX IF NOT EXISTS runs_user_idx ON runs(user_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS runs_owner_idx ON runs(owner, status, lease_until);
 CREATE INDEX IF NOT EXISTS events_run_idx ON events(run_id, seq);
+CREATE INDEX IF NOT EXISTS model_calls_run_idx ON model_calls(run_id);
 CREATE INDEX IF NOT EXISTS threads_user_idx ON threads(user_id);
 `;
 
