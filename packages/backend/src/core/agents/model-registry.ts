@@ -13,7 +13,7 @@ export type ModelApi =
  * The registry is supplied by `rendering.config.ts`. This module deliberately has no
  * default model: a generic harness must not silently pick a vendor, gateway or context size.
  */
-export type ModelThinkingFormat =
+type ModelThinkingFormat =
 	| "ant-ling"
 	| "baseten"
 	| "chat-template"
@@ -26,7 +26,7 @@ export type ModelThinkingFormat =
 	| "together"
 	| "zai";
 
-export interface ModelCompat {
+interface ModelCompat {
 	readonly thinkingFormat?: ModelThinkingFormat | undefined;
 }
 

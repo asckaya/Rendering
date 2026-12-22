@@ -9,7 +9,7 @@ import { isMissingPath } from "../../utils/errors.ts";
  * The most valuable idea borrowed from OpenDesign: **a design system is data, not constants in code**,
  * so rebranding swaps a directory and never the implementation.
  */
-export interface RequiredComponent {
+interface RequiredComponent {
 	readonly id: string;
 	readonly label: string;
 	readonly markup: string;
