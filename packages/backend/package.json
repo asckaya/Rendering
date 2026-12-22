@@ -22,10 +22,12 @@
 		"test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov"
 	},
 	"dependencies": {
+		"@anthropic-ai/sandbox-runtime": "^0.0.84",
 		"@babel/parser": "8.1.5",
 		"@earendil-works/pi-coding-agent": "^1.7.0",
 		"@langchain/langgraph": "^1.7.5",
 		"@langchain/langgraph-checkpoint": "^1.2.3",
+		"@playwright/test": "1.65.2",
 		"@puppeteer/browsers": "^3.3.2",
 		"axe-core": "4.14.1",
 		"fflate": "^0.8.3",

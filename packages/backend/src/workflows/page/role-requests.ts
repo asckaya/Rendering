@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type {
 	AgentRequest,
 	AgentRuntime,
@@ -24,11 +25,11 @@ const HANDOFF_GUIDANCE: Readonly<Record<string, string>> = {
 	ux: "用文字线框或区域表表达主任务、各区块关系、控件与窄屏取舍。引用已有资料，保留已确认功能。交接完成后结束本阶段，不编写实现代码。",
 	ui: "沿用 UX 决策，集中交接视觉重点、资产引用、组件状态和桌面手机的验收要点。检索限于本轮提供的素材和参考，不重复抄录完整结构或规范。",
 	implement:
-		"按已确认需求与设计交接实现。写页面前先读本轮注入/指定的设计系统与组件库资料；有匹配组件时必须复用其 markup、样式和行为（单文件交付按组件库说明内联样式与初始化脚本），不得另写同名交互或自建替代样式。已确认的品牌条款和项目组件规范优先于通用审美建议。完成一次语法和关键路径自检后交接，平台随后统一执行检查；不要为同一交付重复安装测试工具或持续循环自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
+		"按已确认需求与设计交接实现。写页面前先读本轮注入/指定的设计系统与组件库资料；有匹配组件时必须复用其 markup、样式和行为（单文件交付按组件库说明内联样式与初始化脚本）。已确认的品牌条款和项目组件规范优先于通用审美建议。完成一次语法检查后，使用平台 browser_* 工具走完关键路径并交接，平台随后统一执行检查；不要重复安装或循环执行同一自检。发现新问题明确记录，不得为赶进度省略已确认功能。",
 	review:
-		"先读取存在的自动检查结果，补充需求覆盖与设计判断；只报告最重要的三到五项，标明严重程度、证据、负责人和验收方式，不重复实现专家已验证且没有变化的检查，不修改页面。",
+		"先读取存在的自动检查结果，补充需求覆盖与设计判断；只报告最重要的三到五项，标明严重程度、证据、负责人和验收方式，不重复实现专家已验证且没有变化的检查，不修改页面。必要时用平台浏览器工具复核具体交互。",
 	refine:
-		"只修改分配到的具体问题及受影响区块；不重做整页，不重新生成长篇设计文档，不自行增加返工轮次。无法解决时明确说明原因。 资源检索限定在本轮工作区和上下文明确提供的素材目录；字体优先复用现有 assets/fonts 或已有字体包，不得运行 find / 等全盘扫描。缺少资源时明确记录缺口，不用重复搜索或安装代替交接。",
+		"只修改分配到的具体问题及受影响区块；不重做整页，不重新生成长篇设计文档，不自行增加返工轮次。资源检索限定在本轮工作区；字体优先复用现有 assets/fonts 或已有字体包。缺少资源时明确记录缺口，不用重复搜索代替交接。",
 };
 
 /** Resolve each stage against the real expert library, once for the whole run. */
@@ -207,6 +208,18 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 		const mcp = isRouter
 			? []
 			: (configured?.mcp ?? member?.mcp ?? request.mcp ?? []);
+		const readRoots = isRouter
+			? []
+			: [
+					...(designSystem === undefined ? [] : [designSystem.dir]),
+					...names.flatMap((name) => {
+						const skill = skills.get(name);
+						return skill === undefined ? [] : [skill.dir];
+					}),
+					...(options.standardsRoot === undefined
+						? []
+						: [options.standardsRoot]),
+				];
 		return {
 			...request,
 			role,
@@ -227,6 +240,7 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 					}
 				: {}),
 			mcp: isRouter || request.readOnly ? [] : mcp,
+			...(readRoots.length === 0 ? {} : { readRoots }),
 			...(model === undefined ? {} : { model }),
 			...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 			...(tools === undefined ? {} : { tools }),
@@ -315,7 +329,18 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 						),
 						cwd: request.cwd ?? workspace,
 					};
-					prepared.prompt = `当前任务工作目录（所有相对路径均基于此目录）：${prepared.cwd}\n需求文件：${prepared.cwd}/brief.md；设计文件：${prepared.cwd}/design/ux.md、${prepared.cwd}/design/ui.md（仅在对应阶段已产出时存在）。文件缺失请报告，不要从服务器根目录搜索任务文件。\n\n${prepared.prompt}`;
+					const browserReady = prepared.tools?.includes("browser") === true;
+					const environment = [
+						`当前任务工作目录（所有相对路径均基于此目录）：${prepared.cwd}`,
+						"需求文件：brief.md；设计文件：design/ux.md、design/ui.md（仅在对应阶段已产出时存在）。文件缺失请报告；设计系统与技能资料已随上下文提供。",
+						"临时文件、脚本和截图放在当前任务目录内（如 .tmp/、review/）；所有写入限定在当前任务目录。",
+						...(browserReady
+							? [
+									`平台浏览器工具已就绪（mcp__playwright__browser_*）：static-html 页面打开 ${pathToFileURL(join(prepared.cwd, "dist/index.html")).href}，其他产物打开构建后的本地页面；关键路径自检直接使用 browser_* 工具，无需安装或另写浏览器脚本。`,
+								]
+							: []),
+					].join("\n");
+					prepared.prompt = `${environment}\n\n${prepared.prompt}`;
 					for await (const event of runtime.run(prepared)) {
 						if (event.type === "thinking")
 							publish({ type: "agent:thinking", text: event.text });

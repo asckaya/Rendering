@@ -52,7 +52,7 @@ steps:
       - wireframe-spec
       - visual-design-foundations
       - layout-grid
-    tools: [read, write, edit, bash]
+    tools: [read, write, edit, bash, browser]
     read: [ledger/task.md, ledger/plan.md]
     write: [dist, src]
     instructions:
@@ -91,6 +91,7 @@ steps:
       - read
       - write
       - bash
+      - browser
     read:
       - dist/index.html
       - ledger/task.md

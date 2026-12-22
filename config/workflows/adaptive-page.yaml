@@ -133,6 +133,7 @@ steps:
       - write
       - edit
       - bash
+      - browser
     read:
       - ledger/task.md
       - ledger/plan.md
@@ -181,6 +182,7 @@ steps:
       - read
       - write
       - bash
+      - browser
     read:
       - dist/index.html
       - ledger/task.md

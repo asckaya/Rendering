@@ -42,6 +42,17 @@ const sdk = vi.hoisted(() => ({
 	unsubscribe: vi.fn(),
 	listener: undefined as ((event: SdkEvent) => void) | undefined,
 	loaders: [] as Record<string, unknown>[],
+	mcpOptions: undefined as
+		| {
+				loadConfig?: () => {
+					servers: readonly { name: string }[];
+					errors: readonly string[];
+					autoEnableCodemode?: boolean;
+				};
+				logPath?: string;
+				startupWaitMs?: number;
+		  }
+		| undefined,
 }));
 vi.mock("@earendil-works/pi-coding-agent", () => ({
 	ModelRuntime: { create: sdk.create },
@@ -54,13 +65,18 @@ vi.mock("@earendil-works/pi-coding-agent", () => ({
 		reload = sdk.reload;
 	},
 	createAgentSession: sdk.createSession,
-	createMcpExtension: () => () => undefined,
+	createMcpExtension: (options: typeof sdk.mcpOptions) => {
+		sdk.mcpOptions = options;
+		return () => undefined;
+	},
+	createBashTool: () => ({ name: "bash", execute: vi.fn() }),
 }));
 
 beforeEach(() => {
 	vi.resetAllMocks();
 	sdk.listener = undefined;
 	sdk.loaders.length = 0;
+	sdk.mcpOptions = undefined;
 	sdk.create.mockResolvedValue({
 		getModel: sdk.getModel,
 		getModels: sdk.getModels,
@@ -571,6 +587,52 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 		).rejects.toThrow("没有配置可用模型");
 		expect(sdk.create).not.toHaveBeenCalled();
 		expect(sdk.createSession).not.toHaveBeenCalled();
+	});
+
+	it("enables MCP and only the Playwright tool namespace when the browser capability is present", async () => {
+		await collect(
+			createPiRuntime().run({
+				role: "page-designer",
+				prompt: "实现页面",
+				cwd: "/tmp/browser-workspace",
+				tools: ["read", "write", "browser"],
+			}),
+		);
+		expect(sdk.createSession).toHaveBeenCalledWith(
+			expect.objectContaining({
+				tools: ["read", "write", "mcp__playwright__*"],
+			}),
+		);
+		expect(sdk.createSession).toHaveBeenCalledWith(
+			expect.not.objectContaining({ excludeTools: ["mcp__*"] }),
+		);
+		expect(sdk.loaders[0]).not.toHaveProperty("disabledBuiltinExtensions");
+		expect(sdk.mcpOptions?.loadConfig?.()).toEqual({
+			servers: [],
+			errors: [],
+			autoEnableCodemode: false,
+		});
+		expect(sdk.mcpOptions?.logPath).toBe("/test/agent/mcp.log");
+	});
+
+	it("keeps pi credentials, models, settings and sessions inside the configured project agentDir", async () => {
+		await collect(
+			createPiRuntime({
+				agentDir: "/project/.pi/agent",
+				cwd: "/project/workspace",
+			}).run({ role: "qa", prompt: "复核" }),
+		);
+		expect(sdk.create).toHaveBeenCalledWith({
+			authPath: "/project/.pi/agent/auth.json",
+			modelsPath: "/project/.pi/agent/models.json",
+		});
+		expect(sdk.loaders[0]).toMatchObject({
+			cwd: "/project/workspace",
+			agentDir: "/project/.pi/agent",
+		});
+		expect(sdk.createSession).toHaveBeenCalledWith(
+			expect.objectContaining({ agentDir: "/project/.pi/agent" }),
+		);
 	});
 
 	it("design tools register as SDK customTools and an explicit plain tool list keeps the expert's design permissions", async () => {

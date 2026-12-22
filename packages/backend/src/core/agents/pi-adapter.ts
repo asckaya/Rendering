@@ -16,7 +16,7 @@ import type {
 import { createAskTool } from "./ask-tool.ts";
 import { selectMcpServers } from "./mcp-servers.ts";
 import { type ModelConfig, resolveModel } from "./model-registry.ts";
-import { workspaceSearchGuard } from "./workspace-search.ts";
+import { renderingExtension } from "./rendering-extension.ts";
 
 /**
  * The agent SDK is the heaviest dependency in the server and only a run needs it. Importing it at
@@ -98,11 +98,22 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 		async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
 			request.signal?.throwIfAborted();
 			const agentDir = options.agentDir ?? (await agentSdk()).getAgentDir();
+			const cwd = request.cwd ?? options.cwd ?? process.cwd();
+			const requestedTools = request.tools ?? options.tools;
+			const wantsBrowser = requestedTools?.includes("browser") === true;
+			const tools = requestedTools?.filter((name) => name !== "browser");
 			// Only the servers this expert was granted; empty means MCP stays off for this call.
-			const mcp =
+			const externalMcp =
 				request.mcp === undefined || request.mcp.length === 0
 					? undefined
 					: await selectMcpServers(agentDir, request.mcp);
+			// The browser server is registered by our pi extension; the MCP extension still needs
+			// to be active for its direct tools to connect.
+			const mcp =
+				externalMcp ??
+				(wantsBrowser
+					? { servers: [], errors: [], autoEnableCodemode: false }
+					: undefined);
 			const customTools = [
 				...createDesignTools({
 					ids: request.designTools ?? [],
@@ -129,17 +140,27 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			if (target !== undefined && model === undefined)
 				throw new Error(`模型未注册：${target.provider}/${target.modelId}`);
 
-			const cwd = request.cwd ?? options.cwd ?? process.cwd();
 			const { createAgentSession, createMcpExtension, DefaultResourceLoader } =
 				await agentSdk();
 			const resourceLoader = new DefaultResourceLoader({
 				cwd,
 				agentDir,
 				extensionFactories: [
-					workspaceSearchGuard(cwd),
+					renderingExtension(cwd, {
+						...(request.readRoots === undefined
+							? {}
+							: { readRoots: request.readRoots }),
+						browser: wantsBrowser,
+					}),
 					...(mcp === undefined
 						? []
-						: [createMcpExtension({ loadConfig: () => mcp })]),
+						: [
+								createMcpExtension({
+									loadConfig: () => mcp,
+									logPath: join(agentDir, "mcp.log"),
+									startupWaitMs: 15_000,
+								}),
+							]),
 				],
 				// Selected skill bodies are included by the role request builder. Do not
 				// silently load a different global/project skill set over that selection.
@@ -148,12 +169,21 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			});
 			await resourceLoader.reload();
 			request.signal?.throwIfAborted();
-			const tools = request.tools ?? options.tools;
 			const customToolNames = customTools.map((tool) =>
 				tools?.some((name) => name.startsWith("+") || name.startsWith("-"))
 					? `+${tool.name}`
 					: tool.name,
 			);
+			const selectedTools =
+				tools === undefined
+					? undefined
+					: [
+							...new Set([
+								...tools,
+								...customToolNames,
+								...(wantsBrowser ? ["mcp__playwright__*"] : []),
+							]),
+						];
 			const { session } = await createAgentSession({
 				cwd,
 				resourceLoader,
@@ -170,9 +200,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 				options.thinkingLevel === undefined
 					? {}
 					: { thinkingLevel: request.thinkingLevel ?? options.thinkingLevel }),
-				...(tools === undefined
-					? {}
-					: { tools: [...new Set([...tools, ...customToolNames])] }),
+				...(selectedTools === undefined ? {} : { tools: selectedTools }),
 				...(customTools.length ? { customTools } : {}),
 				...(mcp === undefined ? { excludeTools: ["mcp__*"] } : {}),
 				...(options.noTools === undefined ? {} : { noTools: options.noTools }),

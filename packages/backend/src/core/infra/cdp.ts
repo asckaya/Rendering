@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import pLimit from "p-limit";
@@ -119,7 +120,7 @@ function browser(): Promise<Browser> {
 async function start(): Promise<Browser> {
 	const { default: puppeteer } = await puppeteerSdk();
 	return puppeteer.launch({
-		executablePath: await shellExecutable(),
+		executablePath: await chromeHeadlessShellExecutable(),
 		// chrome-headless-shell: same Blink engine, none of the browser UI.
 		headless: "shell",
 		pipe: true,
@@ -128,7 +129,15 @@ async function start(): Promise<Browser> {
 }
 
 /** The newest installed shell wins; a stale build next to a fresh one is not an error. */
-async function shellExecutable(): Promise<string> {
+export async function chromeHeadlessShellExecutable(): Promise<string> {
+	const configured = process.env.PUPPETEER_EXECUTABLE_PATH;
+	if (configured !== undefined && configured.length > 0) {
+		if (!existsSync(configured))
+			throw new Error(
+				`PUPPETEER_EXECUTABLE_PATH 指向的浏览器不存在：${configured}`,
+			);
+		return configured;
+	}
 	const {
 		Browser: build,
 		getInstalledBrowsers,

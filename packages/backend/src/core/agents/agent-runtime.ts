@@ -20,6 +20,8 @@ export interface AgentRequest {
 	readonly skills?: readonly string[];
 	/** Working directory for this call; experts may write files and run commands there. */
 	readonly cwd?: string;
+	/** Reference directories outside the workspace that read-only tools may inspect. */
+	readonly readRoots?: readonly string[];
 	/** Model alias or provider/modelId; empty means the runtime default. */
 	readonly model?: string;
 	/** MCP server names this call may use. */

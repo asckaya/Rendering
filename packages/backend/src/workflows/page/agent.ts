@@ -11,6 +11,7 @@ import {
 
 /** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
 export const WRITE_TOOLS = ["read", "write", "edit", "bash"] as const;
+export const BROWSER_TOOLS = [...WRITE_TOOLS, "browser"] as const;
 
 export interface ConsumeOptions {
 	/** Empty replies are allowed: roles that write files often act without talking. */

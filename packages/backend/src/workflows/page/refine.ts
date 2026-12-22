@@ -15,7 +15,7 @@ import { appendNote, isStuck, updateTask } from "../../core/run/ledger.ts";
 import { buildReport } from "../../core/run/report.ts";
 import type { StepContext } from "../../core/run/workflow-step.ts";
 import { FILES, writeFindings } from "../../core/run/workspace-files.ts";
-import { consume, WRITE_TOOLS } from "./agent.ts";
+import { BROWSER_TOOLS, consume } from "./agent.ts";
 import { composePage } from "./compose.ts";
 import { isUsableDocument } from "./design-document.ts";
 import { pointerPrompt } from "./design-source.ts";
@@ -208,7 +208,7 @@ async function refineRounds(
 						"动手顺序：先改（write/edit）再验；这一轮不要只做检查，检查完不落盘等于没做。",
 					],
 				}),
-				tools: WRITE_TOOLS,
+				tools: BROWSER_TOOLS,
 			};
 
 			const text = await consume(ctx.runtime, request, ctx.emit, ctx.signal, {
@@ -245,7 +245,7 @@ async function refineRounds(
 				{
 					role: agents.designer,
 					cwd: ctx.workspace,
-					tools: WRITE_TOOLS,
+					tools: BROWSER_TOOLS,
 					prompt: pointerPrompt({
 						role: "落实设计修复",
 						read: [FILES.brief, FILES.findings, "design/ux.md", "design/ui.md"],
