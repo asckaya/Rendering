@@ -1,5 +1,11 @@
 import type { ExpertConfig } from "../../src/core/config/expert-config.ts";
 
+export const PAGE_ROUTE = JSON.stringify({
+	kind: "page",
+	mode: "create",
+	stages: ["discover", "ux", "ui", "implement", "review", "critique", "refine"],
+	reason: "完整设计",
+});
 export const TEST_EXPERTS: readonly ExpertConfig[] = [
 	{
 		id: "ux",

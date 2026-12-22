@@ -10,7 +10,7 @@ import {
 } from "../../core/design/design-system.ts";
 import { resolveTheme, type Tokens } from "../../core/design/design-tokens.ts";
 import { DEFAULT_DEVICES } from "../../core/design/devices.ts";
-import { resolveTarget } from "../../core/design/target.ts";
+
 import {
 	type DesignTemplate,
 	loadTemplate,
@@ -22,11 +22,11 @@ import { stableJson } from "../../core/infra/stable-json.ts";
 import { RunCancelled } from "../../core/run/errors.ts";
 import { defineWorkflow, type Workflow } from "../../core/run/workflow.ts";
 import type { StepContext } from "../../core/run/workflow-step.ts";
-import { renderRequirements } from "../../core/run/workspace-files.ts";
+
 import { buildArtifacts } from "./artifacts.ts";
 import { pageChecks } from "./checks.ts";
 import { PAGE_AMENDMENT_POLICY, PAGE_DEFAULT_SCOPE } from "./policy.ts";
-/** Tools that read, write and execute: experts inspect the ground truth instead of trusting prompt prose. */
+
 import { type Stage, wantsStage } from "./prompts.ts";
 import { createRoleRequests } from "./role-requests.ts";
 import { initialPageState, type PageState } from "./state.ts";
@@ -44,22 +44,14 @@ import type { PageWorkflowOptions } from "./options.ts";
 export function pageWorkflow(
 	options: PageWorkflowOptions,
 ): Workflow<PageState> {
-	// Skills the router picked per stage. The map is filled by `match-skills` and read by every
-	// agent call, so what the prompt says and what the ledger records cannot diverge.
-	const matchedSkills = new Map<string, readonly string[]>();
-
-	const agents = createRoleRequests({
-		...options,
-		matchedSkills: (stepId) => matchedSkills.get(stepId) ?? [],
-	});
-	const designerRole = agents.designer;
-	const reviewerRole = agents.reviewer;
+	const agents = createRoleRequests(options);
+	const { designer: designerRole, enabled, target } = agents;
 	const theme = resolveTheme(options.theme ?? "brand-blue");
 	const tokens: Tokens = scaleFonts(
 		theme.tokens,
 		DEFAULT_TIERS[options.fontScale ?? "md"],
 	);
-	const target = resolveTarget(options.target ?? "static-html");
+
 	const devices = options.devices ?? DEFAULT_DEVICES;
 
 	// Design systems and templates come from directories, not from hard-coded brand language.
@@ -68,15 +60,14 @@ export function pageWorkflow(
 	const templateRoot = options.templateRoot ?? PRODUCT_DIRS.templates;
 
 	let designSystemPromise: Promise<DesignSystem | undefined> | undefined;
-	let designSystemCache: DesignSystem | undefined;
+
 	const designSystemOf = async (): Promise<DesignSystem | undefined> => {
 		if (!options.designSystem) return undefined;
 		designSystemPromise ??= loadDesignSystem(
 			designSystemRoot,
 			options.designSystem,
 		);
-		designSystemCache = await designSystemPromise;
-		return designSystemCache;
+		return designSystemPromise;
 	};
 
 	let templatePromise: Promise<DesignTemplate | undefined> | undefined;
@@ -90,17 +81,9 @@ export function pageWorkflow(
 		const all = await loadTemplates(templateRoot);
 		return pickTemplate(all, input);
 	};
-	const configured = new Map(
-		options.spec?.steps.map((step) => [step.id, step]) ?? [],
-	);
 	const order = new Map(
 		options.spec?.steps.map((step, index) => [step.id, index]) ?? [],
 	);
-	const enabled = (id: string) =>
-		options.spec === undefined || configured.get(id)?.enabled === true;
-
-	// A team without a structure or visual expert must not be judged on their output: solo has
-	// one designer, so demanding ux/ui deliverables would warn on every single delivery.
 	const checks = pageChecks(
 		{
 			designer: designerRole,
@@ -108,23 +91,17 @@ export function pageWorkflow(
 			...(enabled("ui") ? { ui: agents.ui } : {}),
 		},
 		target.id !== "static-html",
-		options.designSystem === undefined ? undefined : () => designSystemCache,
+		options.designSystem === undefined ? undefined : designSystemOf,
 	).filter((check) => target.checks.includes(check.id));
 	const orderOf = (id: string) => order.get(id) ?? 0;
-	const wants = (state: PageState, stage: Stage) =>
-		wantsStage(state.route, stage);
-
 	const execution = createPageSteps({
 		options,
 		agents,
-		designerRole,
-		reviewerRole,
 		initialTokens: tokens,
 		theme,
-		target,
 		devices,
 		checks,
-		matchedSkills,
+
 		designSystemOf,
 		templateOf,
 	});
@@ -132,10 +109,7 @@ export function pageWorkflow(
 		id: options.spec?.id ?? "page",
 		title: options.spec?.title ?? "页面生成",
 		preview: (state) => ({
-			artifacts: buildArtifacts(
-				state,
-				state.effectiveTokens ?? execution.getTokens(),
-			),
+			artifacts: buildArtifacts(state, state.effectiveTokens ?? tokens),
 			...(state.artifactDir ? { directory: state.artifactDir } : {}),
 			...(state.previewEntry ? { entry: state.previewEntry } : {}),
 		}),
@@ -176,14 +150,14 @@ export function pageWorkflow(
 							state.handoff !== undefined
 								? undefined
 								: {
-										id: `design-approval-${state.clarifications.length}`,
+										id: `design-approval-${Object.keys(state.clarifications).length}`,
 										title: "设计方案已整理，请确认后开始生成页面",
 										questions: [
 											{
 												id: "decision",
 												label: [
 													"请使用确认卡片下方的按钮继续、修改方案或停止任务。当前方案摘要：",
-													`累计补充：${state.clarifications.join("；").slice(-1200)}`,
+													`累计补充：${Object.values(state.clarifications).join("；").slice(-1200)}`,
 													...agents.design
 														.map((member) =>
 															state.experts[member.role]?.slice(0, 600),
@@ -210,10 +184,10 @@ export function pageWorkflow(
 							if (answers.decision?.trim() !== "确认")
 								throw new RunCancelled("design-approval");
 							if (answers.notes?.trim())
-								ctx.state.clarifications = [
-									...ctx.state.clarifications,
+								ctx.questions.record(
+									ctx.state.clarifications,
 									`人工确认时补充：${answers.notes.trim()}`,
-								];
+								);
 							await execution.syncBrief(ctx);
 						},
 					},
@@ -228,10 +202,10 @@ export function pageWorkflow(
 				return;
 			}
 			if (answers.notes?.trim())
-				ctx.state.clarifications = [
-					...ctx.state.clarifications,
+				ctx.questions.record(
+					ctx.state.clarifications,
 					`人工修改：${answers.notes.trim()}`,
-				];
+				);
 			if (ctx.state.route) {
 				const selected = (answers.scope ?? PAGE_DEFAULT_SCOPE)
 					.split("\n")
@@ -255,9 +229,6 @@ export function pageWorkflow(
 			}
 			await execution.syncBrief(ctx);
 		},
-		async restore(state) {
-			execution.restore(state);
-		},
 		init: initialPageState,
 		steps: execution.steps
 			// Steps disabled in the orchestration file do not run; order still follows code dependencies.
@@ -267,7 +238,7 @@ export function pageWorkflow(
 			// A routed request stops after the transfer note: every design step reports why it did not
 			// run instead of completing with an empty result.
 			.map((item) => {
-				const config = configured.get(item.id);
+				const config = agents.step(item.id);
 				return {
 					...item,
 					...(config?.dependsOn === undefined
@@ -297,45 +268,37 @@ export function pageWorkflow(
 						)
 							return "局部批注修改：复用已有设计，直接返工受影响区块";
 
+						const readOnly =
+							state.route?.mode === "inspect" ||
+							state.route?.mode === "research";
 						if (
-							["implement", "rework", "refine", "scaffold", "build"].includes(
-								item.id,
-							) &&
-							["inspect", "research"].includes(ctxMode(state))
-						)
-							return "本轮是只读任务，不修改页面";
-						if (
+							readOnly &&
 							[
 								"business",
 								"brand",
 								"ux",
 								"ui",
 								"spec",
+								"scaffold",
+								"install",
+								"implement",
+								"rework",
+								"build",
 								"compose",
 								"critique",
-							].includes(item.id) &&
-							["inspect", "research"].includes(ctxMode(state))
+								"refine",
+							].includes(item.id)
 						)
-							return "只读任务复用现有交付，不生成设计或页面";
+							return "只读任务复用现有交付，不安装依赖或修改页面";
 						if (
 							["verify", "verify-browser"].includes(item.id) &&
-							["inspect", "research"].includes(ctxMode(state)) &&
+							readOnly &&
 							!state.html
 						)
 							return "本轮没有待测网页，只交付分析结果";
 						if (item.id === "baseline" && !options.continuationSource)
 							return "新会话没有上一版交付";
-						if (item.id === "rework" && !options.feedback?.length)
-							return "没有局部批注";
-						if (
-							ROUTED_STAGES.has(item.id) &&
-							!(
-								item.id === "review" &&
-								["inspect", "research"].includes(ctxMode(state))
-							) &&
-							!(item.id === "refine" && state.manualRepair) &&
-							!wants(state, item.id as Stage)
-						)
+						if (!wantsStage(state.route, item.id))
 							return "任务计划未选择此专家阶段";
 						return undefined;
 					},
@@ -344,15 +307,9 @@ export function pageWorkflow(
 							...context,
 							runtime: agents.runtime(
 								item.id,
-								context.runtime,
-								context.publish,
-								context.workspace,
+								context,
 								designSystemOf,
-								() =>
-									renderRequirements(
-										context.input,
-										context.state.clarifications,
-									),
+								execution.answererFor(context, item.id),
 							),
 						}),
 				};
@@ -401,25 +358,9 @@ export function pageWorkflow(
 	return workflow;
 }
 
-const ROUTED_STAGES = new Set([
-	"business",
-	"brand",
-	"discover",
-	"ux",
-	"ui",
-	"implement",
-	"review",
-	"critique",
-	"refine",
-]);
-
 const GATE_FREE = new Set([
 	"classify",
 	"match-skills",
 	"route-demand",
 	"deliver",
 ]);
-
-function ctxMode(state: PageState): string {
-	return state.route?.mode ?? "create";
-}

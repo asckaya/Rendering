@@ -1,5 +1,12 @@
-import { describe, expect, it } from "bun:test";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { afterAll, describe, expect, it } from "bun:test";
+import {
+	linkSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,7 +21,9 @@ mkdirSync(join(designRoot, "components"), { recursive: true });
 mkdirSync(outside, { recursive: true });
 writeFileSync(join(designRoot, "components", "ui.css"), ".cw {}");
 writeFileSync(join(outside, "secret.txt"), "secret");
+writeFileSync(join(cwd, "brief.md"), "brief");
 const options = { readRoots: [designRoot] };
+afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("workspace guard for direct tools", () => {
 	it("keeps direct reads inside the task workspace and declared reference roots", () => {
@@ -88,69 +97,77 @@ describe("workspace guard for direct tools", () => {
 		).toBeUndefined();
 	});
 
-	it.skipIf(process.platform === "win32")(
-		"blocks symlink escapes out of the workspace",
-		() => {
-			const linkRoot = mkdtempSync(join(tmpdir(), "rendering-guard-link-"));
-			symlinkSync(join(outside, "secret.txt"), join(linkRoot, "link.txt"));
+	it("blocks symlink escapes out of the workspace", () => {
+		const linkRoot = mkdtempSync(join(root, "rendering-guard-link-"));
+		symlinkSync(join(outside, "secret.txt"), join(linkRoot, "link.txt"));
+		expect(
+			workspaceGuardViolation(
+				"read",
+				{ path: join(linkRoot, "link.txt") },
+				linkRoot,
+			),
+		).toBeTruthy();
+	});
+
+	it("enforces exact files and directory boundaries against aliases, dangling links and shared inodes", () => {
+		const scoped = { writePaths: ["dist/index.html", "src/"] };
+		mkdirSync(join(cwd, "src"));
+		symlinkSync(join(outside, "missing"), join(cwd, "src/link"));
+		symlinkSync(outside, join(cwd, "src/other"));
+		linkSync(join(outside, "secret.txt"), join(cwd, "src/shared"));
+		for (const tool of ["write", "edit", "import_asset"]) {
+			for (const path of ["dist/index.html", "src/ui/page.tsx"]) {
+				expect(
+					workspaceGuardViolation(tool, { path }, cwd, scoped),
+				).toBeUndefined();
+			}
+			for (const path of [
+				"src/../package.json",
+				"src-copy/index.ts",
+				"dist/index.html.bak",
+				"src/link",
+				"src/other/x",
+				"src/shared",
+				"ledger/task.md",
+				"vite.config.js",
+				"review/review.md",
+				"/tmp/check11.py",
+			]) {
+				expect(
+					workspaceGuardViolation(tool, { path }, cwd, scoped),
+				).toBeTruthy();
+			}
+			expect(
+				workspaceGuardViolation(tool, { path: "src/page.tsx" }, cwd, {
+					writePaths: [],
+				}),
+			).toBeTruthy();
+		}
+		symlinkSync(join(outside, "secret.txt"), join(cwd, "can’t.md"));
+		for (const path of [
+			"can't.md",
+			"~/file",
+			"@../outside/secret.txt",
+			pathToFileURL(join(outside, "secret.txt")).href,
+		]) {
+			expect(workspaceGuardViolation("read", { path }, cwd)).toBeTruthy();
+		}
+	});
+
+	it("requires a host preview even for loopback and local files", () => {
+		for (const url of [
+			"about:blank",
+			"http://127.0.0.1:8787/api",
+			pathToFileURL(join(cwd, "dist/index.html")).href,
+		]) {
 			expect(
 				workspaceGuardViolation(
-					"read",
-					{ path: join(linkRoot, "link.txt") },
-					linkRoot,
+					"mcp__playwright__browser_navigate",
+					{ url },
+					cwd,
+					options,
 				),
 			).toBeTruthy();
-		},
-	);
-
-	it("keeps browser navigation on local workspace files, loopback and about:blank", () => {
-		expect(
-			workspaceGuardViolation(
-				"mcp__playwright__browser_navigate",
-				{ url: pathToFileURL(join(cwd, "dist", "index.html")).href },
-				cwd,
-				options,
-			),
-		).toBeUndefined();
-		expect(
-			workspaceGuardViolation(
-				"mcp__playwright__browser_navigate",
-				{ url: pathToFileURL(join(outside, "secret.txt")).href },
-				cwd,
-				options,
-			),
-		).toBeTruthy();
-		expect(
-			workspaceGuardViolation(
-				"mcp__playwright__browser_navigate",
-				{ url: "http://127.0.0.1:8787/api/preview/run/index.html" },
-				cwd,
-				options,
-			),
-		).toBeUndefined();
-		expect(
-			workspaceGuardViolation(
-				"mcp__playwright__browser_navigate",
-				{ url: "http://[::1]:8787/api/preview/run/index.html" },
-				cwd,
-				options,
-			),
-		).toBeUndefined();
-		expect(
-			workspaceGuardViolation(
-				"mcp__playwright__browser_navigate",
-				{ url: "https://example.com" },
-				cwd,
-				options,
-			),
-		).toBeTruthy();
-		expect(
-			workspaceGuardViolation(
-				"mcp__playwright__browser_navigate",
-				{ url: "about:blank" },
-				cwd,
-				options,
-			),
-		).toBeUndefined();
+		}
 	});
 });

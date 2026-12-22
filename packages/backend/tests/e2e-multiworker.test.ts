@@ -3,7 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
-import type { Answers, QuestionForm } from "../src/core/run/questions.ts";
+import type {
+	ExpertAnswerer,
+	QuestionForm,
+} from "../src/core/run/questions.ts";
+import { workerCount } from "../src/modes/http/cluster.ts";
 import { serve } from "../src/modes/http/index.ts";
 
 /**
@@ -20,9 +24,7 @@ vi.mock("../src/workflows/page/index.ts", async () => {
 	const { step } = await import("../src/core/run/workflow-step.ts");
 	const { initialPageState } = await import("../src/workflows/page/state.ts");
 	return {
-		pageWorkflow: (options: {
-			answerer: (form: QuestionForm) => Promise<Answers | undefined>;
-		}) =>
+		pageWorkflow: (options: { answerer: ExpertAnswerer }) =>
 			defineWorkflow({
 				id: "page",
 				title: "跨进程确认",
@@ -42,7 +44,11 @@ vi.mock("../src/workflows/page/index.ts", async () => {
 								},
 							],
 						};
-						await options.answerer(control.form);
+						await options.answerer(control.form, {
+							step: "ask",
+							ordinal: 1,
+							signal,
+						});
 						// Real steps re-check the signal after a pause; a cancelled run must not finish as done.
 						signal.throwIfAborted();
 					}),
@@ -58,6 +64,7 @@ const roots: string[] = [];
 const servers: Server[] = [];
 const originalWorkerId = process.env.RENDERING_WORKER_ID;
 const originalAdminToken = process.env.RENDERING_ADMIN_TOKEN;
+const originalWorkers = process.env.RENDERING_WORKERS;
 
 afterEach(async () => {
 	for (const server of servers.splice(0).reverse()) await server.close();
@@ -65,6 +72,17 @@ afterEach(async () => {
 		await rm(root, { recursive: true, force: true });
 	restore("RENDERING_WORKER_ID", originalWorkerId);
 	restore("RENDERING_ADMIN_TOKEN", originalAdminToken);
+	restore("RENDERING_WORKERS", originalWorkers);
+});
+
+it("shares a fixed listener only with explicit worker configuration", () => {
+	delete process.env.RENDERING_WORKERS;
+	expect(workerCount()).toBe(1);
+	process.env.RENDERING_WORKERS = "3";
+	expect(workerCount()).toBe(3);
+	expect(workerCount("2")).toBe(2);
+	for (const value of ["0", "-1", "2.5", "invalid"])
+		expect(() => workerCount(value)).toThrow("正整数");
 });
 
 function restore(name: string, value: string | undefined): void {

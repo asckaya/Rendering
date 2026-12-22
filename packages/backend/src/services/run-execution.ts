@@ -258,8 +258,7 @@ export async function executeRun(
 				devices,
 				resourceRoot,
 				workspace: workspacePath,
-				projectDir: project.dir,
-				artifactsDir: project.artifactsDir,
+
 				continuationSource: conversation.memory.sourceRunId,
 				feedback: task.feedback?.map((item) => ({
 					file: item.file,
@@ -270,12 +269,12 @@ export async function executeRun(
 					...(item.text === undefined ? {} : { text: item.text }),
 					comment: item.comment,
 				})),
-				answerer: (form: QuestionForm) =>
+				answerer: (form, { step, ordinal, signal: nodeSignal }) =>
 					questions.ask({
 						runId: id,
-						form,
+						form: { ...form, id: `expert-${step}-${ordinal}-${form.id}` },
 						bus,
-						signal,
+						signal: nodeSignal,
 						fallback: config.answerer,
 					}),
 				revision,
@@ -306,17 +305,10 @@ export async function executeRun(
 						},
 						answerer: async (form) => {
 							const key = formIdFor(id, form);
-							const accepted = store
-								.events(id, 100000)
-								.findLast(
-									(event) =>
-										event.type === "question:answered" && event.formId === key,
-								);
-							return accepted?.type === "question:answered" &&
-								["确认", "确认交付"].includes(
-									accepted.answers.decision?.trim() ?? "",
-								)
-								? accepted.answers
+							const accepted = store.answerTo(id, key);
+							return accepted &&
+								["确认", "确认交付"].includes(accepted.decision?.trim() ?? "")
+								? accepted
 								: undefined;
 						},
 					}),

@@ -1,98 +1,63 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
 	type Tokens,
 	toCssVariables,
 } from "../../core/design/design-tokens.ts";
-import {
-	entryOf,
-	previewEntryOf,
-	type Target,
-} from "../../core/design/target.ts";
+import { PAGE_ENTRY, type Target } from "../../core/design/target.ts";
+import { annotateHtmlAnchors } from "../../core/design/ui-anchor.ts";
+import { injectAnchorRuntime } from "../../core/design/ui-anchor-runtime.ts";
+import { annotateSourceDirectory } from "../../core/design/ui-anchor-source.ts";
+import { readIfExists } from "../../core/run/workspace-files.ts";
 import { envelope, isCompleteDocument } from "./html.ts";
 import type { PageState } from "./state.ts";
+
+export async function buildPage(workspace: string, signal: AbortSignal) {
+	const { buildVite } = await import("../../core/infra/build-sandbox.ts");
+	await annotateSourceDirectory(workspace, "src");
+	await buildVite(workspace, signal);
+	const entry = join(workspace, PAGE_ENTRY);
+	const html = await readFile(entry, "utf8");
+	await writeFile(entry, injectAnchorRuntime(html));
+}
 
 export async function composePage(
 	state: PageState,
 	workspace: string,
 	tokens: Tokens,
 	target: Target,
-	designerRole = "page-designer",
+	designerRole: string,
 ): Promise<void> {
-	for (const candidate of target.artifacts) {
-		const built = join(workspace, candidate);
-		if (!existsSync(built)) continue;
-
-		// A single-file target is the file itself; directory targets (a React/Vue dist) go through the preview entry.
-		const isDir = (await stat(built)).isDirectory();
-		const entry = isDir ? previewEntryOf(target) : candidate;
-		if (entry === undefined || !existsSync(join(workspace, entry))) continue;
-
-		if (!target.build && entry.endsWith(".html")) {
-			const directory = dirname(entry);
-			if (
-				directory !== "." &&
-				!existsSync(join(workspace, directory, "assets")) &&
-				existsSync(join(workspace, "assets"))
-			)
-				await cp(
-					join(workspace, "assets"),
-					join(workspace, directory, "assets"),
-					{ recursive: true },
-				);
-			if (existsSync(join(workspace, directory, "assets"))) {
-				if (directory === ".") {
-					await mkdir(join(workspace, "dist"), { recursive: true });
-					await cp(join(workspace, entry), join(workspace, "dist/index.html"));
-					await cp(join(workspace, "assets"), join(workspace, "dist/assets"), {
-						recursive: true,
-					});
-					state.artifactDir = "dist";
-				} else state.artifactDir = directory;
-			}
-		}
-		const contents = await readFile(join(workspace, entry), "utf8");
-		if (!entry.endsWith(".html") || isCompleteDocument(contents)) {
-			state.html = contents;
-			state.experts.built = entry;
-			if (isDir) state.artifactDir = candidate;
-			return;
-		}
-	}
-
-	const reply = state.experts[designerRole] ?? "";
-	// An expert may answer with the full document instead of writing the file, in which case it is adopted directly.
-	if (isCompleteDocument(reply)) {
-		state.html = reply;
-		state.experts.built = "reply";
+	if (target.id === "arkts") {
+		if (!existsSync(join(workspace, target.source)))
+			throw new Error("缺少 ArkTS 交付源码");
+		state.artifactDir = target.source;
+		state.experts.built = target.source;
+		delete state.previewEntry;
 		return;
 	}
-
-	// A page is markup. Narration that happens to sit in the transcript is not a document: composing it
-	// into <body> would put prose behind a normal-looking delivery check and ship a blank page.
-	const markup = (value: string): boolean =>
-		/<(section|div|main|header|footer|nav|article|aside|h1|h2|ul|p)\b/iu.test(
-			value,
+	const path = join(workspace, PAGE_ENTRY);
+	if (target.vite) {
+		state.html = await readFile(path, "utf8");
+		if (!isCompleteDocument(state.html))
+			throw new Error("Vite 构建入口不是完整 HTML 文档");
+		state.artifactDir = "dist";
+	} else {
+		const file = await readIfExists(workspace, PAGE_ENTRY);
+		const source = file ?? state.experts[designerRole] ?? "";
+		const markup =
+			/<(section|div|main|header|footer|nav|article|aside|h1|h2|ul|p)\b/iu.test(
+				source,
+			);
+		state.html = annotateHtmlAnchors(
+			isCompleteDocument(source)
+				? source
+				: envelope(markup ? source : "", toCssVariables(tokens)),
 		);
-	const body = [state.experts[designerRole] ?? ""]
-		.filter((value) => markup(value))
-		.join("\n");
-
-	state.html = envelope(body, toCssVariables(tokens));
-
-	// Only single-file targets get the fallback page: for directory targets the deliverable is the bundle,
-	// and dropping a static index.html in would shadow the real build output.
-	const entry = entryOf(target);
-	if (entry === undefined) {
-		state.html = "";
-		return;
+		if (existsSync(join(workspace, "dist/assets"))) state.artifactDir = "dist";
+		await mkdir(join(workspace, "dist"), { recursive: true });
+		await writeFile(path, state.html);
 	}
-
-	const path = join(workspace, entry);
-	await mkdir(join(path, ".."), { recursive: true });
-	await writeFile(path, state.html, "utf8");
-	state.experts.built = entry;
+	state.experts.built = PAGE_ENTRY;
 }
-
-/** Group failed findings by owner and send them back, up to maxRounds rounds. */

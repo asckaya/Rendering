@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { runWorkflow } from "../src/core/run/workflow.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
-import { TEST_EXPERTS } from "./fixtures/experts.ts";
+import { PAGE_ROUTE, TEST_EXPERTS } from "./fixtures/experts.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 it("classifies the employee request rather than production keywords inside attached HTML", async () => {
@@ -19,7 +19,9 @@ it("classifies the employee request rather than production keywords inside attac
 			requestText: request,
 		});
 		const prompts: string[] = [];
-		const fake = fakeRuntime({ router: "page" });
+		const fake = fakeRuntime({
+			router: PAGE_ROUTE,
+		});
 		const result = await runWorkflow(
 			{
 				...workflow,

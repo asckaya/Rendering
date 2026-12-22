@@ -272,7 +272,7 @@ export async function completeConversation(
 ) {
 	const turns = memory.turns.map((turn) =>
 		turn.runId === memory.runId
-			? { ...turn, answers: [...state.clarifications] }
+			? { ...turn, answers: Object.values(state.clarifications) }
 			: turn,
 	);
 	await saveMemory(root, { ...memory, turns, sourceRunId: memory.runId });

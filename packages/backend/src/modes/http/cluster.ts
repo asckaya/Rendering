@@ -1,20 +1,15 @@
-import { capacity } from "../../core/capacity.ts";
 import { createLogger } from "../../utils/log.ts";
 
 const log = createLogger("cluster");
 
-/**
- * How many worker processes to run.
- *
- * The workload is I/O bound, so more workers than cores buys nothing; half the cores keeps the
- * machine responsive while a browser check bursts. `RENDERING_WORKERS` overrides.
- */
-export function workerCount(configured: number | undefined): number {
-	if (configured !== undefined && Number.isFinite(configured))
-		return Math.max(1, Math.floor(configured));
-	const raw = Number(process.env.RENDERING_WORKERS);
-	if (Number.isFinite(raw) && raw > 0) return Math.floor(raw);
-	return capacity().workers;
+/** A shared listener requires an explicit deployment choice. */
+export function workerCount(
+	configured = process.env.RENDERING_WORKERS,
+): number {
+	const count = Number(configured ?? 1);
+	if (!Number.isSafeInteger(count) || count < 1)
+		throw new Error("worker 数量必须为正整数");
+	return count;
 }
 
 /** Re-run the current entry (source or compiled executable) for a worker slot. */

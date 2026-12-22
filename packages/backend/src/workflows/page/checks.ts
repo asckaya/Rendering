@@ -1,4 +1,5 @@
 import type { DesignSystem } from "../../core/design/design-system.ts";
+import { componentEvidence } from "../../core/design/html-components.ts";
 import { type Check, check, type Finding } from "../../core/run/checks.ts";
 import type { PageState } from "./state.ts";
 
@@ -20,60 +21,42 @@ export interface CheckOwners {
 export function pageChecks(
 	owners: CheckOwners,
 	fileBased = false,
-	designSystem?: DesignSystem | (() => DesignSystem | undefined),
+	designSystemOf?: () => Promise<DesignSystem | undefined>,
 ): readonly Check<PageState>[] {
 	const designerRole = owners.designer;
 	const brandRole = owners.ui ?? designerRole;
 	const requiredExperts = [owners.ux, owners.ui, owners.designer].filter(
 		(id): id is string => id !== undefined,
 	);
-	const designSystemOf = () =>
-		typeof designSystem === "function" ? designSystem() : designSystem;
 	return [
-		...(designSystem === undefined
+		...(designSystemOf === undefined
 			? []
 			: [
 					check<PageState>(
 						"component-library",
-						"复用了设计系统组件库",
-						({ html }) => {
-							const required = designSystemOf()?.requiredComponents ?? [];
-							if (required.length === 0) return [];
-							const missing = required.filter((component) => {
-								if (!html.includes(component.markup)) return true;
-								if (!html.includes(component.style)) return true;
-								return (
-									component.script !== undefined &&
-									!html.includes(component.script)
-								);
-							});
-							if (missing.length === 0) {
-								return [
-									{
-										check: "复用了设计系统组件库",
-										level: "pass",
-										message: `${required.length} 个必需组件均已复用`,
-									},
-								];
-							}
-							return [
-								{
-									check: "复用了设计系统组件库",
-									level: "fail",
-									owner: designerRole,
-									message: `缺少 ${missing.length} 个设计系统组件`,
-									evidence: missing
-										.map((component) =>
-											[
-												`${component.label}：需包含 ${component.markup}、${component.style}`,
-												...(component.script === undefined
-													? []
-													: [`、${component.script}`]),
-											].join(""),
-										)
-										.join("；"),
-								},
-							];
+						"设计系统组件依赖",
+						async ({ html }) => {
+							const library = (await designSystemOf())?.components;
+							if (!library) return [];
+							const { count, missing } = componentEvidence(library, html);
+							if (!count) return [];
+							return missing.length
+								? [
+										{
+											check: "设计系统组件依赖",
+											level: "fail",
+											owner: designerRole,
+											message: `${missing.length} 个已引用组件缺少样式或交互脚本`,
+											evidence: missing.join("；"),
+										},
+									]
+								: [
+										{
+											check: "设计系统组件依赖",
+											level: "pass",
+											message: `${count} 个已引用组件的样式与脚本标记齐全`,
+										},
+									];
 						},
 					),
 				]),
@@ -143,8 +126,6 @@ export function pageChecks(
 					],
 		),
 
-		// A static page is delivered as a document. When the designer wrote nothing, the pipeline
-		// ships the bare envelope — that is a missing deliverable, not a suggestion.
 		check<PageState>("workspace-build", "工作目录有构建产物", ({ experts }) =>
 			experts.built === undefined
 				? [
@@ -152,7 +133,7 @@ export function pageChecks(
 							check: "工作目录有构建产物",
 							level: "fail",
 							owner: designerRole,
-							message: "没有可运行的完整页面产物，用的是最小信封",
+							message: "缺少交付目标指定的产物",
 							evidence: "期望专家在交付目标约定的位置产出完整文档",
 						},
 					]
@@ -160,11 +141,7 @@ export function pageChecks(
 						{
 							check: "工作目录有构建产物",
 							level: "pass",
-							// "reply" is not a path: the expert answered with the document instead of writing it.
-							message:
-								experts.built === "reply"
-									? "采用专家回复中的完整文档"
-									: `采用工作目录产物 ${experts.built}`,
+							message: `采用工作目录产物 ${experts.built}`,
 						},
 					],
 		),

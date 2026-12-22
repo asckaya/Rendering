@@ -23,7 +23,7 @@ describe("UI-kit adapter", () => {
 	});
 
 	it("targets point at real delivery targets", () => {
-		const known = new Set(TARGETS.map((target) => target.id));
+		const known = new Set<string>(TARGETS.map((target) => target.id));
 
 		for (const kit of UI_KITS) {
 			expect(kit.targets.length).toBeGreaterThan(0);
@@ -78,6 +78,8 @@ describe("UI-kit adapter", () => {
 		expect(resolveUiKitFor("react-vite", "antd")).toMatchObject({ id: "antd" });
 		expect(resolveUiKitFor("static-html")).toBeUndefined();
 		expect(resolveUiKitFor("vue-vite")).toBeUndefined();
+		expect(() => resolveUiKitFor("react-vite", "vant")).toThrow();
+		expect(() => resolveUiKitFor("vue-vite", "unknown")).toThrow();
 	});
 
 	it("an unknown kit returns undefined", () => {

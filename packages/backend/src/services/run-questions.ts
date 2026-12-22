@@ -106,16 +106,10 @@ export function createQuestionDesk(input: {
 			pending.delete(runId);
 		},
 		ask: ({ runId, form, bus, signal, fallback, durable = false }) => {
+			if (pending.has(runId)) throw new Error("同一运行只能有一张待回答表单");
 			const formId = formIdFor(runId, form);
 			const accepted = input.store.answerTo(runId, formId);
 			if (accepted !== undefined) return Promise.resolve(accepted);
-			bus.emit({
-				type: "question:asked",
-				formId,
-				form: form.id,
-				title: form.title,
-				questions: form.questions,
-			});
 
 			return new Promise<Answers | undefined>((resolve, reject) => {
 				let settled = false;
@@ -165,6 +159,8 @@ export function createQuestionDesk(input: {
 				};
 				if (!durable)
 					timer = setTimeout(() => {
+						check();
+						if (settled) return;
 						bus.emit({
 							type: "question:skipped",
 							formId,
@@ -182,7 +178,20 @@ export function createQuestionDesk(input: {
 				poll = setInterval(check, 500);
 				poll.unref();
 				signal.addEventListener("abort", aborted, { once: true });
-				if (signal.aborted) aborted();
+				if (signal.aborted) return aborted();
+				try {
+					bus.emit({
+						type: "question:asked",
+						formId,
+						form: form.id,
+						title: form.title,
+						questions: form.questions,
+					});
+				} catch (error) {
+					fail(error);
+					return;
+				}
+				if (settled) return;
 
 				// Local embedders and tests answer in-process; still record it as an event.
 				if (fallback !== undefined) {
@@ -251,7 +260,11 @@ export function checkAnswer(input: {
 			code: "INVALID_ANSWER",
 			message: `请在操作项中选择或输入：${actions.join(" / ")}；补充意见请填在补充要求栏。`,
 		};
-	if (answers.decision?.trim() === "修改方案" && !answers.notes?.trim())
+	if (
+		form?.id.startsWith("design-approval-") &&
+		answers.decision?.trim() === "修改方案" &&
+		!answers.notes?.trim()
+	)
 		return {
 			code: "INVALID_ANSWER",
 			message: "选择修改方案时，请填写补充要求或修改意见。",

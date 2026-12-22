@@ -21,12 +21,11 @@ export const pagePlugin = defineWorkflowPlugin<PageState>({
 			...(context.contracts ? { contracts: context.contracts } : {}),
 			...(context.spec === undefined ? {} : { spec: context.spec }),
 			experts: context.experts,
-			skills: [...context.skills],
+			skills: context.skills,
 			target: config.target,
 			...(config.designSource === undefined
 				? {}
 				: { designSource: config.designSource }),
-			outputDir: context.artifactsDir,
 			...(context.continuationSource
 				? {
 						continuationSource: context.continuationSource,

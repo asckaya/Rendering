@@ -28,12 +28,8 @@ const sdk = vi.hoisted(() => ({
 	create: vi.fn(),
 	getModel: vi.fn(),
 	reload: vi.fn(),
+	getExtensions: vi.fn(),
 	createSession: vi.fn(),
-	createSettings: vi.fn(),
-	getModels: vi.fn(),
-	getAvailable: vi.fn(),
-	getAvailableSnapshot: vi.fn(),
-	hasConfiguredAuth: vi.fn(),
 	subscribe: vi.fn(),
 	prompt: vi.fn(),
 	abort: vi.fn(),
@@ -56,20 +52,20 @@ const sdk = vi.hoisted(() => ({
 }));
 vi.mock("@earendil-works/pi-coding-agent", () => ({
 	ModelRuntime: { create: sdk.create },
-	SettingsManager: { create: sdk.createSettings },
+	SessionManager: { inMemory: (cwd: string) => ({ cwd }) },
 	getAgentDir: () => "/test/agent",
 	DefaultResourceLoader: class {
 		constructor(options: Record<string, unknown>) {
 			sdk.loaders.push(options);
 		}
 		reload = sdk.reload;
+		getExtensions = sdk.getExtensions;
 	},
 	createAgentSession: sdk.createSession,
 	createMcpExtension: (options: typeof sdk.mcpOptions) => {
 		sdk.mcpOptions = options;
 		return () => undefined;
 	},
-	createBashTool: () => ({ name: "bash", execute: vi.fn() }),
 }));
 
 beforeEach(() => {
@@ -79,21 +75,10 @@ beforeEach(() => {
 	sdk.mcpOptions = undefined;
 	sdk.create.mockResolvedValue({
 		getModel: sdk.getModel,
-		getModels: sdk.getModels,
-		getAvailable: sdk.getAvailable,
-		getAvailableSnapshot: sdk.getAvailableSnapshot,
-		hasConfiguredAuth: sdk.hasConfiguredAuth,
 	});
 	sdk.getModel.mockReturnValue({ id: "physical", provider: "test" });
-	sdk.getModels.mockReturnValue([]);
-	sdk.getAvailable.mockResolvedValue([]);
-	sdk.getAvailableSnapshot.mockReturnValue([]);
-	sdk.hasConfiguredAuth.mockReturnValue(true);
-	sdk.createSettings.mockReturnValue({
-		getDefaultProvider: () => undefined,
-		getDefaultModel: () => undefined,
-	});
 	sdk.reload.mockResolvedValue(undefined);
+	sdk.getExtensions.mockReturnValue({ errors: [] });
 	sdk.subscribe.mockImplementation((listener: (event: SdkEvent) => void) => {
 		sdk.listener = listener;
 		return sdk.unsubscribe;
@@ -109,6 +94,7 @@ beforeEach(() => {
 	});
 	sdk.createSession.mockResolvedValue({
 		session: {
+			extensionRunner: { emit: vi.fn() },
 			subscribe: sdk.subscribe,
 			prompt: sdk.prompt,
 			abort: sdk.abort,
@@ -124,7 +110,145 @@ async function collect(events: AsyncIterable<AgentEvent>) {
 	return result;
 }
 
+function invokeTool(
+	id: number,
+	name: string,
+	args: Record<string, unknown>,
+	text: string,
+	isError = false,
+) {
+	const call = { toolName: name, toolCallId: String(id) };
+	sdk.listener?.({ type: "tool_execution_start", ...call, args });
+	sdk.listener?.({
+		type: "tool_execution_end",
+		...call,
+		result: { content: [{ type: "text", text }] },
+		isError,
+	});
+}
+
 describe("real session arguments and lifecycle of the pi adapter", () => {
+	it.each(["error", "aborted"])(
+		"rejects partial text after a provider stop of %s",
+		async (stopReason) => {
+			sdk.prompt.mockImplementation(async () => {
+				sdk.listener?.({
+					type: "message_end",
+					message: {
+						role: "assistant",
+						stopReason,
+						content: [{ type: "text", text: "partial report" }],
+						usage: {
+							input: 1,
+							output: 1,
+							cacheRead: 0,
+							cacheWrite: 0,
+							totalTokens: 2,
+							cost: {
+								input: 0,
+								output: 0,
+								cacheRead: 0,
+								cacheWrite: 0,
+								total: 0,
+							},
+						},
+					},
+				});
+			});
+			await expect(
+				collect(createPiRuntime().run({ role: "review", prompt: "review" })),
+			).rejects.toMatchObject({
+				code: stopReason === "error" ? "EXTERNAL_SERVICE" : "MODEL_ABORTED",
+			});
+			expect(sdk.dispose).toHaveBeenCalledOnce();
+		},
+	);
+
+	it("disposes an unbound session without prompting", async () => {
+		sdk.bindExtensions.mockRejectedValueOnce(new Error("unbound"));
+		await expect(
+			collect(createPiRuntime().run({ role: "review", prompt: "review" })),
+		).rejects.toThrow("unbound");
+		expect(sdk.prompt).not.toHaveBeenCalled();
+		expect(sdk.dispose).toHaveBeenCalledOnce();
+	});
+	it.each(["read", "edit"])(
+		"stops consecutive identical observations or failures for %s, retaining the evidence",
+		async (name) => {
+			sdk.prompt.mockImplementation(async () => {
+				for (let n = 0; n < 3; n++)
+					invokeTool(
+						n,
+						name,
+						{ path: "dist/index.html" },
+						"unchanged",
+						name === "edit",
+					);
+			});
+			const completed: AgentEvent[] = [];
+			async function consume() {
+				for await (const event of createPiRuntime().run({
+					role: "expert",
+					prompt: "x",
+				})) {
+					if (event.type === "tool" && event.phase === "completed")
+						completed.push(event);
+				}
+			}
+			await expect(consume()).rejects.toMatchObject({ code: "TOOL_LOOP" });
+			expect(completed).toHaveLength(3);
+			expect(sdk.abort).toHaveBeenCalledOnce();
+			expect(sdk.dispose).toHaveBeenCalledOnce();
+		},
+	);
+
+	it("distinguishes chunks, changes after trace truncation and intervening writes", async () => {
+		sdk.prompt.mockImplementation(async () => {
+			for (let n = 0; n < 5; n++)
+				invokeTool(n, "read", { path: "app", offset: n * 100 }, "same");
+			for (let n = 5; n < 9; n++)
+				invokeTool(n, "read", { path: "app" }, "a".repeat(13000) + n);
+			for (let n = 9; n < 15; n++)
+				invokeTool(
+					n,
+					n === 11 || n === 14 ? "edit" : "read",
+					{ path: "app" },
+					"same",
+				);
+			sdk.listener?.({
+				type: "message_update",
+				assistantMessageEvent: { type: "text_delta", delta: "progress" },
+			});
+			sdk.listener?.({
+				type: "message_end",
+				message: {
+					role: "assistant",
+					stopReason: "stop",
+					content: [{ type: "text", text: "final" }],
+					usage: {
+						input: 1,
+						output: 1,
+						cacheRead: 0,
+						cacheWrite: 0,
+						totalTokens: 2,
+						cost: {
+							input: 0,
+							output: 0,
+							cacheRead: 0,
+							cacheWrite: 0,
+							total: 0,
+						},
+					},
+				},
+			});
+		});
+		const events = await collect(
+			createPiRuntime().run({ role: "expert", prompt: "x" }),
+		);
+		expect(events.at(-1)).toEqual({ type: "end", text: "final" });
+		expect(sdk.abort).not.toHaveBeenCalled();
+	});
+
 	it("emits every reported token counter for each finished model call", async () => {
 		sdk.prompt.mockImplementation(async () => {
 			sdk.listener?.({
@@ -411,7 +535,7 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 					dispose: sdk.dispose,
 				},
 			});
-			await collect(
+			const events = await collect(
 				createPiRuntime().run({
 					role: "review",
 					prompt: "复核",
@@ -422,34 +546,10 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 				expect.stringContaining("本次附上当前页面截图"),
 				expect.objectContaining({ images: expect.any(Array) }),
 			);
+			expect(events).toContainEqual({ type: "images", attached: true });
 		} finally {
 			await rm(folder, { recursive: true, force: true });
 		}
-	});
-
-	it("reports image support from pi's default model when no product registry exists", async () => {
-		sdk.getModels.mockReturnValue([
-			{
-				id: "selected",
-				provider: "test",
-				name: "selected",
-				input: ["text", "image"],
-			},
-		]);
-		sdk.getModel.mockReturnValue({
-			id: "selected",
-			provider: "test",
-			input: ["text", "image"],
-		});
-		sdk.createSettings.mockReturnValue({
-			getDefaultProvider: () => "test",
-			getDefaultModel: () => "selected",
-		});
-		const runtime = createPiRuntime({ agentDir: "/test/agent", cwd: "/task" });
-		const canReadImages = runtime.canReadImages;
-		if (canReadImages === undefined) throw new Error("canReadImages 缺失");
-		await expect(canReadImages()).resolves.toBe(true);
-		await expect(canReadImages("selected")).resolves.toBe(true);
 	});
 
 	it("discloses unavailable visual review without submitting images to text-only models", async () => {
@@ -479,12 +579,7 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 		expect(sdk.prompt).toHaveBeenCalledWith(
 			expect.stringContaining("截图视觉复核未完成"),
 		);
-		expect(
-			events.some(
-				(event) =>
-					event.type === "delta" && event.text.includes("截图视觉复核未完成"),
-			),
-		).toBe(true);
+		expect(events).toContainEqual({ type: "images", attached: false });
 	});
 
 	it("passes this call's tool whitelist and the low thinking level and stops the SDK from substituting its own skill library", async () => {
@@ -495,8 +590,10 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 		const events = await collect(
 			runtime.run({
 				role: "writer",
-				prompt: "任务与已选择技能正文",
-				skills: ["selected"],
+				prompt: "当前任务",
+				skills: [
+					{ name: "selected", dir: "/a/selected", description: "选择的技能" },
+				],
 				tools: [],
 				mcp: [],
 			}),
@@ -510,12 +607,81 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 		);
 		expect(sdk.loaders[0]).toMatchObject({
 			noSkills: true,
+			noExtensions: true,
+			noContextFiles: true,
+			noPromptTemplates: true,
 			disabledBuiltinExtensions: ["mcp"],
 		});
 		expect(events.filter((event) => event.type === "end")).toHaveLength(1);
 		expect(events.at(-1)).toEqual({ type: "end", text: "actual response" });
 		expect(sdk.dispose).toHaveBeenCalledOnce();
 		expect(sdk.unsubscribe).toHaveBeenCalledOnce();
+	});
+
+	it("fails before session creation if the guard failed to load", async () => {
+		sdk.getExtensions.mockReturnValue({
+			errors: [{ error: "guard unavailable" }],
+		});
+		await expect(
+			collect(
+				createPiRuntime().run({
+					role: "writer",
+					prompt: "x",
+					tools: ["write"],
+				}),
+			),
+		).rejects.toThrow("guard unavailable");
+		expect(sdk.createSession).not.toHaveBeenCalled();
+	});
+
+	it("keeps defaults, modifiers and unrestricted backends out of scoped calls", async () => {
+		const runtime = createPiRuntime();
+		await collect(runtime.run({ role: "router", prompt: "x" }));
+		expect(sdk.createSession).toHaveBeenLastCalledWith(
+			expect.objectContaining({ tools: [] }),
+		);
+		await collect(
+			runtime.run({ role: "writer", prompt: "x", tools: ["bash"] }),
+		);
+		expect(sdk.createSession).toHaveBeenLastCalledWith(
+			expect.objectContaining({ tools: [] }),
+		);
+		const tools = [
+			"read",
+			"grep",
+			"ls",
+			"write",
+			"edit",
+			"import_asset",
+			"bash",
+			"browser",
+			"*",
+			"+bash",
+			"codemode",
+		];
+		await collect(
+			runtime.run({ role: "writer", prompt: "x", writePaths: ["src/"], tools }),
+		);
+		expect(sdk.createSession).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				tools: ["read", "grep", "ls", "write", "edit", "import_asset"],
+				customTools: [expect.objectContaining({ name: "import_asset" })],
+			}),
+		);
+		await collect(
+			runtime.run({
+				role: "qa",
+				prompt: "x",
+				tools,
+				readOnly: true,
+				mcp: ["docs"],
+				designTools: ["figma"],
+			}),
+		);
+		expect(sdk.createSession).toHaveBeenLastCalledWith(
+			expect.objectContaining({ tools: ["read", "grep", "ls"] }),
+		);
+		expect(sdk.mcpOptions).toBeUndefined();
 	});
 
 	it("an expert-level thinking override wins while an omitted tool list inherits the default", async () => {
@@ -589,30 +755,18 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 		expect(sdk.createSession).not.toHaveBeenCalled();
 	});
 
-	it("enables MCP and only the Playwright tool namespace when the browser capability is present", async () => {
+	it("does not launch a browser from a tool string without a host preview", async () => {
 		await collect(
 			createPiRuntime().run({
-				role: "page-designer",
-				prompt: "实现页面",
-				cwd: "/tmp/browser-workspace",
-				tools: ["read", "write", "browser"],
+				role: "tester",
+				prompt: "test",
+				tools: ["read", "browser"],
 			}),
 		);
 		expect(sdk.createSession).toHaveBeenCalledWith(
-			expect.objectContaining({
-				tools: ["read", "write", "mcp__playwright__*"],
-			}),
+			expect.objectContaining({ tools: ["read"], excludeTools: ["mcp__*"] }),
 		);
-		expect(sdk.createSession).toHaveBeenCalledWith(
-			expect.not.objectContaining({ excludeTools: ["mcp__*"] }),
-		);
-		expect(sdk.loaders[0]).not.toHaveProperty("disabledBuiltinExtensions");
-		expect(sdk.mcpOptions?.loadConfig?.()).toEqual({
-			servers: [],
-			errors: [],
-			autoEnableCodemode: false,
-		});
-		expect(sdk.mcpOptions?.logPath).toBe("/test/agent/mcp.log");
+		expect(sdk.mcpOptions).toBeUndefined();
 	});
 
 	it("keeps pi credentials, models, settings and sessions inside the configured project agentDir", async () => {

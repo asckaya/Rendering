@@ -16,122 +16,82 @@ const VITE_VERSION = "^8.4.1";
 const REACT_PLUGIN_VERSION = "^6.3.1";
 const VUE_PLUGIN_VERSION = "^6.1.2";
 
-/**
- * Technical scaffold: only the minimum needed to run, with no design decisions.
- *
- * File-based targets split the page into slot files, one per expert,
- * which `App` assembles; otherwise parallel experts overwrite the same file.
- */
+const frameworks = {
+	"react-vite": {
+		plugin: "react",
+		version: REACT_PLUGIN_VERSION,
+		dependencies: { react: REACT_VERSION, "react-dom": REACT_VERSION },
+		root: "root",
+		entry: "main.jsx",
+		component: "App.jsx",
+		imports: "import { createRoot } from 'react-dom/client';\n",
+		mount: "createRoot(document.getElementById('root')).render(<App />);",
+	},
+	"vue-vite": {
+		plugin: "vue",
+		version: VUE_PLUGIN_VERSION,
+		dependencies: { vue: VUE_VERSION },
+		root: "app",
+		entry: "main.js",
+		component: "App.vue",
+		imports: "",
+		mount: "import { createApp } from 'vue';\n\ncreateApp(App).mount('#app');",
+	},
+};
+
 export async function scaffold(
 	target: Target,
 	dir: string,
 	kit?: UiKit,
-): Promise<readonly string[]> {
-	const files: Record<string, string> = {};
-
-	if (target.id === "react-vite") {
-		const reactKit =
-			kit?.targets.includes("react-vite") === true ? kit : undefined;
-		files["package.json"] = JSON.stringify(
+): Promise<void> {
+	if (target.id !== "react-vite" && target.id !== "vue-vite")
+		throw new Error(`交付目标不使用 Vite：${target.id}`);
+	if (kit && !kit.targets.includes(target.id))
+		throw new Error(`组件库 ${kit.id} 不支持 ${target.id}`);
+	const app = frameworks[target.id];
+	const plugin = `@vitejs/plugin-${app.plugin}`;
+	const imports = [
+		"import { defineConfig } from 'vite';",
+		`import ${app.plugin} from '${plugin}';`,
+		...(kit?.vite?.imports ?? []),
+	];
+	const plugins = kit?.vite?.plugins ?? [`${app.plugin}()`];
+	const files: Record<string, string> = {
+		"package.json": JSON.stringify(
 			{
 				name: "page",
 				private: true,
 				type: "module",
-				scripts: {
-					dev: "vite",
-					build: "vite build",
-					preview: "vite preview",
-				},
-				dependencies: {
-					react: REACT_VERSION,
-					"react-dom": REACT_VERSION,
-					...(reactKit?.dependencies ?? {}),
-				},
-				devDependencies: {
-					vite: VITE_VERSION,
-					"@vitejs/plugin-react": REACT_PLUGIN_VERSION,
-				},
+				scripts: { dev: "vite", build: "vite build", preview: "vite preview" },
+				dependencies: { ...app.dependencies, ...kit?.dependencies },
+				devDependencies: { vite: VITE_VERSION, [plugin]: app.version },
 			},
 			null,
 			2,
-		);
-		const viteImports = [
-			"import { defineConfig } from 'vite';",
-			"import react from '@vitejs/plugin-react';",
-			...(reactKit?.vite?.imports ?? []),
-		];
-		const vitePlugins = reactKit?.vite?.plugins ?? ["react()"];
-		files["vite.config.js"] =
-			`${viteImports.join("\n")}\n\nexport default defineConfig({ base: './', plugins: [${vitePlugins.join(", ")}] });\n`;
-		files["index.html"] =
-			'<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>页面</title>\n</head>\n<body>\n<div id="root"></div>\n<script type="module" src="/src/main.jsx"></script>\n</body>\n</html>\n';
-		const bootstrap = reactKit?.bootstrap;
-		const mount =
-			bootstrap === undefined
-				? "createRoot(document.getElementById('root')).render(<App />);"
-				: bootstrap;
-		files["src/main.jsx"] =
-			`import { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './styles.css';\n\n${mount}\n`;
-		files["src/styles.css"] =
-			reactKit?.styles ?? ":root {\n  color-scheme: light;\n}\n";
+		),
+		"vite.config.js": `${imports.join("\n")}\n\nexport default defineConfig({ base: './', plugins: [${plugins.join(", ")}] });\n`,
+		"index.html": `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>页面</title>
+</head>
+<body>
+<div id="${app.root}"></div>
+<script type="module" src="/src/${app.entry}"></script>
+</body>
+</html>
+`,
+		[`src/${app.entry}`]: `${app.imports}import App from './${app.component}';\nimport './styles.css';\n\n${kit?.bootstrap ?? app.mount}\n`,
+		"src/styles.css": kit?.styles ?? ":root {\n  color-scheme: light;\n}\n",
+		...kit?.files,
+	};
 
-		// No file partition: App and components both belong to the agent, and order avoids conflicts.
-		files["src/App.jsx"] =
-			"export default function App() {\n  return <main><h1>待生成</h1></main>;\n}\n";
-		if (kit?.targets.includes(target.id)) Object.assign(files, kit.files);
-	}
-
-	if (target.id === "vue-vite") {
-		const vueKit = kit?.targets.includes("vue-vite") === true ? kit : undefined;
-		files["package.json"] = JSON.stringify(
-			{
-				name: "page",
-				private: true,
-				type: "module",
-				scripts: {
-					dev: "vite",
-					build: "vite build",
-					preview: "vite preview",
-				},
-				dependencies: {
-					vue: VUE_VERSION,
-					...(vueKit?.dependencies ?? {}),
-				},
-				devDependencies: {
-					vite: VITE_VERSION,
-					"@vitejs/plugin-vue": VUE_PLUGIN_VERSION,
-				},
-			},
-			null,
-			2,
-		);
-		const viteImports = [
-			"import { defineConfig } from 'vite';",
-			"import vue from '@vitejs/plugin-vue';",
-			...(vueKit?.vite?.imports ?? []),
-		];
-		const vitePlugins = vueKit?.vite?.plugins ?? ["vue()"];
-		files["vite.config.js"] =
-			`${viteImports.join("\n")}\n\nexport default defineConfig({ base: './', plugins: [${vitePlugins.join(", ")}] });\n`;
-		files["index.html"] =
-			'<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>页面</title>\n</head>\n<body>\n<div id="app"></div>\n<script type="module" src="/src/main.js"></script>\n</body>\n</html>\n';
-		const bootstrap =
-			vueKit?.bootstrap ??
-			"import { createApp } from 'vue';\n\ncreateApp(App).mount('#app');";
-		files["src/main.js"] =
-			`import App from './App.vue';\nimport './styles.css';\n\n${bootstrap}\n`;
-		files["src/styles.css"] =
-			vueKit?.styles ?? ":root {\n  color-scheme: light;\n}\n";
-		files["src/App.vue"] =
-			"<script setup>\n</script>\n\n<template>\n  <main><h1>待生成</h1></main>\n</template>\n";
-		if (kit?.targets.includes(target.id)) Object.assign(files, kit.files);
-	}
-
-	const written: string[] = [];
 	for (const [relative, contents] of Object.entries(files)) {
 		const path = join(dir, relative);
 		if (existsSync(path)) {
-			if (relative === "package.json" && kit?.targets.includes(target.id)) {
+			if (relative === "package.json" && kit) {
 				const current = manifest.parse(
 					JSON.parse(await readFile(path, "utf8")),
 				);
@@ -150,15 +110,11 @@ export async function scaffold(
 						`${JSON.stringify(current, null, 2)}\n`,
 						"utf8",
 					);
-					written.push(relative);
 				}
 			}
 			continue;
 		}
 		await mkdir(join(path, ".."), { recursive: true });
 		await writeFile(path, contents, "utf8");
-		written.push(relative);
 	}
-
-	return written;
 }

@@ -10,6 +10,7 @@ describe("which stages a route can drop", () => {
 	it("honours the router for stages that decide the design", () => {
 		const route = {
 			kind: "page" as const,
+			mode: "create" as const,
 			stages: ["implement" as const],
 			reason: "只改文案",
 			skills: {},
@@ -21,6 +22,7 @@ describe("which stages a route can drop", () => {
 	it("keeps the reviewer and the repair loop even when the router omits them", () => {
 		const route = {
 			kind: "page" as const,
+			mode: "create" as const,
 			stages: ["ux" as const, "ui" as const, "implement" as const],
 			reason: "需求已完整，无需评审",
 			skills: {},

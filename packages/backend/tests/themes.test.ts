@@ -83,7 +83,7 @@ describe("delivery targets", () => {
 		// The framework owns the document, so the static-document check does not apply to it.
 		expect(react.checks).not.toContain("structure");
 		expect(resolveTarget("static-html").checks).toContain("structure");
-		expect(react.artifacts).toEqual(["dist"]);
-		expect(resolveTarget("nope").id).toBe("static-html");
+		expect(react.vite).toBe(true);
+		expect(() => resolveTarget("nope")).toThrow("未知交付目标");
 	});
 });

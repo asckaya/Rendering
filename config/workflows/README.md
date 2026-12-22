@@ -15,9 +15,8 @@ One YAML file per expert team. Editing these files changes orchestration without
 | `steps` order | execution order |
 | `steps[].role` | which expert executes the step |
 | `steps[].model` | per-step model override |
-| `steps[].tools` | tools available to that role |
+| `steps[].tools` | local tool selection within the stage's permissions |
 | `steps[].skills` / `mcp` | attached skills and external tools |
-| `steps[].read` / `write` | files the step may read or write; pointer prompts follow it |
 | `steps[].instructions` | extra requirements added to the prompt |
 | `steps[].params` | step parameters such as `maxRounds` |
 
@@ -54,6 +53,26 @@ flowchart TD
   L --> M[确认交付并保存记忆、源码和 ZIP]
   L --> K
 ```
+
+### 专家上下文
+
+每次调用使用独立的 Pi 内存会话。系统指令包含专家职责、步骤约束和可用工具的边界。任务消息按顺序提供适用的设计资料、技能契约、累计需求和本步骤的交接要求。路由只接收分类任务与候选技能目录。
+
+Pi 只索引本轮匹配并授权的技能。模型可通过 `read` 按需读取冻结的 `SKILL.md`。工作流从检查点中的 `skillPlan` 恢复各阶段选择。
+
+分类结果必须是包含 `kind`、`mode`、非空 `stages` 和 `reason` 的 JSON 对象。`skills` 可省略。解析失败或阶段无效时以 `INVALID_ROUTE` 结束。只读模式不安装依赖、不构建、不修改项目源码。复核仅接受含 `findings` 数组的 JSON 对象，最多三条。空数组表示未发现问题，缺失或无效的报告需要人工确认。
+
+### 页面专家权限
+
+- 运行接入用户答复渠道时，每个模型会话都能调用 `ask`，包括路由、只读复核和返工。同一运行内的表单依次展示，不同运行独立等待。等待期间暂停该节点的执行计时。回答返回提问会话并写入任务说明和后续步骤的累计需求。
+- 路由没有文件和浏览器权限。业务、品牌准备只读资料，工作流保存交接。复核报告由工作流保存到 `review/review.md`。
+- `grep` 使用 ripgrep 搜索。搜索和列目录限本轮工作区，`read` 还可读取本轮授权的技能、设计系统和规范文件。页面专家没有通用 Bash、Node 或代码执行工具。
+- React 和 Vue 工程的实现、修复和复核可查阅 `src/`、项目配置，以及 `node_modules/<包名>/` 下实际安装的源码、编译文件和类型。以实际安装版本为准。pnpm 间接依赖可从项目内的 `node_modules/.pnpm/node_modules/` 查看。
+- HTML、React 和 Vue 的实现与复核可用 `browser` 授权的 Playwright MCP。通过 `browser_navigate` 打开本轮预览，`browser_snapshot` 定位控件，按需点击、输入、调整窗口、截图或查看控制台和网络请求。React 和 Vue 的调试、正式构建和返工均由平台在命令沙箱内执行工程自带的 Vite。调试输出与正式 `dist/` 分离，修改源码后需重新打开预览。复核只预览 `dist/`。
+- UX、UI 的 `write` 和 `edit` 只可写各自的交接文件。只有设计文档任务可用明确授权的设计服务和外部 MCP 连接。
+- 实现和代码修复只可写静态页的 `dist/index.html` 和 `dist/assets/`、React 或 Vue 的 `src/`、ArkTS 的 `entry/src/main/ets/`。有授权资料时可用 `import_asset` 复制同扩展名素材，或用 `marker` 替换源码里唯一的占位符。
+- 本地工具按步骤配置、专家配置、阶段默认值的顺序取第一个已声明的列表，再与当前任务的权限取交集。空列表禁用本地工具。通配符、工具修饰符和额外工具名不能扩大权限。`read` 和 `write` 资源声明用于调度和交接。
+- 同一专家连续三次用相同参数执行同一只读工具并得到相同结果，或同一调用连续三次返回相同错误时，当前会话以 `TOOL_LOOP` 停止。判定使用完整参数和结果，保留调用记录。
 
 ### 计划与执行
 

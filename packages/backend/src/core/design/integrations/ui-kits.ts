@@ -63,7 +63,7 @@ import 'antd/dist/reset.css';
 // Replace with the design system's brand-primary when the scaffold supports it.
 const PRIMARY = '#1677ff';
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')).render(
   <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: PRIMARY } }}>
     <App />
   </ConfigProvider>,
@@ -84,7 +84,7 @@ createRoot(document.getElementById('root')!).render(
 			"用 radix-ui 的 Dialog、DropdownMenu、Tabs 或 Tooltip 实现所需交互，保留焦点管理、键盘操作和可访问名称。",
 			"Radix 提供交互基础，组件样式由本轮设计系统的令牌定义。统一补齐默认、悬停、聚焦、选中及禁用状态，窄屏确保控件可操作。",
 			"通用图标从 lucide-react 按名称导入，统一大小和线宽。纯装饰图标设 aria-hidden，只有图标的按钮需提供可访问名称。",
-			"品牌 Logo 及项目专属图形优先使用本轮获准的素材。字体、色彩和状态样式以已确认的东航及项目规范为准。",
+			"品牌 Logo 及项目专属图形优先使用本轮获准的素材。字体、色彩和状态样式以已确认的品牌及项目规范为准。",
 		],
 	},
 	{
@@ -95,7 +95,7 @@ createRoot(document.getElementById('root')!).render(
 		guidance: [
 			"按需使用 radix-ui 的 Dialog、Tabs、DropdownMenu 等，保留键盘操作和焦点返回。",
 			"从 @phosphor-icons/react 按名称导入所需图标，普通操作用 regular，指标卡和空状态可用 duotone。装饰图标隐藏语义，纯图标按钮要有可访问名称。",
-			"东航业务优先使用设计系统提供的官方与已纳入的 Iconfont SVG。通用图标的颜色、尺寸取本轮设计令牌。",
+			"专属图形优先使用本轮提供的品牌素材。通用图标的颜色、尺寸取本轮设计令牌。",
 		],
 	},
 	shadcn,
@@ -175,7 +175,10 @@ export function resolveUiKitFor(
 	targetId: string,
 	id?: string,
 ): UiKit | undefined {
-	const selected = id === undefined ? undefined : resolveUiKit(id);
-	if (selected?.targets.includes(targetId)) return selected;
-	return targetId === "react-vite" ? resolveUiKit("react-base") : undefined;
+	const name = id ?? (targetId === "react-vite" ? "react-base" : undefined);
+	if (name === undefined) return;
+	const kit = resolveUiKit(name);
+	if (!kit?.targets.includes(targetId))
+		throw new Error(`组件库 ${name} 不支持交付目标 ${targetId}`);
+	return kit;
 }

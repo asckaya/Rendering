@@ -1,5 +1,5 @@
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, win32 } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { zip } from "fflate";
 import { z } from "zod";
 
@@ -20,7 +20,7 @@ export function assertArtifactName(name: string): void {
 	if (
 		!name ||
 		isAbsolute(name) ||
-		win32.isAbsolute(name) ||
+		/^[a-z]:/iu.test(name) ||
 		name.includes("\\") ||
 		name.includes("\0") ||
 		name.split("/").some((part) => !part || part === "." || part === "..")

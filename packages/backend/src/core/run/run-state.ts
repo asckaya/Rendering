@@ -15,5 +15,6 @@ export interface RunState {
 	previewEntry?: string;
 	findings: readonly Finding[];
 	report: Report | undefined;
-	clarifications: readonly string[];
+	/** Distinct keys let parallel graph nodes append without replacing each other's answers. */
+	clarifications: Record<number, string>;
 }

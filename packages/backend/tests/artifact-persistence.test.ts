@@ -10,6 +10,15 @@ import {
 	writeArtifacts,
 } from "../src/core/run/artifacts.ts";
 
+it.each(["C:/page.html", "z:page.html", "a\\b", "../page.html", "/page.html"])(
+	"rejects unsafe archive paths on every host: %s",
+	async (name) => {
+		await expect(
+			archiveArtifacts([{ name, kind: "html", contents: "" }]),
+		).rejects.toThrow("非法产物名");
+	},
+);
+
 it("packages Buffer screenshots restored from a JSON checkpoint without recursive ZIP traversal", async () => {
 	const bytes = Buffer.alloc(180000, 137);
 	const restored: Artifact[] = JSON.parse(

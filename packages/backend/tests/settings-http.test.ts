@@ -116,6 +116,18 @@ describe("expert role contracts", () => {
 });
 
 describe("client configuration", () => {
+	it("lists only the local tools available to page experts", async () => {
+		const { catalog } = await snapshot();
+		expect(catalog.tools.map(({ id }) => id).sort()).toEqual([
+			"edit",
+			"grep",
+			"import_asset",
+			"ls",
+			"read",
+			"write",
+		]);
+	});
+
 	it("expert CRUD persists and any explicit reference in a flow protects removal", async () => {
 		await writeFile(
 			join(root, "config/workflows/alternative.yaml"),

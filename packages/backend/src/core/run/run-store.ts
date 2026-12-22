@@ -170,8 +170,8 @@ export interface RunStore {
 		error: string,
 		graceMs: number,
 	): readonly string[];
-	/** The last question asked in this run, so any worker can validate an answer. */
-	lastQuestion(
+	/** Only the open form can accept answers from another worker. */
+	pendingQuestion(
 		runId: string,
 	): { readonly formId: string; readonly form: QuestionForm } | undefined;
 	/** An answer already recorded by another worker; the owning worker polls this. */

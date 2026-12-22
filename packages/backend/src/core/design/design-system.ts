@@ -1,73 +1,63 @@
-import { access, readdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
+import { z } from "zod";
 import { isMissingPath } from "../../utils/errors.ts";
+import {
+	componentContext,
+	componentFiles,
+	htmlComponents,
+} from "./html-components.ts";
 
-/**
- * Design-system package.
- *
- * One package is a `DESIGN.md` (human language for tone, colour discipline, component rules) plus `tokens.json` (machine values).
- * The most valuable idea borrowed from OpenDesign: **a design system is data, not constants in code**,
- * so rebranding swaps a directory and never the implementation.
- */
-interface RequiredComponent {
-	readonly id: string;
-	readonly label: string;
-	readonly markup: string;
-	readonly style: string;
-	readonly script?: string;
-}
+const relativePath = z
+	.string()
+	.min(1)
+	.refine(
+		(path) =>
+			path
+				.split("/")
+				.every((part) => part !== "" && part !== "." && part !== ".."),
+		"设计资料须使用包内相对路径",
+	);
+const roots = z.array(relativePath).optional();
+const catalogEntry = z.strictObject({
+	path: relativePath,
+	summary: z.string().min(1),
+	roots,
+	stages: z.array(z.string()).optional(),
+	targets: z.array(z.string()).optional(),
+});
+const referenceManifest = z.strictObject({
+	inject: z.array(relativePath).optional(),
+	catalog: z.array(catalogEntry).optional(),
+	roots,
+	htmlComponents: relativePath.optional(),
+});
+const tokenFile = z
+	.object({ id: z.string().optional(), name: z.string().optional() })
+	.catchall(z.record(z.string(), z.string()));
 
 export interface DesignSystem {
 	readonly id: string;
 	readonly name: string;
-	/** DESIGN.md body, injected into the prompt in full. */
 	readonly doc: string;
 	readonly tokens: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	readonly dir: string;
-	/** Short brand facts that every expert must see. */
-	readonly references?: readonly {
-		readonly path: string;
-		readonly content: string;
-	}[];
-	/**
-	 * Files the agent may read on demand. Paths and one-line purposes enter the prompt; entries
-	 * marked `injectFor` also carry their full contents for those audiences.
-	 */
-	readonly catalog?: readonly {
-		readonly path: string;
-		readonly summary: string;
-		/** How this audience should read the file; only the selected expert sees it. */
-		readonly usage?: string;
-		/** Expert ids allowed to see this file. Omitted means every expert. */
-		readonly audience?: readonly string[];
-		/** Audiences that receive the full file contents inline in their prompt. */
-		readonly injectFor?: readonly string[];
-		/** Audiences required to read the file before implementation. */
-		readonly requiredFor?: readonly string[];
-		/** File contents loaded for `injectFor` audiences. */
-		readonly content?: string;
-	}[];
-	/** Component-library markers the delivered page must contain. */
-	readonly requiredComponents?: readonly RequiredComponent[];
+	readonly references: readonly { path: string; content: string }[];
+	readonly catalog: readonly z.infer<typeof catalogEntry>[];
+	readonly roots: readonly string[];
+	readonly components?: ReturnType<typeof htmlComponents>;
 }
 
-/** An entry in the design-system picker. */
 export interface DesignSystemInfo {
 	readonly id: string;
 	readonly title: string;
 }
 
-interface ReferenceManifest {
-	readonly inject?: readonly string[];
-	readonly catalog?: readonly {
-		readonly path: string;
-		readonly summary: string;
-		readonly usage?: string;
-		readonly audience?: readonly string[];
-		readonly injectFor?: readonly string[];
-		readonly requiredFor?: readonly string[];
-	}[];
-	readonly requiredComponents?: readonly RequiredComponent[];
+async function optionalFile(path: string) {
+	return readFile(path, "utf8").catch((error: unknown) => {
+		if (isMissingPath(error)) return;
+		throw error;
+	});
 }
 
 export async function loadDesignSystem(
@@ -75,170 +65,105 @@ export async function loadDesignSystem(
 	id: string,
 ): Promise<DesignSystem | undefined> {
 	const dir = resolve(root, id);
-
-	const doc = await readFile(join(dir, "DESIGN.md"), "utf8").catch(
-		() => undefined,
+	const doc = await optionalFile(join(dir, "DESIGN.md"));
+	if (doc === undefined) return;
+	const {
+		name,
+		id: tokenId,
+		...tokens
+	} = tokenFile.parse(
+		JSON.parse(await readFile(join(dir, "tokens.json"), "utf8")),
 	);
-	if (doc === undefined) return undefined;
-
-	const raw = await readFile(join(dir, "tokens.json"), "utf8").catch(
-		() => "{}",
+	if (tokenId && tokenId !== id) throw new Error(`设计令牌与品牌不匹配：${id}`);
+	const raw = await optionalFile(join(dir, "references.json"));
+	const manifest = referenceManifest.parse(
+		raw === undefined ? {} : JSON.parse(raw),
 	);
-	const parsed = JSON.parse(raw) as {
-		name?: string;
-		color?: Record<string, string>;
-		[key: string]: unknown;
+	const packageRoot = await realpath(dir);
+	async function verify(path: string, directory = false) {
+		const file = join(packageRoot, path);
+		if (
+			!(await realpath(file)).startsWith(packageRoot + sep) ||
+			!(directory
+				? (await stat(file)).isDirectory()
+				: (await stat(file)).isFile())
+		)
+			throw new Error(`设计系统资料路径无效：${path}`);
+	}
+	const read = async (path: string) => {
+		await verify(path);
+		return readFile(join(dir, path), "utf8");
 	};
-
-	const tokens: Record<string, Record<string, string>> = {};
-	for (const [group, value] of Object.entries(parsed)) {
-		if (typeof value !== "object" || value === null || Array.isArray(value))
-			continue;
-		tokens[group] = Object.fromEntries(
-			Object.entries(value as Record<string, unknown>)
-				.filter(([, v]) => typeof v === "string")
-				.map(([k, v]) => [k, String(v)]),
-		);
-	}
-
-	const manifest = await readFile(join(dir, "references.json"), "utf8")
-		.then((raw) => JSON.parse(raw) as ReferenceManifest)
-		.catch((error: unknown) => {
-			if (isMissingPath(error)) return undefined;
-			throw error;
-		});
-
-	const references = [];
-	for (const path of manifest?.inject ?? []) {
-		const content = await readFile(join(dir, path), "utf8").catch(
-			(error: unknown) => {
-				if (isMissingPath(error)) return undefined;
-				throw error;
-			},
-		);
-		if (content !== undefined) references.push({ path, content });
-	}
-	const catalog = [];
-	for (const entry of manifest?.catalog ?? []) {
-		const path = join(dir, entry.path);
-		await access(path).catch(() => {
-			throw new Error(`设计系统「${id}」的 catalog 文件不存在：${entry.path}`);
-		});
-		if (entry.injectFor === undefined || entry.injectFor.length === 0) {
-			catalog.push(entry);
-			continue;
-		}
-		const content = await readFile(path, "utf8");
-		catalog.push({ ...entry, content });
-	}
+	const references = await Promise.all(
+		(manifest.inject ?? []).map(async (path) => ({
+			path,
+			content: await read(path),
+		})),
+	);
+	const catalog = manifest.catalog ?? [];
+	const roots = manifest.roots ?? [];
+	const components = manifest.htmlComponents
+		? htmlComponents(
+				manifest.htmlComponents,
+				await read(manifest.htmlComponents),
+			)
+		: undefined;
+	await Promise.all([
+		...[...roots, ...catalog.flatMap((entry) => entry.roots ?? [])].map(
+			(path) => verify(path, true),
+		),
+		...catalog.map((entry) => verify(entry.path)),
+		...(components
+			? componentFiles(components).map((path) => verify(path))
+			: []),
+	]);
 	return {
 		id,
-		name: parsed.name ?? id,
+		name: name ?? id,
 		doc: doc.trim(),
-		tokens,
 		dir,
+		tokens,
 		references,
-		...(manifest?.catalog === undefined ? {} : { catalog }),
-		...(manifest?.requiredComponents === undefined
-			? {}
-			: { requiredComponents: manifest.requiredComponents }),
+		catalog,
+		roots,
+		...(components ? { components } : {}),
 	};
 }
 
-/**
- * Brand evidence for one expert, plus the catalog files the design system opens to that role.
- *
- * Resource ownership lives in the package, not in expert configuration: adding another brand
- * cannot inherit a component index by accident, and a missing catalog entry is simply not offered.
- */
+/** A stage sees exactly the package files exposed to its tools. */
 export function designSystemContext(
 	system: DesignSystem,
-	audience: string,
-): string {
-	const granted = (system.catalog ?? []).filter(
+	stage: string,
+	target: string,
+) {
+	const catalog = system.catalog.filter(
 		(entry) =>
-			entry.audience === undefined || entry.audience.includes(audience),
+			(!entry.stages || entry.stages.includes(stage)) &&
+			(!entry.targets || entry.targets.includes(target)),
 	);
-	return [
+	const components =
+		target === "static-html" && ["ui", "implement", "review"].includes(stage)
+			? system.components
+			: undefined;
+	const files = [
+		"DESIGN.md",
+		"tokens.json",
+		...system.roots,
+		...system.references.map((ref) => ref.path),
+		...catalog.flatMap((entry) => [entry.path, ...(entry.roots ?? [])]),
+		...(components ? componentFiles(components) : []),
+	];
+	const prompt = [
 		`# 设计系统：${system.name}`,
-		`资料根目录（绝对路径）：${system.dir}`,
-		"品牌资料、素材清单中的相对路径都以此目录为基准，不以任务工作目录为基准。",
-		"以下内容是品牌参考资料；confirmed 条款与待确认项须区分，不得将产品建议称为官方规范。",
+		`资料根目录：${system.dir}。以下资料路径相对此目录，按需用绝对路径 read。品牌默认值见 tokens.json，页面取值以本轮有效令牌为准。`,
 		system.doc,
-		"## 设计令牌（tokens.json）",
-		JSON.stringify(system.tokens, null, 2),
-		...(system.references ?? []).map((reference) =>
-			[
-				`## 参考文件：${join(system.dir, reference.path)}`,
-				reference.content,
-			].join("\n\n"),
-		),
-		...(granted.length === 0
-			? []
-			: [
-					[
-						"## 可用资料",
-						...granted.map((entry) =>
-							[
-								`- ${join(system.dir, entry.path)} — ${entry.summary}`,
-								...(entry.injectFor?.includes(audience)
-									? ["  处理：下文已全文注入，按其中的结构、约束和用法实现。"]
-									: entry.requiredFor?.includes(audience)
-										? ["  处理：实现前必须先用 read 读取，不得跳过。"]
-										: []),
-								...(entry.usage === undefined
-									? []
-									: [`  读取方式：${entry.usage}`]),
-							].join("\n"),
-						),
-					].join("\n\n"),
-				]),
-		...granted.flatMap((entry) =>
-			entry.injectFor?.includes(audience) && entry.content !== undefined
-				? [
-						[
-							`## 已注入资料：${join(system.dir, entry.path)}`,
-							entry.content,
-						].join("\n\n"),
-					]
-				: [],
-		),
-	].join("\n\n");
-}
-
-/**
- * Top-level implementation prerequisite for audiences that own component reuse.
- * Injected files live in the design-system context; read-required files stay on disk.
- */
-export function designSystemImplementationContext(
-	system: DesignSystem,
-	audience: string,
-): string | undefined {
-	const required = (system.catalog ?? []).filter(
-		(entry) =>
-			entry.injectFor?.includes(audience) ||
-			entry.requiredFor?.includes(audience),
-	);
-	if (required.length === 0) return undefined;
-	const lines = required.map((entry) =>
-		[
-			`- ${join(system.dir, entry.path)} — ${entry.summary}`,
-			...(entry.injectFor?.includes(audience)
-				? [
-						"  处理：全文已注入下方设计系统资料，必须按其中的结构、约束和用法实现。",
-					]
-				: [
-						"  处理：写页面代码前必须先用 read 读取；大文件可按需分段读取，但不得跳过。",
-					]),
-			...(entry.usage === undefined ? [] : [`  要求：${entry.usage}`]),
-		].join("\n"),
-	);
-	return [
-		"# 实现前必须使用设计系统组件库",
-		"以下资料是本任务的实现输入，不是可选参考。写页面代码之前必须先读或使用；组件库有匹配组件时必须复用其 markup、样式与行为，不得另写同名交互，也不得用自建样式代替组件库样式。",
-		...lines,
-		"交付后平台会检查组件库结构标记、样式规则和初始化逻辑；缺失会被判为失败并进入返工。",
-	].join("\n\n");
+		...system.references.map((ref) => `## ${ref.path}\n${ref.content}`),
+		...catalog.map((entry) => `- ${entry.path} — ${entry.summary}`),
+		components && componentContext(components),
+	]
+		.filter(Boolean)
+		.join("\n\n");
+	return { prompt, readRoots: files.map((file) => join(system.dir, file)) };
 }
 
 export async function listDesignSystems(

@@ -2,6 +2,7 @@ import type { ExpertConfig } from "../../core/config/expert-config.ts";
 import type { DesignSource } from "../../core/design/design-source.ts";
 import type { FontScale } from "../../core/design/design-tokens.ts";
 import type { DeviceProfile } from "../../core/design/devices.ts";
+import type { WorkflowFeedback } from "../../core/run/workflow-plugin.ts";
 import type { WorkflowSpec } from "../../core/run/workflow-spec.ts";
 import type { ContractRegistry } from "../../core/skills/skill-contracts.ts";
 import type { Skill } from "../../core/skills/skill-registry.ts";
@@ -19,7 +20,6 @@ export interface PageWorkflowOptions {
 	readonly target?: string;
 	readonly continuationSource?: string;
 	readonly continuationReference?: string;
-	readonly outputDir?: string;
 	/** Orchestration spec: which steps are enabled, their order and model overrides. */
 	readonly spec?: WorkflowSpec;
 	/** Design source: the client's export overriding built-in tokens. */
@@ -48,22 +48,9 @@ export interface PageWorkflowOptions {
 	readonly policiesRoot?: string;
 	/** Device matrix; the built-in presets apply when absent. */
 	readonly devices?: readonly DeviceProfile[];
-	/** Skills the router selected for a stage; empty when routing picked none. */
-	readonly matchedSkills?: (stepId: string) => readonly string[];
 	/** Block or element comments from a delivered page: each one is reworked on its own, keeping the rest. */
-	readonly feedback?: readonly {
-		readonly file: string;
-		readonly uiId?: string;
-		readonly region?: string;
-		readonly tag?: string;
-		readonly path?: string;
-		readonly text?: string;
-		readonly comment: string;
-	}[];
+	readonly feedback?: readonly WorkflowFeedback[];
 	/** Review panel configuration; defaults apply when absent. */
 	readonly critique?: import("../../core/run/critique.ts").CritiqueConfig;
-	/** Clarification loop: present forms and take answers; when absent, questions are skipped. */
-	readonly answerer?: (
-		form: import("../../core/run/questions.ts").QuestionForm,
-	) => Promise<import("../../core/run/questions.ts").Answers | undefined>;
+	readonly answerer?: import("../../core/run/questions.ts").ExpertAnswerer;
 }

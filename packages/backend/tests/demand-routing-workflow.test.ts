@@ -7,7 +7,7 @@ import { runWorkflow } from "../src/core/run/workflow.ts";
 import { loadSkills } from "../src/core/skills/skill-registry.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
-import { TEST_EXPERTS } from "./fixtures/experts.ts";
+import { PAGE_ROUTE, TEST_EXPERTS } from "./fixtures/experts.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const ROOT = workspaceRoot();
@@ -36,7 +36,7 @@ async function runWith(input: string) {
 		{
 			input,
 			runtime: fakeRuntime({
-				router: "page",
+				router: PAGE_ROUTE,
 				ux: "# 结构\n首屏。",
 				ui: "# 视觉\n主色。",
 				"page-designer":

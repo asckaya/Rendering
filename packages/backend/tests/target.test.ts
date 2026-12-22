@@ -1,41 +1,24 @@
 import { describe, expect, it } from "bun:test";
-import {
-	entryOf,
-	previewEntryOf,
-	resolveTarget,
-	sourceOf,
-	TARGETS,
-} from "../src/core/design/target.ts";
+import { resolveTarget, TARGETS } from "../src/core/design/target.ts";
 
 describe("delivery targets", () => {
-	it("a static page is its own entry", () => {
-		const target = resolveTarget("static-html");
-		expect(entryOf(target)).toBe("dist/index.html");
-		expect(previewEntryOf(target)).toBe("dist/index.html");
-	});
-
-	it("directory targets have no single-file entry and never hard-code index.html", () => {
+	it("authorizes only source files for each delivery target", () => {
+		expect(resolveTarget("static-html").writePaths).toEqual([
+			"dist/index.html",
+			"dist/assets/",
+		]);
 		for (const id of ["react-vite", "vue-vite"]) {
 			const target = resolveTarget(id);
-			// The delivery contract is the whole dist/, not a single file
-			expect(entryOf(target)).toBeUndefined();
-			expect(target.artifacts).toContain("dist");
-			// Only the preview entry needs index.html
-			expect(previewEntryOf(target)).toBe("dist/index.html");
-			expect(sourceOf(target)).toBe("src");
-			expect(target.install).toBe("pnpm install --prefer-offline");
-			expect(target.lockfile).toBe("pnpm-lock.yaml");
+			expect(target.writePaths).toEqual(["src/"]);
+			expect(target.source).toBe("src");
+			expect(target.vite).toBe(true);
 		}
+		const ark = resolveTarget("arkts");
+		expect(ark.checks).not.toContain("browser");
+		expect(ark.writePaths).toEqual(["entry/src/main/ets/"]);
 	});
-
-	it("ArkTS offers no preview entry", () => {
-		const target = resolveTarget("arkts");
-		expect(target.preview).toBe(false);
-		expect(entryOf(target)).toBeUndefined();
-	});
-
-	it("an unknown target falls back to static", () => {
-		expect(resolveTarget("nope").id).toBe("static-html");
+	it("rejects an unknown delivery target", () => {
+		expect(() => resolveTarget("nope")).toThrow("未知交付目标");
 		expect(TARGETS.length).toBeGreaterThanOrEqual(4);
 	});
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "../src/config.ts";
@@ -7,10 +7,15 @@ import type {
 	AgentRequest,
 	AgentRuntime,
 } from "../src/core/agents/agent-runtime.ts";
+import { resolveTarget } from "../src/core/design/target.ts";
 import { runWorkflow } from "../src/core/run/workflow.ts";
-import { parseWorkflowSpec } from "../src/core/run/workflow-spec.ts";
+import {
+	loadWorkflowSpec,
+	parseWorkflowSpec,
+} from "../src/core/run/workflow-spec.ts";
 import { loadSkillRoots } from "../src/core/skills/skill-registry.ts";
 import { pageWorkflow } from "../src/workflows/page/index.ts";
+import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
 
 /**
@@ -70,28 +75,121 @@ function roleOf(stage: string): string {
 }
 
 describe("every expert runs on its own", () => {
-	it.each([
-		["ux", "负责**结构与流程**"],
-		["ui", "负责**视觉细化**"],
-		["implement", "你负责**把设计源变成能跑的页面**"],
-	])("%s carries its own role contract and skills", async (stage, contract) => {
-		const { calls, config } = await stageRun(stage);
-		const role = roleOf(stage);
-		const expert = config.experts.find((item) => item.id === role);
-
+	it("stops an invalid route before any page expert is called", async () => {
+		const config = await loadConfig({ cwd: ROOT, root: ROOT });
+		const workspace = await mkdtemp(join(tmpdir(), "invalid-route-"));
+		folders.push(workspace);
+		const calls: AgentRequest[] = [];
+		const workflow = pageWorkflow({
+			spec: await loadWorkflowSpec(join(ROOT, "config/workflows"), "solo"),
+			experts: config.experts,
+			skills: await loadSkillRoots(config.skillRoots),
+		});
+		await expect(
+			runWorkflow(workflow, {
+				input: "仅检查页面",
+				rules: [],
+				workspace,
+				runtime: {
+					id: "invalid",
+					async *run(request) {
+						calls.push(request);
+						yield { type: "end", text: "直接写一个页面" };
+					},
+				},
+			}),
+		).rejects.toThrow("任务路由");
 		expect(calls).toHaveLength(1);
-		expect(calls[0]?.role).toBe(role);
-		expect(calls[0]?.prompt).toContain(contract);
-		expect(calls[0]?.model).toBe(expert?.model);
-		expect(calls[0]?.skills).toEqual(expert?.skills);
-		for (const skill of expert?.skills ?? [])
-			expect(calls[0]?.prompt).toContain(`# 技能：${skill}`);
-		if (expert?.designTools?.length)
-			expect(calls[0]?.prompt).toContain("design_figma");
+		expect(calls[0]).toMatchObject({
+			role: "router",
+			tools: [],
+			writePaths: [],
+			skills: [],
+		});
 	});
 
+	it.each(["solo", "page", "adaptive-page"])(
+		"%s grants local tools by task even when an expert asks for a shell",
+		async (id) => {
+			const config = await loadConfig({ cwd: ROOT, root: ROOT });
+			const requests = createRoleRequests({
+				target: "react-vite",
+				spec: await loadWorkflowSpec(join(ROOT, "config/workflows"), id),
+				experts: config.experts.map((expert) => ({
+					...expert,
+					mcp: ["server"],
+					tools: ["*", "+bash", "bash", "browser", "read", "edit"],
+				})),
+				skills: await loadSkillRoots(config.skillRoots),
+			});
+			const source = {
+				role: requests.designer,
+				prompt: "修改",
+				writePaths: resolveTarget("react-vite").writePaths,
+			};
+			const code = requests.prepare("implement", source);
+			expect(code.tools).toEqual([
+				"read",
+				"grep",
+				"ls",
+				"write",
+				"edit",
+				"import_asset",
+				"browser",
+			]);
+			expect(code.preview).toBe("vite");
+			expect(code.writePaths).toEqual(["src/"]);
+			expect(code.mcp).toEqual([]);
+			for (const stage of ["refine", "rework"]) {
+				expect(requests.prepare(stage, source).tools).toEqual([
+					"browser",
+					"read",
+					"edit",
+				]);
+			}
+			const check = requests.prepare("refine", {
+				role: requests.reviewer,
+				prompt: "复查",
+				readOnly: true,
+			});
+			expect(check).toMatchObject({
+				tools: ["browser", "read"],
+				preview: "dist",
+				writePaths: [],
+				mcp: [],
+				designTools: [],
+			});
+		},
+	);
+
+	it.each(["ux", "ui", "implement"])(
+		"%s carries its own role contract and skills",
+		async (stage) => {
+			const { calls, config } = await stageRun(stage);
+			const role = roleOf(stage);
+			const expert = config.experts.find((item) => item.id === role);
+
+			expect(calls).toHaveLength(1);
+			expect(calls[0]?.role).toBe(role);
+			if (!expert?.instructions) throw new Error(`missing contract: ${role}`);
+			expect(calls[0]?.systemPrompt).toContain(expert.instructions);
+			expect(calls[0]?.model).toBe(expert?.model);
+			expect(calls[0]?.skills?.map(({ name }) => name)).toEqual(
+				expert?.skills.slice(),
+			);
+			expect(calls[0]?.prompt).not.toContain("# 技能：");
+			expect(calls[0]?.prompt.split("做一个航旅首页")).toHaveLength(2);
+			if (expert?.designTools?.length)
+				expect(calls[0]?.systemPrompt).toContain("design_figma");
+		},
+	);
+
 	it("the structure stage writes design/ux.md, not code", async () => {
-		const { workspace } = await stageRun("ux", "# 结构\n首屏：标题、主行动。");
+		const { workspace, calls } = await stageRun(
+			"ux",
+			"# 结构\n首屏：标题、主行动。",
+		);
+		expect(calls[0]?.writePaths).toEqual(["design/ux.md"]);
 
 		expect(await readFile(join(workspace, "design/ux.md"), "utf8")).toContain(
 			"首屏",
@@ -109,7 +207,7 @@ describe("every expert runs on its own", () => {
 				"  - { id: plan, title: 账本, kind: internal }",
 				"  - { id: implement, title: 实现, kind: agent, role: page-designer }",
 				"  - { id: compose, title: 合成, kind: internal }",
-				"  - { id: review, title: 复核, kind: agent, role: page-checker }",
+				"  - { id: review, title: 复核, kind: agent, role: page-checker, tools: [read, grep, ls, bash, browser, edit, write], mcp: [foreign] }",
 			].join("\n"),
 		);
 		const calls: AgentRequest[] = [];
@@ -128,6 +226,8 @@ describe("every expert runs on its own", () => {
 		};
 		const workspace = await mkdtemp(join(tmpdir(), "rendering-review-"));
 		folders.push(workspace);
+		await mkdir(join(workspace, "review"));
+		await writeFile(join(workspace, "review/review.md"), "上一轮旧报告");
 
 		await runWorkflow(
 			pageWorkflow({
@@ -146,10 +246,24 @@ describe("every expert runs on its own", () => {
 
 		const review = calls.find((call) => call.role === "page-checker");
 		expect(review?.prompt).toContain("review/review.md");
-		expect(review?.prompt).toContain("挑毛病");
-		expect(
-			await readdir(join(workspace, "review")).catch(() => []),
-		).toBeDefined();
+		const contract = config.experts.find(
+			(e) => e.id === "page-checker",
+		)?.instructions;
+		if (!contract) throw new Error("missing review contract");
+		expect(review?.systemPrompt).toContain(contract);
+		expect(review).toMatchObject({
+			readOnly: true,
+			tools: ["read", "grep", "ls", "browser"],
+			preview: "dist",
+			writePaths: [],
+			mcp: [],
+			designTools: [],
+		});
+		expect(review?.prompt).not.toContain("design_figma");
+		expect(await readFile(join(workspace, "review/review.md"), "utf8")).toBe(
+			"问题 → 证据 → 建议",
+		);
+		expect(calls[0]?.writePaths).toEqual(["dist/index.html", "dist/assets/"]);
 	});
 
 	it("the router stage stays a plain call with no persona", async () => {
@@ -163,7 +277,10 @@ describe("every expert runs on its own", () => {
 			id: "capture",
 			async *run(request) {
 				calls.push(request);
-				yield { type: "delta", text: '{"kind":"page","stages":["ux"]}' };
+				yield {
+					type: "delta",
+					text: '{"kind":"page","mode":"create","stages":["ux"],"reason":"设计"}',
+				};
 			},
 		};
 		const workspace = await mkdtemp(join(tmpdir(), "rendering-router-"));

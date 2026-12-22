@@ -10,11 +10,12 @@
     "css": "ui.css",
     "js": "ui.js",
     "tokens": "tokens.json",
-    "note": "原生 HTML/CSS/JS，无构建步骤。单文件交付时把页面用到的 ui.css 规则与 ui.js 初始化内联；图标按语义重绘，不复制导出 SVG。"
+    "note": "原生 HTML/CSS/JS。按需使用 import_asset 将共享样式与交互嵌入对应标签，保留组件的 data-* 钩子。"
   },
   "components": [
     {
       "id": "date-range",
+      "check": { "style": ".cw-cal-demo", "script": "setupInlineCalendar" },
       "number": "02",
       "name": "往返程日期区间",
       "sourceNumber": "001",
@@ -48,6 +49,7 @@
     },
     {
       "id": "year-month-picker",
+      "check": { "style": ".cw-cal-demo", "script": "setupInlineCalendar" },
       "number": "03",
       "name": "年份与月份选择",
       "sourceNumber": "002",
@@ -71,6 +73,7 @@
     },
     {
       "id": "city-suggestions",
+      "check": { "style": ".cw-suggest", "script": "setupCitySuggestions" },
       "number": "04",
       "name": "城市搜索结果",
       "sourceNumber": "003",
@@ -103,6 +106,7 @@
     },
     {
       "id": "city-picker",
+      "check": { "style": ".cw-city-entry", "script": "setupCityPicker" },
       "number": "05",
       "name": "国内 / 国际城市选择",
       "sourceNumber": "004",
@@ -126,6 +130,7 @@
     },
     {
       "id": "low-fare-calendar",
+      "check": { "style": ".cw-lowfare", "script": "setupLowFare" },
       "number": "06",
       "name": "七天低价日历",
       "sourceNumber": "005",
@@ -156,6 +161,7 @@
     },
     {
       "id": "progress-steps",
+      "check": { "style": ".cw-steps", "script": "setupSteps" },
       "number": "07",
       "name": "预订步骤条",
       "sourceNumber": "006",
@@ -179,6 +185,7 @@
     },
     {
       "id": "fare-conditions",
+      "check": { "style": ".cw-fare-conditions", "script": "setupFareConditions" },
       "number": "08",
       "name": "价格条件",
       "sourceNumber": "007",
@@ -210,6 +217,7 @@
     },
     {
       "id": "fare-products",
+      "check": { "style": ".cw-fare-products", "script": "setupFareProducts" },
       "number": "09",
       "name": "优享产品选择",
       "sourceNumber": "008",
@@ -233,6 +241,7 @@
     },
     {
       "id": "cabin-product",
+      "check": { "style": ".cw-cabin", "script": "setupCabinProduct" },
       "number": "09",
       "name": "舱选产品",
       "sourceNumber": "009",
@@ -256,6 +265,7 @@
     },
     {
       "id": "media-card",
+      "check": { "style": ".cw-media-card" },
       "number": "012",
       "name": "内容媒体卡",
       "sourceNumber": "内容区通用",
@@ -279,6 +289,7 @@
     },
     {
       "id": "quick-links",
+      "check": { "style": ".cw-quick" },
       "number": "010",
       "name": "首页快捷入口",
       "sourceNumber": "官网首页",
@@ -301,6 +312,7 @@
     },
     {
       "id": "service-notice",
+      "check": { "style": ".cw-notice", "script": "setupNotice" },
       "number": "011",
       "name": "服务提示横幅",
       "sourceNumber": "官网首页",
@@ -326,6 +338,7 @@
   "compositions": [
     {
       "id": "search-panel",
+      "check": { "style": ".cw-search", "script": "setupSearch" },
       "number": "01+",
       "name": "航班搜索面板",
       "sourceNumber": "001 / 004 / 002",
@@ -358,9 +371,9 @@
     }
   ],
   "usage": {
-    "entry": "先读本文件；实现时再读所选组件的 demo。",
+    "entry": "只查所选组件的契约和 demo，其他组件不加入页面。",
     "markup": "复制 demo 中 .ui-demo__stage 内的组件结构；不要复制 .ui-demo 外壳或 header。",
-    "behavior": "按需读 ui.js 的 setup 函数；只保留页面用到的初始化。",
+    "behavior": "同一份共享样式和脚本各内联一次；仅静态组件无需脚本。",
     "contract": "anatomy / states / keyboard / rules 是验收条件；布局可以重排，状态语义不能删。",
     "reuse": "有匹配组件或 composition 时必须复用其 markup 与行为，不得另写一套同名交互；首页搜索使用 search-panel，快捷入口使用 quick-links，服务提示使用 service-notice，目的地/酒店/商城内容卡使用 media-card。",
     "visual": "内容卡与版式先读 VISUAL.md；它规定完成度，不是页面模板。"

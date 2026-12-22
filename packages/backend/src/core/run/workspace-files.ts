@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isMissingPath } from "../../utils/errors.ts";
 
 /**
  * Workspace file conventions.
@@ -50,7 +51,7 @@ export async function writeBrief(
 	const lines = [
 		"# 任务说明",
 		"",
-		`需求：${brief.input}`,
+
 		`交付目标：${brief.target}`,
 		"",
 		renderRequirements(brief.input, brief.clarifications ?? []),
@@ -98,7 +99,8 @@ export async function readIfExists(
 ): Promise<string | undefined> {
 	try {
 		return await readFile(join(workspace, relative), "utf8");
-	} catch {
+	} catch (error) {
+		if (!isMissingPath(error)) throw error;
 		return undefined;
 	}
 }

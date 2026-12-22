@@ -497,11 +497,7 @@ describe("project installation and inventory", () => {
 		});
 		await rm(join(root, "skills-lock.json"));
 		const external = await temporary();
-		await symlink(
-			external,
-			join(root, ".agents"),
-			process.platform === "win32" ? "junction" : "dir",
-		);
+		await symlink(external, join(root, ".agents"), "dir");
 		await expect(service.resolve("acme/skills")).rejects.toMatchObject({
 			code: "UNSAFE_PROJECT_PATH",
 		});

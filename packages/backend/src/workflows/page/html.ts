@@ -1,9 +1,3 @@
-/**
- * Page document detection and the fallback envelope.
- *
- * "What counts as a complete document" is a page-workflow judgement, not a generic utility,
- * which is why it lives here rather than in core/.
- */
 export function isCompleteDocument(html: string): boolean {
 	return (
 		/<html[\s>]/iu.test(html) &&
@@ -29,5 +23,3 @@ export function envelope(body: string, css: string): string {
 		"</html>",
 	].join("\n");
 }
-
-/** Conflict record: requirement #26 asks how each conflict was resolved. */

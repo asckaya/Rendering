@@ -37,6 +37,29 @@ export function limitBrowsers(concurrency: number): void {
 	limit.concurrency = Math.max(1, Math.floor(concurrency));
 }
 
+/** A Playwright process occupies the same capacity as an automated browser check. */
+export function reserveBrowser(signal?: AbortSignal) {
+	const acquired = Promise.withResolvers<void>();
+	const released = Promise.withResolvers<void>();
+	const cancel = () => {
+		acquired.reject(signal?.reason);
+		released.resolve();
+	};
+	signal?.addEventListener("abort", cancel, { once: true });
+	if (signal?.aborted) cancel();
+	void limit(async () => {
+		acquired.resolve();
+		await released.promise;
+	});
+	return {
+		ready: acquired.promise,
+		release() {
+			signal?.removeEventListener("abort", cancel);
+			released.resolve();
+		},
+	};
+}
+
 /**
  * Run `fn` against a page in its own browser context.
  *
@@ -160,13 +183,7 @@ export async function chromeHeadlessShellExecutable(): Promise<string> {
 function puppeteerCache(): string {
 	const configured = process.env.PUPPETEER_CACHE_DIR;
 	if (configured !== undefined && configured.length > 0) return configured;
-	const home = homedir();
-	return process.platform === "win32"
-		? join(
-				process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"),
-				"puppeteer",
-			)
-		: join(home, ".cache", "puppeteer");
+	return join(homedir(), ".cache", "puppeteer");
 }
 
 /** Loading puppeteer costs ~300 ms and 20 MB; a server that never checks a page does not pay it. */

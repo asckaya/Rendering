@@ -1,12 +1,13 @@
 # 部署形态
 
-一个服务进程同时提供 API、SSE 和构建好的前端（`apps/web/dist`）。没有桌面壳，也没有第二个业务进程。
+服务支持 Linux 和 macOS，使用统一的 POSIX 路径和 Bash 命令。默认由一个进程同时提供 API、SSE 和构建好的前端（`apps/web/dist`）。
 
 ```bash
 bun install
 bun run build
 bun run start                    # bun packages/backend/src/modes/http/main.ts
-# 可选：bun run start -- --host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
+# Linux 多进程部署示例
+bun run start -- --host 127.0.0.1 --port 4310 --workers 4 --config rendering.config.ts
 ```
 
 开发时用 `bun run dev` 同时起后端和 Vite；需要分开时用 `bun run dev:server` 和 `bun run dev:web`。
@@ -19,12 +20,12 @@ bun run start                    # bun packages/backend/src/modes/http/main.ts
 bun run build
 bun run compile
 # 在仓库根目录启动，前端由 apps/web/dist 提供
-./dist/rendering-server --root . --port 4310 --workers 4
+./dist/rendering-server --root . --port 4310
 # 或在任意目录指向已有工作区
 ./dist/rendering-server --root /srv/rendering
 ```
 
-部署时把 `dist/rendering-server`、`dist/photon_rs_bg.wasm` 和 `dist/pdfjs/` 一起分发，`pdfjs/` 必须与可执行文件同级。`--root` 目录需要包含 `rendering.config.ts`、`config/`（工作流、专家、技能、设计系统等产品资源）和 `apps/web/dist`（需要托管前端时）；运行状态与交付写入该目录的 `.rendering/`。
+部署时把 `dist/rendering-server`、`dist/photon_rs_bg.wasm`、`dist/playwright/` 和 `dist/pdfjs/` 一起分发，保持同级目录结构。`--root` 目录需要包含 `rendering.config.ts`、`config/`（工作流、专家、技能、设计系统等产品资源）和 `apps/web/dist`（需要托管前端时）；运行状态与交付写入该目录的 `.rendering/`。
 
 | 关注点 | 行为 |
 | --- | --- |
@@ -36,7 +37,7 @@ bun run compile
 | 事件流 | `POST /runs` 直接返回 SSE；`GET /runs/:id/events` 按 `Last-Event-ID` / `?since=` 从数据库回放 |
 | 数据 | SQLite `.rendering/history.db`；工作区 `.rendering/projects/users/<user>/<project>`；交付快照 `.rendering/runs/<id>` |
 | 并发 | 同一项目串行，不同项目并行；`maxConcurrentRuns` 限制进程总并发，`browserConcurrency` 限制 Chrome 数 |
-| 多进程 | `--workers N` 或 `RENDERING_WORKERS=N` 起 N 个 worker；HTTP 由 `Bun.serve` 直接提供服务，Linux 下启用 `reusePort` 分摊连接；运行归属靠数据库租约，任何 worker 都能接管 |
+| 多进程 | 显式设置 N > 1 时由 `Bun.serve` 启用 `reusePort` 共享固定端口，运行归属由数据库租约管理 |
 | 静态资源 | 前端从 `apps/web/dist` 托管，HTML `no-store`、带哈希资源 `immutable`，支持 gzip / brotli |
 | 日志 | `RENDERING_LOG=debug|info|warn|error`（默认 info），单行写 stderr，密钥统一走 `utils/redact.ts` |
 | 关闭 | `SIGINT`/`SIGTERM` 停止接收新任务并等当前任务收尾 |
@@ -49,7 +50,7 @@ PDF 文字提取在进程内由 `unpdf`（内置 serverless PDF.js）完成，�
 
 ## 浏览器
 
-浏览器检查只需要 Blink 的渲染、布局和 CDP，不需要完整 Chrome 的界面，因此服务只用 `chrome-headless-shell`。浏览器由 `puppeteer-core` 管理，二进制装在 puppeteer 缓存里（`~/.cache/puppeteer`，Windows 为 `%LOCALAPPDATA%\puppeteer`，可用 `PUPPETEER_CACHE_DIR` 改），服务启动时读取缓存里最新的构建：
+浏览器检查使用 `puppeteer-core` 管理的 `chrome-headless-shell`。服务从缓存目录 `~/.cache/puppeteer` 读取最新构建，可用 `PUPPETEER_CACHE_DIR` 指定其他位置。
 
 ```bash
 bun run setup:browser        # bunx puppeteer browsers install chrome-headless-shell
@@ -57,18 +58,20 @@ bun run setup:browser        # bunx puppeteer browsers install chrome-headless-s
 
 用别处的二进制时设 `PUPPETEER_EXECUTABLE_PATH`；缓存里没有 shell 时检查会直接说明，而不是悄悄改用别的浏览器。
 
-进程只保留一个浏览器：`puppeteer-core` 通过 `--remote-debugging-pipe` 连接，每次检查新建独立的 browser context（cookie、存储、缓存不跨检查），空闲 5 分钟后退出。折叠屏、横竖屏、截图与 axe 检查共用同一套 CDP 代码。
+自动检查复用进程内的一个浏览器。`puppeteer-core` 通过 `--remote-debugging-pipe` 连接，每次检查新建独立的 browser context（cookie、存储、缓存不跨检查），空闲 5 分钟后退出。折叠屏、横竖屏、截图与 axe 检查共用同一套 CDP 代码。
+
+专家通过 Playwright MCP 调试页面。部署需要 Node 和上述浏览器，框架工程还需要 pnpm 和命令沙箱依赖。编译脚本将 Playwright CLI 及其运行库放入 `dist/playwright/`。每次专家调用使用独立的临时目录、预览端口、请求校验值和内存浏览器上下文。浏览器只访问对应的本地页面，页面使用离线 CSP。预览进程在首次打开时占用本 worker 的浏览器额度，和自动检查共用队列，会话结束后释放。多进程的总并发上限为 worker 数乘以各自的额度。
 
 ## 环境变量
 
 | 变量 | 作用 |
 | --- | --- |
 | `RENDERING_ADMIN_TOKEN` | 管理员凭据；设置后回环地址也不再自动获得管理权限 |
-| `RENDERING_WORKERS` | worker 数量，默认 `min(4, 核数/2)`；`--workers` 优先 |
+| `RENDERING_WORKERS` | worker 数量，取正整数，默认 1，`--workers` 优先 |
 | `RENDERING_WORKER_ID` | 单个 worker 的稳定标识，主进程自动分配；手动多进程部署时自行指定且不可重复 |
 | `RENDERING_RUNS` | 每个 worker 的并发运行上限（`maxConcurrentRuns`） |
 | `RENDERING_IMPECCABLE_BINARY` | 可选，预装的 Impeccable 4.13.0 检测器可执行文件的绝对路径。专家复核前扫描本轮构建的 HTML，把发现交给质量专家核实。未配置或执行失败时，任务记录会说明原因并继续专家复核。 |
-| `RENDERING_BROWSERS` | 每个 worker 的浏览器池上限（`browserConcurrency`） |
+| `RENDERING_BROWSERS` | 浏览器总预算（`browserConcurrency`），各 worker 均分并向上取整，至少 1 个 |
 | `PUPPETEER_EXECUTABLE_PATH` / `PUPPETEER_CACHE_DIR` | 浏览器可执行文件与 puppeteer 缓存位置；默认用缓存里最新的 `chrome-headless-shell` |
 | `RENDERING_DB` / `RENDERING_OUT` | 数据库与工作区位置 |
 | `RENDERING_LOG` | 日志级别 |
@@ -90,6 +93,6 @@ bun run setup:browser        # bunx puppeteer browsers install chrome-headless-s
 任务状态在 SQLite，产物在工作区，进程本身不持有不可恢复的状态。所以可以直接用 systemd / launchd / 容器托管 `bun run start` 或编译后的可执行程序，重启后历史仍可读。
 
 - 单实例：同一 `.rendering` 目录可以有多个 worker，但必须由同一个 cluster 主进程管理，或自行保证 `RENDERING_WORKER_ID` 唯一。
-- 多 worker 依赖 Linux 的 `SO_REUSEPORT`；部署目标为 Linux，非 Linux 开发环境建议用 `--workers 1`。
+- [Bun 的多进程端口分流](https://bun.com/guides/http/cluster)依赖 Linux 的 `SO_REUSEPORT`。macOS 请保留单进程默认值。
 - 健康检查：`GET /health`。
 - 日志：stderr 交给托管方收集，不要额外写文件。

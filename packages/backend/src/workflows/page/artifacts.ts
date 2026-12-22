@@ -15,9 +15,20 @@ export function buildArtifacts(
 		{
 			name: "requirements.md",
 			kind: "markdown",
-			contents: renderRequirements(state.input, state.clarifications),
+			contents: renderRequirements(
+				state.input,
+				Object.values(state.clarifications),
+			),
 		},
-		{ name: "page.html", kind: "html", contents: state.html },
+		...(state.previewEntry
+			? [
+					{
+						name: state.previewEntry,
+						kind: "html" as const,
+						contents: state.html,
+					},
+				]
+			: []),
 		{
 			name: "tokens.json",
 			kind: "json",
@@ -35,7 +46,6 @@ export function buildArtifacts(
 	];
 }
 
-/** Decide whether this is a complete document; only a fragment needs the template fallback. */
 export function renderConflicts(conflicts: readonly ConflictRecord[]): string {
 	const lines = ["# 冲突处理记录", ""];
 

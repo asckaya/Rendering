@@ -20,7 +20,7 @@ import { pageChecks } from "../src/workflows/page/checks.ts";
 import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index.ts";
 import { initialPageState } from "../src/workflows/page/state.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
-import { TEST_EXPERTS } from "./fixtures/experts.ts";
+import { PAGE_ROUTE, TEST_EXPERTS } from "./fixtures/experts.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const ROOT = workspaceRoot();
@@ -38,7 +38,7 @@ const COPY =
 	"订票前请确认证件与签证有效期，改签与退票规则以购票时的舱位条款为准，行程单可以在官网下载，超过 24 小时的订单请到我的行程里处理。";
 
 const REPLIES: Readonly<Record<string, string>> = {
-	router: "page",
+	router: PAGE_ROUTE,
 	ux: "# 结构\n首屏：标题、副标题、主行动。三档断点，375 下折叠导航。",
 	ui: "# 视觉\n主色 #0b318f，字阶 48/16，间距 8 的倍数。",
 	"page-designer": [
@@ -92,7 +92,7 @@ describe("design document gate", () => {
 			runWorkflow(pageWorkflow({ experts: TEST_EXPERTS, skills }), {
 				input: "x",
 				runtime: fakeRuntime({
-					router: "page",
+					router: PAGE_ROUTE,
 					ux: "Let me read the design system first.",
 					ui: "# 视觉\n主色。",
 					"page-designer": "<h1>页面</h1>",
@@ -172,15 +172,29 @@ describe("pageWorkflow", () => {
 
 	it("a must-fix review item becomes a blocking finding", async () => {
 		const { result } = await run({
-			"page-checker":
-				"## 最该改的问题\n1. 【必须改】主任务走不通。\n2. 【建议改】统一图标风格。",
+			"page-checker": JSON.stringify({
+				findings: [
+					{
+						level: "fail",
+						owner: "page-designer",
+						message: "主任务走不通。",
+						evidence: "提交后没有响应",
+					},
+					{
+						level: "warn",
+						owner: "page-designer",
+						message: "统一图标风格。",
+						evidence: "导航区",
+					},
+				],
+			}),
 		});
 
 		const blocking = result.state.findings.filter(
 			(finding) => finding.check === "专家复核" && finding.level === "fail",
 		);
 		expect(blocking.map((finding) => finding.message)).toEqual([
-			"【必须改】主任务走不通。",
+			"主任务走不通。",
 		]);
 		expect(result.state.report?.summary.fail).toBeGreaterThan(0);
 	});
@@ -198,7 +212,7 @@ describe("pageWorkflow", () => {
 				input: "给这个落地页补一段价格区块",
 				runtime: fakeRuntime({
 					router:
-						'{"kind":"page","stages":["ui","implement"],"reason":"结构与内容已逐块给定"}',
+						'{"kind":"page","mode":"create","stages":["ui","implement"],"reason":"结构与内容已逐块给定"}',
 					ui: "# 视觉\n主色 #0b318f，字阶 48/16。",
 					"page-designer": `${COPY}<h1 class="hero-title">标题</h1><section class="cards"></section>`,
 				}),
@@ -321,7 +335,7 @@ describe("pageWorkflow", () => {
 			{
 				input: "x",
 				runtime: fakeRuntime({
-					router: "page",
+					router: PAGE_ROUTE,
 					ux: "# 结构\n首屏。",
 					ui: "# 视觉\n主色。",
 					// A bare fragment: the document skeleton is the composition step's job.
@@ -375,7 +389,7 @@ describe("pageWorkflow", () => {
 			{
 				input: "做一个航旅首页",
 				runtime: fakeRuntime({
-					router: "page",
+					router: PAGE_ROUTE,
 					ux: "# 结构\n首屏。",
 					ui: "# 视觉\n主色。",
 					// A silent implementation expert that writes no file fails, so give it a real fragment
@@ -406,30 +420,27 @@ describe("pageWorkflow", () => {
 	});
 });
 
-it("fails a static page that does not reuse required design-system components", async () => {
+it("checks dependencies of actual HTML component instances without requiring unrelated homepage widgets", async () => {
 	const system = await loadDesignSystem(
 		join(ROOT, "config/design-systems"),
 		"eastern",
 	);
-	const check = pageChecks({ designer: "dev" }, false, system).find(
+	const check = pageChecks({ designer: "dev" }, false, async () => system).find(
 		(item) => item.id === "component-library",
 	);
-	if (!check) throw new Error("Missing component-library check");
-
+	if (!check) throw new Error("missing component-library");
 	const state = initialPageState();
-	state.html = "<html><body><h1>自定义页面</h1></body></html>";
+	state.html = `<h1>预算审批</h1><!-- data-component="search-panel" --><script>const sample='data-component="quick-links"'</script>`;
+	expect(await check.run(state)).toEqual([]);
+	state.html += `<div data-component='service-notice'>.cw-notice setupNotice</div>`;
 	const failed = await check.run(state);
-	expect(failed[0]?.level).toBe("fail");
-	expect(failed[0]?.owner).toBe("dev");
-	expect(failed[0]?.evidence).toContain("search-panel");
-
-	state.html = [
-		"<style>.cw-search{} .cw-quick{} .cw-notice{} .cw-media-card{}</style>",
-		'<div data-component="search-panel" data-component="quick-links" data-component="service-notice" data-component="media-card"></div>',
-		"<script>setupSearch(); setupNotice();</script>",
-	].join("");
-	const passed = await check.run(state);
-	expect(passed[0]?.level).toBe("pass");
+	expect(failed[0]).toMatchObject({ level: "fail", owner: "dev" });
+	expect(failed[0]?.evidence).toContain("setupNotice");
+	expect(failed[0]?.evidence).toContain(".cw-notice");
+	expect(failed[0]?.evidence).not.toContain("search-panel");
+	state.html +=
+		"<style>.cw-notice{display:block}</style><script>setupNotice()</script>";
+	expect((await check.run(state))[0]?.level).toBe("pass");
 });
 
 it("accepts numbered CSS color tokens while still detecting literal component colors", async () => {

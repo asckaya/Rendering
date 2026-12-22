@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { join } from "node:path";
 import { hasCode } from "../../utils/errors.ts";
 
 export interface RunOptions {
@@ -17,25 +16,26 @@ const OUTPUT_LIMIT = 256 * 1024;
 const DEFAULT_TIMEOUT_MS = 300_000;
 
 /**
- * Run one command in a directory.
- *
- * Use the platform shell without replacing the caller's PATH. POSIX commands get
- * a process group; Windows commands are stopped with taskkill /T. Cancellation
- * settles after the process closes, so descendants cannot keep output pipes open.
+ * Run one command in a directory through bash without replacing the caller's PATH.
+ * Commands get a process group; cancellation settles after the process closes, so
+ * descendants cannot keep output pipes open.
  */
-export function run(command: string, options: RunOptions): Promise<string> {
+export function run(
+	command: string,
+	options: RunOptions,
+	sandbox?: { wrapped: string; env: NodeJS.ProcessEnv },
+): Promise<string> {
 	const limit = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 	if (options.signal?.aborted)
 		return Promise.reject(new Error(`命令被取消：${command}`));
-	const windows = process.platform === "win32";
 
 	return new Promise((resolve, reject) => {
-		const child = spawn(command, [], {
+		const child = spawn(sandbox?.wrapped ?? command, [], {
+			env: sandbox?.env,
 			cwd: options.cwd,
 			stdio: ["ignore", "pipe", "pipe"],
-			shell: windows ? (process.env.ComSpec ?? "cmd.exe") : "bash",
-			detached: !windows,
-			windowsHide: true,
+			shell: "bash",
+			detached: true,
 		});
 
 		// Decode on the stream, so a chunk boundary never splits a multi-byte character.
@@ -63,34 +63,11 @@ export function run(command: string, options: RunOptions): Promise<string> {
 			stopping = error;
 			clearTimeout(timer);
 			if (child.pid === undefined || child.exitCode !== null) return;
-			if (windows) {
-				const killer = spawn(
-					join(
-						process.env.SystemRoot ?? "C:\\Windows",
-						"System32",
-						"taskkill.exe",
-					),
-					["/PID", String(child.pid), "/T", "/F"],
-					{ stdio: "ignore", windowsHide: true },
-				);
-				killer.on("error", (cause: Error) =>
-					finish(new Error(`无法终止命令进程树：${cause.message}`, { cause })),
-				);
-				killer.on("close", (code) => {
-					if (
-						code !== 0 &&
-						child.exitCode === null &&
-						child.signalCode === null
-					)
-						finish(new Error(`无法终止命令进程树（${code}）：${command}`));
-				});
-			} else {
-				try {
-					process.kill(-child.pid, "SIGKILL");
-				} catch (cause) {
-					if (!hasCode(cause, "ESRCH"))
-						finish(new Error(`无法终止命令进程组：${command}`, { cause }));
-				}
+			try {
+				process.kill(-child.pid, "SIGKILL");
+			} catch (cause) {
+				if (!hasCode(cause, "ESRCH"))
+					finish(new Error(`无法终止命令进程组：${command}`, { cause }));
 			}
 		};
 
@@ -132,7 +109,7 @@ export function run(command: string, options: RunOptions): Promise<string> {
 			if (code === 0) finish(undefined, text);
 			else
 				finish(
-					new Error(`命令失败（${code}）：${command}\n${text.slice(-800)}`),
+					new Error(`命令失败（${code}）：${command}\n${text.slice(-4000)}`),
 				);
 		});
 	});

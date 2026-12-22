@@ -433,7 +433,34 @@ export function skillContractContext(
 				`技能契约未通过：${b.skill} / ${b.contract}：${result.reasons.join("；")}`,
 			);
 	}
-	return selected.length
-		? `# 本轮冻结的规范契约\n按契约使用业务字段与能力；组件参数由适配映射确定。验证仅覆盖结构与样例，不代表真实组件已验收。\n${JSON.stringify({ revision: contractFingerprint(graph), constraintRules: graph.constraintRules, bindings: selected, contracts: graph.contracts.filter((c) => selected.some((b) => b.contract === c.id && b.version === c.version)), implementations: graph.implementations.filter((p) => selected.some((b) => b.implementation === p.id)), adapters: graph.adapters.filter((a) => selected.some((b) => b.adapter === a.id)) })}`
-		: "";
+	if (!selected.length) return "";
+	const contracts = graph.contracts.filter((c) =>
+		selected.some((b) => b.contract === c.id && b.version === c.version),
+	);
+	const implementations = graph.implementations.filter((p) =>
+		selected.some((b) => b.implementation === p.id),
+	);
+	const constraints = new Set(
+		[...contracts, ...implementations].flatMap((c) => c.constraints),
+	);
+	const context = {
+		bindings: selected.map(
+			({ skill, contract, version, implementation, adapter }) => ({
+				skill,
+				contract,
+				version,
+				implementation,
+				adapter,
+			}),
+		),
+		contracts,
+		implementations,
+		adapters: graph.adapters.filter((a) =>
+			selected.some((b) => b.adapter === a.id),
+		),
+		constraintRules: graph.constraintRules?.filter((rule) =>
+			constraints.has(rule.id),
+		),
+	};
+	return `# 本轮冻结的规范契约\n按契约使用业务字段与能力，组件参数按适配映射转换。验证仅覆盖结构与样例。\n${JSON.stringify(context)}`;
 }

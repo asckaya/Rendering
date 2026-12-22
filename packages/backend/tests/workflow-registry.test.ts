@@ -12,7 +12,7 @@ const state: RunState = {
 	artifactDir: undefined,
 	findings: [],
 	report: undefined,
-	clarifications: [],
+	clarifications: {},
 };
 
 function workflow(id: string) {
@@ -51,8 +51,6 @@ describe("workflow registry", () => {
 			devices: [],
 			resourceRoot: root,
 			workspace: join(root, ".rendering"),
-			projectDir: "project",
-			artifactsDir: join(root, ".rendering", "artifacts"),
 			continuationSource: undefined,
 			feedback: undefined,
 			answerer: undefined,

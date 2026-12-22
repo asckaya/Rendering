@@ -717,7 +717,7 @@ export async function createRendering(input: {
 		// A question asked by another worker is still answerable here: rebuild it from the store.
 		const stored =
 			pending?.form === undefined && saved === undefined
-				? store.lastQuestion(runId)
+				? store.pendingQuestion(runId)
 				: undefined;
 		return checkAnswer({ runId, answers, formId, pending, saved, stored });
 	}
@@ -1331,7 +1331,7 @@ export async function createRendering(input: {
 			const asked =
 				pending !== undefined
 					? { formId: pending.formId }
-					: store.lastQuestion(runId);
+					: store.pendingQuestion(runId);
 			if (asked === undefined) return false;
 			// A retried POST must not append a second transcript entry for the same card.
 			if (store.answerTo(runId, asked.formId) !== undefined) return false;

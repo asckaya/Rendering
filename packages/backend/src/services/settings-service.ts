@@ -165,6 +165,16 @@ export function createSettingsService(rendering: Rendering) {
 						description: "查看项目文件与设计资料",
 					},
 					{
+						id: "grep",
+						title: "搜索内容",
+						description: "在当前任务目录内定位代码和文字",
+					},
+					{
+						id: "ls",
+						title: "查看目录",
+						description: "列出当前任务目录内的文件",
+					},
+					{
 						id: "write",
 						title: "创建文件",
 						description: "生成页面、样式和交付文档",
@@ -175,9 +185,9 @@ export function createSettingsService(rendering: Rendering) {
 						description: "编辑现有页面与项目文件",
 					},
 					{
-						id: "bash",
-						title: "运行命令",
-						description: "构建项目、检查代码与运行工具",
+						id: "import_asset",
+						title: "导入素材",
+						description: "将授权资料中的素材复制或嵌入页面源码",
 					},
 				],
 				designSystems,

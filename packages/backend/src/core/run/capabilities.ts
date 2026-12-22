@@ -136,7 +136,7 @@ export const CAPABILITIES: readonly Capability[] = [
 		status: "implemented",
 		entry: "core/design/tools/pi-design-tools.ts · design_<provider>",
 		contract:
-			"专家用 bash 调用，返回归一化 JSON（颜色/字体/组件）；令牌走环境变量",
+			"UX 和 UI 专家通过授权的设计工具查询颜色、字体与组件，令牌由凭据服务提供",
 		gap: "未用真实 Figma 账号验证，只按 REST 形状对过",
 	},
 	{

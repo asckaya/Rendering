@@ -21,8 +21,6 @@ steps:
     title: 澄清需求
     kind: agent
     role: router
-    instructions:
-      - 只在答案会实质改变结果时才提问，否则回 SKIP。
     dependsOn:
       - route-demand
   - id: assemble
@@ -75,18 +73,12 @@ steps:
     title: 结构：信息架构与流程
     kind: agent
     role: ux
-    tools:
-      - read
-      - write
-      - edit
-      - bash
+    tools: [read, grep, ls, write, edit]
     read:
       - ledger/task.md
       - ledger/plan.md
     write:
       - design/ux.md
-    instructions:
-      - 结构、流程与状态由你定；色值、字号、组件外观交给视觉专家。
     dependsOn:
       - business
       - brand
@@ -94,17 +86,11 @@ steps:
     title: 视觉：细化到规格
     kind: agent
     role: ui
-    tools:
-      - read
-      - write
-      - edit
-      - bash
+    tools: [read, grep, ls, write, edit]
     read:
       - design/ux.md
     write:
       - design/ui.md
-    instructions:
-      - 结构以 design/ux.md 为准；要改结构先写进「需要决策」。
     dependsOn:
       - ux
   - id: spec
@@ -126,12 +112,7 @@ steps:
     title: 生成页面代码
     kind: agent
     role: page-designer
-    tools:
-      - read
-      - write
-      - edit
-      - bash
-      - browser
+    tools: [read, grep, ls, write, edit, import_asset, browser]
     read:
       - ledger/task.md
       - ledger/plan.md
@@ -141,9 +122,6 @@ steps:
     write:
       - dist
       - src
-    instructions:
-      - 先读设计文档，再动手。
-      - 文件较长时分段写，不要试图一次写完。
     dependsOn:
       - install
   - id: rework
@@ -176,11 +154,7 @@ steps:
     title: 专家复核
     kind: agent
     role: page-checker
-    tools:
-      - read
-      - write
-      - bash
-      - browser
+    tools: [read, grep, ls, browser]
     read:
       - dist/index.html
       - ledger/task.md
@@ -188,8 +162,6 @@ steps:
       - design/ui.md
     write:
       - review/review.md
-    instructions:
-      - 按影响排序指出最该改的问题，每条一行：问题 → 证据 → 建议。
     dependsOn:
       - verify-browser
   - id: critique

@@ -11,7 +11,7 @@ import type { RoutePlan, SkillPlan } from "./prompts.ts";
 export interface PageState extends RunState {
 	/** The request as the user wrote it; reports cite this, not the task kind. */
 	input: string;
-	taskKind: string;
+
 	/** Router plan: which stages this request needs. Undefined until the router has run. */
 	route: RoutePlan | undefined;
 	/** Skills the router picked per stage, already validated against the registry. */
@@ -27,22 +27,18 @@ export interface PageState extends RunState {
 	/** Resolved tokens are checkpointed so resume does not repeat assembly or lose brand rules. */
 	effectiveTokens?: Tokens;
 	experts: Record<string, string>;
-	preparation: Record<string, string>;
+
 	manualRepair?: boolean;
 	repairRevision?: number;
 	html: string;
 	/** Advisory scan made at expert review, before any subsequent repair. */
 	visualReview?: string;
-	/** Source version covered by the current checks; absent in old checkpoints. */
+	/** Source version covered by the current checks. */
 	checkedSourceFingerprint?: string;
 	/** Conflicts and how they were handled during repair. */
 	conflicts: ConflictRecord[];
 	/** Prompt prefix fingerprint, used to decide whether the cache can be reused. */
 	promptFingerprint?: import("../../core/agents/prompt-cache.ts").PromptFingerprint;
-	/** Design advisor notes: reference for the implementation stage, not a spec to execute. */
-	consultation: readonly string[];
-	/** User answers in arrival order. Separate from optional expert advice; never merged by question id. */
-	clarifications: readonly string[];
 	/** Structured design source (optional): present only when the client supplied a design file. */
 	design: DesignSource | undefined;
 }
@@ -50,7 +46,7 @@ export interface PageState extends RunState {
 export function initialPageState(input = ""): PageState {
 	return {
 		input,
-		taskKind: "unknown",
+
 		route: undefined,
 		skillPlan: undefined,
 		demand: undefined,
@@ -59,21 +55,20 @@ export function initialPageState(input = ""): PageState {
 		typeTier: undefined,
 		typeSources: [],
 		experts: {},
-		preparation: {},
+
 		html: "",
 		previewEntry: "page.html",
 		findings: [],
 		report: undefined,
 		artifacts: [],
 		conflicts: [],
-		consultation: [],
-		clarifications: [],
+
+		clarifications: {},
 		design: undefined,
 		artifactDir: undefined,
 	};
 }
 
-/** One repair pass is one conflict record; requirement #26 asks for exactly this evidence. */
 export interface ConflictRecord {
 	readonly round: number;
 	readonly owner: string;

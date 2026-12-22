@@ -34,23 +34,14 @@
 
 ## 给 agent 使用
 
-组件库不会自动进入所有专家的提示词。`references.json` 的 catalog 条目声明 `audience`，只有列出的专家会拿到路径与读取方式：
-
-```json
-{
-  "path": "components/index.json",
-  "audience": ["ui", "page-designer", "page-checker"]
-}
-```
-
-`index.json` 的 `usage` 和每个组件的条目给出读取顺序与复制边界；其他专家不会加载整份组件库。
+静态 HTML 的视觉、实现和复核阶段可查阅本目录。按任务选择组件，复用时保留根元素的 `data-component` 与交互钩子。`index.json` 为各组件声明样式和脚本检查项。框架工程使用任务指定的组件库。
 
 ## 使用
 
 1. 先读 `index.json` 的 `usage` 和所选组件条目；需要精确数值时读 `tokens.json`。
 2. 复制目标 demo 中 `.ui-demo__stage` 内的组件结构；不要复制 `.ui-demo` 外壳或页面头。
 3. 在页面里引入 `ui.css` 和 `ui.js`；组件按 `data-*` 自动初始化，不需要逐个 new。
-4. 单文件交付时，把页面用到的 `ui.css` 规则与 `ui.js` 初始化内联，而不是保留外部请求。
+4. 单文件交付使用 `import_asset` 将 `ui.css` 和需要的 `ui.js` 分别嵌入页面中的唯一标记。每个文件只内联一次。
 5. 首页优先复用 `search-panel`、`quick-links`、`service-notice`；目的地/酒店/商城卡优先用 `media-card`。
 6. 内容卡和版式先读 `VISUAL.md`；它规定完成度，不是页面模板。
 7. `anatomy`、`states`、`keyboard`、`rules` 是验收条件；布局可以按任务重排，状态语义不能删。
@@ -58,7 +49,7 @@
 ```html
 <link rel="stylesheet" href="ui.css" />
 <main>
-  <div class="cw-cal-demo" data-calendar-demo data-start="2026-12-04" data-end="2026-12-08"></div>
+  <div class="cw-cal-demo" data-component="date-range" data-calendar-demo data-start="2026-12-04" data-end="2026-12-08"></div>
 </main>
 <script src="ui.js" defer></script>
 ```

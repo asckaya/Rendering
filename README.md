@@ -6,7 +6,7 @@ You describe what you need, choose the delivery target, skills and constraints, 
 
 ## Requirements
 
-Bun ≥ 1.5.0. `.bun-version` pins the Bun version used by CI; `package.json` pins it through `packageManager`. The monorepo has exactly one `bun.lock`.
+Linux or macOS with Bash, ripgrep (`rg`) and Bun ≥ 1.5.0. Both hosts use the same POSIX paths and commands. Native Windows is unsupported. `.bun-version` pins the Bun version used by CI. The monorepo has one `bun.lock`.
 
 ```sh
 bun install
@@ -75,7 +75,7 @@ The web client talks to the server over HTTP and imports only browser-safe types
 - Preview renders delivered HTML in an isolated iframe on its own protocol and sandbox. Device modes use real viewports (1440×900, 768×1024, 375×812), scaled and centred.
 - Point at a region of the preview to leave a comment bound to that run, scope, file and `data-ui-id`. Comments join the next task as removable context.
 - Experts are managed on one page; the skill library covers search, source inspection, install, updates and reference protection through the real service.
-- The router picks skills from the real catalog per stage; unknown names are dropped and reported in `matching.md`.
+- The router selects skills per stage. Unknown names are reported in `matching.md`. Each expert receives its own [task context and tool permissions](config/workflows/README.md#专家上下文). The host owns builds and browser checks.
 - Adaptation is checked against a device matrix: desktop, tablet portrait/landscape, foldable folded/unfolded and phone portrait/landscape, with a rotation pass per non-desktop profile.
 - Font tiers are three multipliers over a `rem` ramp (`core/design/type-scale.ts`). A project can override any tier in `<project>/font-tiers.json`.
 - `config/standards/eastern-it.json` is the IT standard as data; a rule marked `provisional` can only warn.
@@ -130,7 +130,7 @@ The server exposes REST resources plus an SSE stream, with RFC 9457 problem bodi
 | `PATCH`/`DELETE /threads/{id}` | rename, pin or delete a conversation thread |
 | `POST /runs/{id}/cancel`, `POST /runs/{id}/answers` | run control and question answers |
 
-The service listens on `127.0.0.1`; every endpoint except `/health` requires `Authorization: Bearer <token>`. A local install bootstraps its token from `/session`; a server issues one per person with `POST /users` and sets `RENDERING_ADMIN_TOKEN` for administration. Runs, projects and artifacts are scoped to the token's owner. `--workers N` starts a cluster; run ownership lives in SQLite leases, so any worker can serve a reconnect or resume. Event names (`run:*`, `step:*`, `agent:*`, `question:*`) are a public contract shared by the SSE stream and the client.
+The service listens on `127.0.0.1`. Every endpoint except `/health` requires `Authorization: Bearer <token>`. A local install bootstraps its token from `/session`. A server issues one per person with `POST /users` and sets `RENDERING_ADMIN_TOKEN` for administration. Runs, projects and artifacts are scoped to the token's owner. The default is one worker. Linux deployments can opt into a cluster with `--workers N` on a fixed port. Run ownership lives in SQLite leases, so any worker can serve a reconnect or resume. Event names (`run:*`, `step:*`, `agent:*`, `question:*`) are a public contract shared by the SSE stream and the client.
 
 ## Design providers
 
@@ -156,7 +156,7 @@ Visual work needs a real browser at wide and compact sizes, light and dark, with
 
 `bun install` installs Husky hooks through the `prepare` script. Every commit checks staged whitespace and runs `bun run check` without staging files; failed checks stop the commit.
 
-GitHub Actions runs the same checks on pull requests and pushes to `main`, and builds the server and web client on Linux, macOS and Windows with frozen lockfiles, a read-only token and SHA-pinned Actions. These jobs never run a real model or upload local screenshots or settings.
+GitHub Actions runs the checks and builds the server and web client on Linux for pull requests and pushes to `main` with a frozen lockfile, a read-only token and SHA-pinned Actions. These jobs never run a real model or upload local screenshots or settings.
 
 The `main` ruleset is recorded in `.github/rulesets/main.json`: only `asckaya` has a user-specific bypass; other contributors need a pull request, a code-owner approval, resolved threads and all four CI checks. GitHub stores the enforced ruleset separately, so changing the JSON also requires an administrator to update the repository ruleset.
 

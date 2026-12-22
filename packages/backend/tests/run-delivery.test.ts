@@ -199,13 +199,9 @@ describe("delivery completion event", () => {
 		});
 		await rm(path);
 		await symlink(
-			join(
-				input.workspace,
-				"artifacts",
-				...(process.platform === "win32" ? [] : ["page.html"]),
-			),
+			join(input.workspace, "artifacts", "page.html"),
 			path,
-			process.platform === "win32" ? "junction" : "file",
+			"file",
 		);
 		await expect(service.readRun(input.id, "page.html")).rejects.toMatchObject({
 			code: "UNSAFE_ARTIFACT",

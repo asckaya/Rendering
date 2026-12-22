@@ -44,115 +44,94 @@ describe("design-system package", () => {
 		expect(system?.tokens.color?.["brand-primary"]).toBe("#0b318f");
 	});
 
-	it("injects the component index and required demos for the implementer", async () => {
+	it("gives static tasks a compact index and read access to the demos, without their bodies", async () => {
 		const system = await loadDesignSystem(
 			join(ROOT, "config/design-systems"),
 			"eastern",
 		);
-		expect(system?.references?.map((reference) => reference.path)).toEqual([
-			"assets/manifest.json",
-			"knowledge/rules.json",
-		]);
-		expect(system?.catalog?.map((entry) => entry.path)).toEqual([
-			"components/index.json",
-			"components/README.md",
-			"components/VISUAL.md",
-			"components/tokens.json",
-			"components/ui.css",
-			"components/ui.js",
-			"references/official-home/README.md",
-			"components/catalog.json",
-			"components/search-panel.html",
-			"components/10-quick-links.html",
-			"components/11-service-notice.html",
-			"components/12-media-card.html",
-		]);
-		expect(system?.requiredComponents?.map((entry) => entry.id)).toEqual([
-			"search-panel",
-			"quick-links",
-			"service-notice",
-			"media-card",
-		]);
-
-		const context = system ? designSystemContext(system, "page-designer") : "";
-		expect(context).toContain("可用资料");
-		expect(context).toContain("components/index.json");
-		expect(context).toContain(".ui-demo__stage");
-		expect(context).toContain('"brand-primary": "#0b318f"');
-		expect(context).toContain("已注入资料：");
-		expect(context).toContain('"anatomy"');
-		expect(context).toContain('data-component="search-panel"');
-		expect(context).toContain('data-component="media-card"');
-
-		const ui = system ? designSystemContext(system, "ui") : "";
-		expect(ui).toContain("components/index.json");
-		expect(ui).not.toContain("已注入资料：");
-		expect(ui).not.toContain('"anatomy"');
-	});
-
-	it("only gives a role the catalog files the package opens to it", async () => {
-		const system = await loadDesignSystem(
-			join(ROOT, "config/design-systems"),
-			"eastern",
-		);
-		expect(system).toBeDefined();
-		if (system === undefined) return;
-
-		const ux = designSystemContext(system, "ux");
-		expect(ux).not.toContain("components/index.json");
-		expect(ux).toContain("东航品牌");
-
-		const ui = designSystemContext(system, "ui");
-		expect(ui).toContain(join(system.dir, "components/index.json"));
-		expect(ui).toContain("读取方式：先读 usage");
-		expect(ui).toContain(join(system.dir, "components/tokens.json"));
-	});
-
-	it("gives the implementer the catalog path and the demo reuse rule", async () => {
-		const system = await loadDesignSystem(
-			join(ROOT, "config/design-systems"),
-			"eastern",
-		);
-		expect(system).toBeDefined();
-		if (system === undefined) return;
-		const skills = await loadSkills(join(ROOT, "config/skills"));
-		const expert: ExpertConfig = {
-			id: "page-designer",
-			title: "页面实现专家",
-			brief: "实现页面",
-			model: "deepseek",
-			skills: ["ceair-web-system"],
-			mcp: [],
-			designTools: [],
-		};
-		const request = createRoleRequests({
-			spec: parseWorkflowSpec(
-				[
-					"id: component-catalog",
-					"title: 组件目录",
-					"steps:",
-					"  - { id: implement, title: 页面实现, kind: agent, role: page-designer }",
-				].join("\n"),
-			),
-			experts: [expert],
-			skills,
-			designSystem: "eastern",
-		}).prepare(
-			"implement",
-			{ role: "page-designer", prompt: "做一个东航首页" },
+		if (!system) throw new Error("missing brand");
+		expect(system.components?.items).toHaveLength(13);
+		const { prompt, readRoots } = designSystemContext(
 			system,
+			"implement",
+			"static-html",
 		);
-		expect(request.prompt.startsWith("# 实现前必须使用设计系统组件库")).toBe(
-			true,
+		for (const component of system.components?.items ?? []) {
+			expect(prompt).toContain(component.demo);
+			expect(readRoots).toContain(
+				join(system.dir, "components", component.demo),
+			);
+		}
+		expect(prompt).toContain("assets/manifest.json");
+		expect(prompt).toContain("#0B318F");
+		expect(prompt).not.toContain('"anatomy"');
+		expect(prompt).not.toContain('data-component="search-panel"');
+		expect(prompt).not.toContain("sourceCropBox");
+		expect(prompt).not.toContain("<!DOCTYPE");
+		expect(prompt.length).toBeLessThan(5000);
+		for (const file of ["ui.css", "ui.js", "VISUAL.md", "index.json"])
+			expect(readRoots).toContain(join(system.dir, "components", file));
+	});
+
+	it("gates HTML guidance and file grants by actual stage and delivery target, independent of expert id", async () => {
+		const system = await loadDesignSystem(
+			join(ROOT, "config/design-systems"),
+			"eastern",
 		);
-		expect(request.prompt).toContain(join(system.dir, "components/index.json"));
-		expect(request.prompt).toContain(join(system.dir, "components/VISUAL.md"));
-		expect(request.prompt).toContain(
-			join(system.dir, "components/search-panel.html"),
+		if (!system) throw new Error("missing brand");
+		const expert: ExpertConfig = {
+			id: "custom",
+			title: "自定义",
+			brief: "测试",
+			instructions: "写出设计文档",
+			skills: [],
+			mcp: [],
+		};
+		const spec = parseWorkflowSpec(
+			"id: custom\ntitle: 专家\nsteps:\n" +
+				["business", "brand", "ux", "ui", "implement", "review"]
+					.map(
+						(stage) =>
+							`  - {id: ${stage}, title: 测试, kind: agent, role: custom}`,
+					)
+					.join("\n"),
 		);
-		expect(request.prompt).toContain(".ui-demo__stage");
-		expect(request.prompt).toContain('"anatomy"');
-		expect(request.prompt).toContain('data-component="search-panel"');
+		for (const target of ["static-html", "react-vite", "vue-vite", "arkts"]) {
+			const roles = createRoleRequests({
+				spec,
+				experts: [expert],
+				skills: [],
+				target,
+				designSystem: "eastern",
+			});
+			for (const step of spec.steps) {
+				const request = roles.prepare(
+					step.id,
+					{
+						role: expert.id,
+						prompt: "任务",
+						writePaths: step.id === "implement" ? ["src/"] : [],
+					},
+					system,
+				);
+				const html =
+					target === "static-html" &&
+					["ui", "implement", "review"].includes(step.id);
+				expect(request.prompt.includes("search-panel.html")).toBe(html);
+				expect(
+					request.readRoots?.some((path) => path.includes("/components/")),
+				).toBe(html);
+				expect(request.readRoots).not.toContain(system.dir);
+				expect(request.prompt.includes("东航品牌")).toBe(
+					step.id !== "business",
+				);
+				if (["brand", "business"].includes(step.id))
+					expect(request.systemPrompt).not.toContain("写出设计文档");
+				if (step.id === "implement" && target === "react-vite")
+					expect(request.prompt).toContain("Base UI");
+				if (target === "arkts") expect(request.tools).not.toContain("browser");
+			}
+		}
 	});
 
 	it("hides a brand-scoped skill when another design system is active", async () => {
@@ -178,21 +157,15 @@ describe("design-system package", () => {
 				experts: [expert],
 				skills,
 				...(designSystem === undefined ? {} : { designSystem }),
-			}).prepare("implement", {
-				role: "page-designer",
-				prompt: "做一个页面",
-			}).prompt;
-
-		const eastern = prompt("eastern");
-		expect(eastern).toContain("# 技能：ceair-web-system");
-		expect(eastern).toContain("# 技能：frontend-design");
-
-		const other = prompt("other");
-		expect(other).not.toContain("# 技能：ceair-web-system");
-		expect(other).toContain("# 技能：frontend-design");
-
-		const none = prompt();
-		expect(none).not.toContain("# 技能：ceair-web-system");
+			})
+				.prepare("implement", {
+					role: "page-designer",
+					prompt: "做一个页面",
+				})
+				.skills?.map(({ name }) => name);
+		expect(prompt("eastern")).toEqual(["ceair-web-system", "frontend-design"]);
+		expect(prompt("other")).toEqual(["frontend-design"]);
+		expect(prompt()).toEqual(["frontend-design"]);
 	});
 
 	it("publishes runnable component demos", async () => {
@@ -208,7 +181,7 @@ describe("design-system package", () => {
 			}[];
 			compositions: { id: string; demo: string }[];
 		};
-		expect(catalog.usage.entry).toContain("本文件");
+		expect(catalog.usage.entry).toContain("所选组件");
 		expect(catalog.usage.markup).toContain(".ui-demo__stage");
 		expect(catalog.usage.reuse).toContain("media-card");
 		expect(catalog.usage.visual).toContain("VISUAL.md");
@@ -216,6 +189,19 @@ describe("design-system package", () => {
 		expect(
 			new Set(catalog.components.map((component) => component.id)).size,
 		).toBe(12);
+		const system = await loadDesignSystem(
+			join(ROOT, "config/design-systems"),
+			"eastern",
+		);
+		const css = await readFile(join(dir, "ui.css"), "utf8");
+		const js = await readFile(join(dir, "ui.js"), "utf8");
+		for (const { id, demo, check } of system?.components?.items ?? []) {
+			expect(await readFile(join(dir, demo), "utf8")).toContain(
+				`data-component="${id}"`,
+			);
+			expect(css).toContain(check.style);
+			if (check.script) expect(js).toContain(check.script);
+		}
 		for (const component of catalog.components) {
 			for (const path of [
 				component.demo,
@@ -250,9 +236,9 @@ describe("design-system package", () => {
 			const system = await loadDesignSystem(root, "plain");
 			expect(system).toBeDefined();
 			if (!system) return;
-			expect(designSystemContext(system, "page-designer")).not.toContain(
-				"## 可用资料",
-			);
+			expect(
+				designSystemContext(system, "implement", "static-html").prompt,
+			).not.toContain("## 可用资料");
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}
@@ -271,7 +257,7 @@ describe("design-system package", () => {
 						{
 							path: "pages/spec.md",
 							summary: "只在需要时查",
-							audience: ["page-designer"],
+							stages: ["implement"],
 						},
 					],
 				}),
@@ -288,12 +274,12 @@ describe("design-system package", () => {
 				{
 					path: "pages/spec.md",
 					summary: "只在需要时查",
-					audience: ["page-designer"],
+					stages: ["implement"],
 				},
 			]);
 
 			const context = system
-				? designSystemContext(system, "page-designer")
+				? designSystemContext(system, "implement", "static-html").prompt
 				: "";
 			expect(context).toContain("品牌事实");
 			expect(context).not.toContain("页面细节正文");
@@ -377,42 +363,20 @@ describe("design templates", () => {
 	});
 });
 
-describe("three-layer prompt assembly", () => {
-	it("persona, design system and template appear in order", async () => {
-		const system = await loadDesignSystem(
-			join(ROOT, "config/design-systems"),
-			"eastern",
-		);
+describe("implementation task", () => {
+	it("keeps template guidance separate from identity and the user request", async () => {
 		const templates = await loadTemplates(
 			join(ROOT, "config/design-templates"),
 		);
-		const template = pickTemplate(templates, "做一个首页");
-
 		const prompt = composeDesignerPrompt({
-			designSystem: system,
-			designSystemAudience: "page-designer",
-			template,
-			brief: "做一个航旅首页",
+			template: pickTemplate(templates, "做一个首页"),
 		});
-
-		expect(prompt).toContain("资深设计师");
-		expect(prompt).toContain("设计系统：东航品牌");
 		expect(prompt).toContain("页面类型：落地页");
-		expect(prompt).toContain("做一个航旅首页");
-		// The anti-slop discipline must really be there
-		expect(prompt).toContain("占位");
 		expect(prompt).toContain("data-ui-id");
-		expect(prompt).toContain("components/index.json");
-		expect(prompt).toContain(".ui-demo__stage");
-	});
-
-	it("a usable prompt exists even without a design system or template", () => {
-		const prompt = composeDesignerPrompt({ brief: "做个页面" });
-		expect(prompt).toContain("资深设计师");
-		expect(prompt).toContain("做个页面");
+		expect(prompt).not.toContain("资深设计师");
+		expect(prompt).not.toContain("# 本次需求");
 	});
 });
-
 describe("template parsing", () => {
 	it("broken frontmatter throws instead of being dropped silently", () => {
 		expect(() => parseTemplateSource("x", "没有 frontmatter", "/tmp")).toThrow(

@@ -31,37 +31,33 @@ describe("router plan", () => {
 	it("takes exactly the stages the request needs", () => {
 		expect(
 			parseRoute(
-				'{"kind":"page","stages":["ui","implement"],"reason":"结构已定"}',
+				'{"kind":"page","mode":"create","stages":["ui","implement"],"reason":"结构已定"}',
 			),
 		).toEqual({
 			kind: "page",
+			mode: "create",
 			stages: ["ui", "implement"],
 			reason: "结构已定",
 			skills: {},
 		});
 		expect(
-			parseRoute('{"kind":"review","stages":["review","critique"]}').stages,
+			parseRoute(
+				'{"kind":"review","mode":"inspect","stages":["review","critique"],"reason":"检查"}',
+			).stages,
 		).toEqual(["review", "critique"]);
 	});
 
-	it("runs every stage when the reply cannot be read", () => {
-		for (const text of [
-			"我觉得应该直接写",
-			'{"stages":[]}',
-			'{"stages":["nope"]}',
-		]) {
-			const plan = parseRoute(text);
-			expect(plan.stages).toContain("ux");
-			expect(plan.stages).toContain("implement");
-		}
-		expect(parseRoute("我觉得应该直接写").reason).toContain("无法解析");
-	});
-
-	it("ignores unknown kinds instead of failing the run", () => {
-		expect(parseRoute('{"kind":"nonsense","stages":["ux"]}').kind).toBe("page");
+	it.each([
+		"我觉得应该直接写",
+		'{"kind":"page","mode":"create","stages":[],"reason":"x"}',
+		'{"kind":"page","mode":"create","stages":["nope"],"reason":"x"}',
+		'{"kind":"page","stages":["implement"],"reason":"x"}',
+		'{"kind":"nonsense","mode":"create","stages":["ux"],"reason":"x"}',
+		'{"kind":"review","mode":"modify","stages":["implement"],"reason":"x"}',
+	])("rejects an invalid plan before granting any work: %s", (text) => {
+		expect(() => parseRoute(text)).toThrow(/任务路由/);
 	});
 });
-
 describe("expert profiles", () => {
 	it("round-trips the role contract and drops it on request", async () => {
 		const root = await temporary();

@@ -19,7 +19,7 @@ export interface ExpertConfig {
 	 * Distinct from the runtime tool whitelist: this says which design sources it may query.
 	 */
 	readonly designTools?: readonly string[] | undefined;
-	/** Tool whitelist; empty follows the runtime default. */
+	/** Local tools, subject to the stage's permissions. An empty list grants none. */
 	readonly tools?: readonly string[] | undefined;
 	/** Model alias from the model registry; empty uses the default model. */
 	readonly model?: string | undefined;

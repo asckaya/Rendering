@@ -8,25 +8,38 @@
 import type { Ask } from "../run/questions.ts";
 import type { TokenUsage } from "../run/usage.ts";
 
+/** A skill is indexed in the session. Its full body stays in the run's frozen SKILL.md. */
+interface AgentSkill {
+	readonly name: string;
+	readonly description: string;
+	readonly dir: string;
+}
+
 export interface AgentRequest {
+	/** Role and stage contract, separate from user input and reference material. */
+	readonly systemPrompt?: string;
 	/** Role label, used for orchestration, logs and prompt assembly only — never for routing. */
 	readonly role: string;
-	/** Host-enforced analysis task: local read tools only, no MCP or design mutation tools. */
+	/** No workspace writes, shell or external MCP servers. */
 	readonly readOnly?: boolean;
+	/** The host selects the only page that browser tools may open. */
+	readonly preview?: "dist" | "vite";
 	readonly prompt: string;
 	/** PNG screenshots from the current browser verification. */
 	readonly imagePaths?: readonly string[];
 	/** Skills this call may load; an empty array means none. */
-	readonly skills?: readonly string[];
-	/** Working directory for this call; experts may write files and run commands there. */
+	readonly skills?: readonly AgentSkill[];
+	/** Workspace for this call. */
 	readonly cwd?: string;
 	/** Reference directories outside the workspace that read-only tools may inspect. */
 	readonly readRoots?: readonly string[];
+	/** Workspace-relative outputs. A trailing slash grants a directory tree. */
+	readonly writePaths?: readonly string[];
 	/** Model alias or provider/modelId; empty means the runtime default. */
 	readonly model?: string;
 	/** MCP server names this call may use. */
 	readonly mcp?: readonly string[];
-	/** Tool whitelist; empty follows the runtime default. */
+	/** Local tool allowlist. An empty list disables local tools. */
 	readonly tools?: readonly string[];
 	/** Present when the caller can reach the person running the task; enables the ask tool. */
 	readonly ask?: Ask;
@@ -40,6 +53,7 @@ export interface AgentRequest {
 }
 
 export type AgentEvent =
+	| { readonly type: "images"; readonly attached: boolean }
 	| { readonly type: "delta"; readonly text: string }
 	/** Streaming reasoning text, emitted while the model is still thinking. */
 	| { readonly type: "thinking"; readonly text: string }
@@ -78,7 +92,7 @@ export type AgentEvent =
 
 export interface AgentRuntime {
 	readonly id: string;
-	canReadImages?(model?: string): Promise<boolean>;
+
 	run(request: AgentRequest): AsyncIterable<AgentEvent>;
 }
 

@@ -251,7 +251,7 @@ describe("page graph integration", () => {
 			).toBeUndefined();
 		expect(
 			workflow.steps.find((item) => item.id === "build")?.when?.(state),
-		).toBe("静态页面没有构建命令");
+		).toContain("无需构建");
 	});
 
 	it("shows real route skips, confirms the design once and forwards cumulative requirements to implementation", async () => {
@@ -260,6 +260,7 @@ describe("page graph integration", () => {
 		const scripted = fakeRuntime({
 			router: JSON.stringify({
 				kind: "page",
+				mode: "create",
 				stages: ["ux", "ui", "implement"],
 				reason: "生成完整财务工作台",
 			}),

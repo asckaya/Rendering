@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveUiKitFor } from "../src/core/design/integrations/ui-kits.ts";
 import { scaffold } from "../src/core/design/scaffold.ts";
-import { resolveTarget, sourceOf } from "../src/core/design/target.ts";
+import { resolveTarget } from "../src/core/design/target.ts";
 
 const dirs: string[] = [];
 
@@ -38,9 +38,12 @@ describe("React scaffold", () => {
 		expect(vite).toContain("tailwindcss()");
 		const styles = await readFile(join(dir, "src/styles.css"), "utf8");
 		expect(styles).toContain('@import "tailwindcss"');
-		expect(sourceOf(target)).toBe("src");
+		expect(target.source).toBe("src");
 		const main = await readFile(join(dir, "src/main.jsx"), "utf8");
 		expect(main).not.toContain("ui-anchor-runtime");
+		await expect(readFile(join(dir, "src/App.jsx"))).rejects.toMatchObject({
+			code: "ENOENT",
+		});
 		await expect(
 			readFile(join(dir, "src/ui-anchor-runtime.js"), "utf8"),
 		).rejects.toThrow();
@@ -48,7 +51,7 @@ describe("React scaffold", () => {
 });
 
 describe("Vue scaffold", () => {
-	it("uses the configured Vue, Vite and Vue plugin versions with a runnable entry", async () => {
+	it("uses the configured Vue, Vite and Vue plugin versions with the configured mount point", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "vue-scaffold-"));
 		dirs.push(dir);
 		const target = resolveTarget("vue-vite");
@@ -75,10 +78,10 @@ describe("Vue scaffold", () => {
 		expect(main).toContain("import App from './App.vue';");
 		expect(main).toContain("import './styles.css';");
 		expect(main).toContain("createApp(App).mount('#app')");
-		const app = await readFile(join(dir, "src/App.vue"), "utf8");
-		expect(app).toContain("<template>");
-		expect(app).toContain("待生成");
-		expect(sourceOf(target)).toBe("src");
+		await expect(readFile(join(dir, "src/App.vue"))).rejects.toMatchObject({
+			code: "ENOENT",
+		});
+		expect(target.source).toBe("src");
 	});
 
 	it("applies a Vue UI kit dependency and bootstrap", async () => {

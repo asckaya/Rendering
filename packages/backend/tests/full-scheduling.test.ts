@@ -83,8 +83,8 @@ describe("complete configured scheduling and continuation", () => {
 							reason: "受控任务计划",
 						});
 					} else if (
-						request.prompt.includes("输出简洁业务交接") ||
-						request.prompt.includes("核对本轮品牌规范")
+						request.readOnly &&
+						(request.role === "ux" || request.role === "ui")
 					) {
 						preparationStarted++;
 						if (preparationStarted === 2) release();
@@ -220,6 +220,15 @@ describe("complete configured scheduling and continuation", () => {
 				(call) => call.role === "page-designer",
 			).length;
 			const third = await execute("只检查品牌，不修改网页");
+			expect(
+				third.events.filter(
+					(event) =>
+						event.type === "step:start" &&
+						["install", "build", "scaffold", "implement", "refine"].includes(
+							event.step,
+						),
+				),
+			).toEqual([]);
 			expect(
 				calls.filter((call) => call.role === "page-designer"),
 			).toHaveLength(implementations);

@@ -17,19 +17,11 @@ afterEach(async () => {
 		}
 	}
 	children.clear();
-	// Windows may retain the directory handle briefly after process exit.
 	for (const dir of directories.splice(0))
-		await rm(dir, {
-			recursive: true,
-			force: true,
-			maxRetries: 5,
-			retryDelay: 50,
-		});
+		await rm(dir, { recursive: true, force: true });
 });
 function quote(value: string) {
-	return process.platform === "win32"
-		? `"${value}"`
-		: `'${value.replaceAll("'", "'\\''")}'`;
+	return `'${value.replaceAll("'", "'\\''")}'`;
 }
 async function script(source: string) {
 	const cwd = await mkdtemp(join(tmpdir(), "rendering exec tests-"));

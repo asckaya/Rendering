@@ -196,8 +196,6 @@ it("patches restored code without calling design experts or replacing unrelated 
 		devices: [],
 		resourceRoot: root,
 		workspace,
-		projectDir: join(root, "project"),
-		artifactsDir: join(workspace, "artifacts"),
 		feedback: undefined,
 		answerer: undefined,
 		revision: undefined,

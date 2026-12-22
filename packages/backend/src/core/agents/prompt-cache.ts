@@ -1,12 +1,6 @@
 import { createHash } from "node:crypto";
 
-/**
- * Prompt cache attribution.
- *
- * If the prefix of the composed prompt changes every round, the model's prompt cache misses entirely
- * and every repair pays for tens of thousands of tokens again. The trick is crude but effective: hash each
- * section and the whole block, then record whether the prefix changed and which section caused it.
- */
+/** Fingerprints describe the prepared request. Provider usage supplies cache counters. */
 export interface PromptSection {
 	readonly name: string;
 	readonly text: string;
@@ -50,21 +44,6 @@ export function drift(
 	}
 
 	return [...changed].sort();
-}
-
-/** Split the system prompt into attributable sections. The order must stay stable. */
-export function splitPrompt(prompt: string): readonly PromptSection[] {
-	const parts = prompt.split("\n---\n").map((part) => part.trim());
-	return parts.map((text, index) => ({
-		name: sectionName(text, index),
-		text,
-	}));
-}
-
-function sectionName(text: string, index: number): string {
-	const heading = /^#\s+(.+)$/mu.exec(text)?.[1];
-	if (heading !== undefined) return heading.trim().slice(0, 40);
-	return `section-${index}`;
 }
 
 function digest(text: string): string {

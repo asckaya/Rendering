@@ -2,13 +2,13 @@ import type { ExpertConfig } from "../config/expert-config.ts";
 import type { RenderingConfig } from "../config/spec.ts";
 import type { DeviceProfile } from "../design/devices.ts";
 import type { Artifact } from "./artifacts.ts";
-import type { Answers, QuestionForm } from "./questions.ts";
+import type { ExpertAnswerer } from "./questions.ts";
 import type { RunState } from "./run-state.ts";
 import type { Workflow } from "./workflow.ts";
 import type { WorkflowSpec } from "./workflow-spec.ts";
 
 /** One block or element comment carried into a workflow. */
-interface WorkflowFeedback {
+export interface WorkflowFeedback {
 	readonly file: string;
 	readonly uiId?: string;
 	readonly region?: string;
@@ -37,13 +37,9 @@ export interface WorkflowBuildContext {
 	/** Repository assets for this run; a restored journal points at its frozen copy. */
 	readonly resourceRoot: string;
 	readonly workspace: string;
-	readonly projectDir: string;
-	readonly artifactsDir: string;
 	readonly continuationSource: string | undefined;
 	readonly feedback: readonly WorkflowFeedback[] | undefined;
-	readonly answerer:
-		| ((form: QuestionForm) => Promise<Answers | undefined>)
-		| undefined;
+	readonly answerer: ExpertAnswerer | undefined;
 	readonly revision:
 		| { readonly parentRunId: string; readonly files: readonly Artifact[] }
 		| undefined;

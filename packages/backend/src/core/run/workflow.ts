@@ -16,7 +16,11 @@ import {
 	type RenderingEvent,
 } from "./event-bus.ts";
 import { runGraphWorkflow } from "./graph-workflow.ts";
-import type { Answers, QuestionForm } from "./questions.ts";
+import {
+	type Answers,
+	createRunQuestions,
+	type QuestionForm,
+} from "./questions.ts";
 import type { TraceEntry } from "./trace.ts";
 import type { Step, StepContext } from "./workflow-step.ts";
 
@@ -40,8 +44,6 @@ export interface Workflow<S> {
 		form(state: S): QuestionForm | undefined;
 		accept(context: StepContext<S>, answers: Answers): Promise<void>;
 	};
-	/** Rehydrate run-local resources without re-running completed expert steps. */
-	restore?(state: S): Promise<void>;
 	init(input: string): S;
 	readonly steps: readonly Step<S>[];
 }
@@ -127,7 +129,9 @@ export function createExecution<S>(
 			? process.cwd()
 			: mkdtempSync(join(tmpdir(), "rendering-run-")));
 	bus.emit({ type: "run:start", workflow: workflow.id, input: options.input });
+	const questions = createRunQuestions();
 	const context = (current: Pick<Step<S>, "id">, state: S): StepContext<S> => ({
+		questions,
 		input: options.input,
 		state,
 		rules,

@@ -1,115 +1,26 @@
 {
-  "inject": ["assets/manifest.json", "knowledge/rules.json"],
+  "roots": ["assets", "knowledge"],
   "catalog": [
+    { "path": "assets/manifest.json", "summary": "标志原稿、可见尺寸、安全区、使用条件及来源页码" },
+    { "path": "knowledge/rules.json", "summary": "核对品牌条款、确认状态和证据页码" },
     {
-      "path": "components/index.json",
-      "summary": "十二个组件与一个组合示例的结构、状态、键盘和文件索引",
-      "usage": "先读 usage 和对应组件条目，再读该条目指向的 demo；实现时只复制 demo 中 .ui-demo__stage 内的结构，不复制 .ui-demo 外壳或页面头；按需取 ui.js 的初始化函数。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "injectFor": ["page-designer"]
+      "path": "components/VISUAL.md",
+      "summary": "旅客端内容卡与版式自检",
+      "stages": ["ui", "implement", "review"],
+      "targets": ["static-html"]
     },
     {
       "path": "components/README.md",
-      "summary": "组件库总览、单文件内联方式与复用边界",
-      "usage": "实现前确认单文件内联 ui.css 与 ui.js 的方式，不保留外部请求。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "injectFor": ["page-designer"]
-    },
-    {
-      "path": "components/VISUAL.md",
-      "summary": "视觉完成度规范与交付前自检",
-      "usage": "按字阶、媒体、卡片、列数和密度执行，并逐条完成交付前自检。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "injectFor": ["page-designer"]
-    },
-    {
-      "path": "components/tokens.json",
-      "summary": "组件颜色、字阶、间距与尺寸",
-      "usage": "只读当前组件需要的颜色、字阶、间距或尺寸片段，不要整份复制进页面。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "requiredFor": ["page-designer"]
-    },
-    {
-      "path": "components/ui.css",
-      "summary": "组件共享样式与全部组件规则",
-      "usage": "单文件交付时提取页面实际用到的规则并内联到 <style>；不要保留外部请求，也不要重写一套同名组件样式。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "requiredFor": ["page-designer"]
-    },
-    {
-      "path": "components/ui.js",
-      "summary": "组件共享交互与初始化逻辑",
-      "usage": "单文件交付时把实际用到的初始化和交互逻辑内联到 <script>；保留组件依赖的 data-* 钩子与键盘行为。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "requiredFor": ["page-designer"]
+      "summary": "组件复用说明",
+      "stages": ["implement"],
+      "targets": ["static-html"]
     },
     {
       "path": "references/official-home/README.md",
-      "summary": "用户提供的官网静态参考及摄影资源索引",
-      "usage": "先读 README 和 manifest.json，按本轮需求选择图片与 CSS；原 HTML 已移除脚本，不能当成交互实现或整页交付。",
-      "audience": ["ui", "page-designer", "page-checker"]
-    },
-    {
-      "path": "components/catalog.json",
-      "summary": "企业原始组件导出与素材来源索引",
-      "usage": "仅用于查证原稿和提取获准品牌素材；可运行组件优先使用 components/index.json。",
-      "audience": ["ui", "page-designer", "page-checker"]
-    },
-    {
-      "path": "components/search-panel.html",
-      "summary": "首页航班搜索组合示例（search-panel）完整 markup",
-      "usage": "只复制 .ui-demo__stage 内的 .cw-search 结构与依赖的对话框/tab 结构，保留 data-component、data-ui-id 和所有 data-* 交互钩子；不要复制 .ui-demo 外壳或页面头。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "injectFor": ["page-designer"]
-    },
-    {
-      "path": "components/10-quick-links.html",
-      "summary": "首页快捷入口（quick-links）完整 markup",
-      "usage": "只复制 .ui-demo__stage 内的 .cw-quick 结构，保留 data-component、data-ui-id 与图标语义。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "injectFor": ["page-designer"]
-    },
-    {
-      "path": "components/11-service-notice.html",
-      "summary": "服务提示横幅（service-notice）完整 markup",
-      "usage": "只复制 .ui-demo__stage 内的 .cw-notice 结构，保留 data-component、data-ui-id 与关闭按钮钩子。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "injectFor": ["page-designer"]
-    },
-    {
-      "path": "components/12-media-card.html",
-      "summary": "内容媒体卡（media-card）完整 markup",
-      "usage": "只复制 .ui-demo__stage 内的 .cw-media-grid 与 .cw-media-card 结构，保留媒体、遮罩、价格与动作层级。",
-      "audience": ["ui", "page-designer", "page-checker"],
-      "injectFor": ["page-designer"]
+      "summary": "官网静态参考与摄影资源索引，按需选图",
+      "stages": ["ui", "implement", "review"],
+      "roots": ["references/official-home"]
     }
   ],
-  "requiredComponents": [
-    {
-      "id": "search-panel",
-      "label": "首页航班搜索面板 search-panel",
-      "markup": "data-component=\"search-panel\"",
-      "style": ".cw-search",
-      "script": "setupSearch"
-    },
-    {
-      "id": "quick-links",
-      "label": "首页快捷入口 quick-links",
-      "markup": "data-component=\"quick-links\"",
-      "style": ".cw-quick"
-    },
-    {
-      "id": "service-notice",
-      "label": "服务提示横幅 service-notice",
-      "markup": "data-component=\"service-notice\"",
-      "style": ".cw-notice",
-      "script": "setupNotice"
-    },
-    {
-      "id": "media-card",
-      "label": "内容媒体卡 media-card",
-      "markup": "data-component=\"media-card\"",
-      "style": ".cw-media-card"
-    }
-  ]
+  "htmlComponents": "components/index.json"
 }

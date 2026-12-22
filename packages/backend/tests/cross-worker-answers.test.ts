@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { openDatabase } from "../src/core/run/database.ts";
+import { createEventBus } from "../src/core/run/event-bus.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
 import { createRendering } from "../src/services/rendering-service.ts";
+import { createQuestionDesk } from "../src/services/run-questions.ts";
 import { TEST_EXPERTS } from "./fixtures/experts.ts";
 
 /**
@@ -86,6 +88,128 @@ async function worker(config: RenderingConfig, id: string) {
 }
 
 describe("answers across workers", () => {
+	it("closes skipped forms and can recover answers beyond the latest 20 events", async () => {
+		const store = new SqliteRunStore(openDatabase(":memory:"));
+		try {
+			const runId = "task";
+			store.create({
+				id: runId,
+				project: "test",
+				input: "run",
+				workflow: "page",
+				startedAt: Date.now(),
+			});
+			const bus = createEventBus();
+			bus.subscribe((event) => store.appendEvent(runId, event));
+			const desk = createQuestionDesk({ store, timeoutMs: 15 });
+			const form = {
+				id: "title",
+				title: "页面名称",
+				questions: [
+					{
+						id: "title",
+						label: "标题",
+						type: "text" as const,
+						options: [],
+						required: true,
+					},
+				],
+			};
+			const pending = desk.ask({
+				runId,
+				form,
+				signal: new AbortController().signal,
+				bus,
+			});
+			expect(store.pendingQuestion(runId)?.form).toEqual(form);
+			expect(await pending).toBeUndefined();
+			expect(store.pendingQuestion(runId)).toBeUndefined();
+			for (let index = 0; index < 25; index++) {
+				const formId = `form-${index}`;
+				bus.emit({
+					type: "question:asked",
+					formId,
+					form: form.id,
+					title: form.title,
+					questions: form.questions,
+				});
+				bus.emit({
+					type: "question:answered",
+					formId,
+					answers: { title: formId },
+				});
+			}
+			expect(store.pendingQuestion(runId)).toBeUndefined();
+			expect(store.answerTo(runId, "form-0")).toEqual({ title: "form-0" });
+		} finally {
+			store.close();
+		}
+	});
+
+	it("keeps repeated expert forms separate from approvals and rejects a stale answer on a different worker", async () => {
+		const config = await configFor();
+		const received: string[] = [];
+		const settings: RenderingConfig = {
+			...config,
+			runtime: {
+				id: "controlled",
+				async *run(request) {
+					if (!request.ask) throw new Error("missing ask");
+					const form = {
+						id: "design-approval-0",
+						title: "版式",
+						questions: [
+							{
+								id: "decision",
+								type: "text" as const,
+								label: "偏好",
+								options: [],
+								required: true,
+							},
+						],
+					};
+					for (let n = 0; n < 2; n++) {
+						const answer = await request.ask(form);
+						if (answer?.decision) received.push(answer.decision);
+					}
+					yield {
+						type: "delta",
+						text: "<!doctype html><html><body><h1>预算</h1></body></html>",
+					};
+				},
+			},
+		};
+		const owner = await worker(settings, "0");
+		const remote = await worker(settings, "1");
+		const run = owner.run("预算工作台", { project: "multiple" });
+		const forms: string[] = [];
+		for await (const event of run.events) {
+			if (event.type !== "question:asked") continue;
+			forms.push(event.formId);
+			if (forms.length === 1) {
+				expect(remote.answer(run.id, { decision: "确认" }, event.formId)).toBe(
+					true,
+				);
+				continue;
+			}
+			expect(event.formId.startsWith("expert-implement-")).toBe(true);
+			if (forms.length === 3)
+				expect(remote.answer(run.id, { decision: "错误" }, forms[1])).toBe(
+					false,
+				);
+			expect(
+				remote.answer(
+					run.id,
+					{ decision: forms.length === 2 ? "修改方案" : "双列" },
+					event.formId,
+				),
+			).toBe(true);
+		}
+		await run.result;
+		expect(new Set(forms).size).toBe(3);
+		expect(received).toEqual(["修改方案", "双列"]);
+	});
+
 	it("accepts the answer on another worker and resumes the owner once", async () => {
 		const config = await configFor();
 		const first = await worker(config, "0");

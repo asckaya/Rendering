@@ -33,6 +33,7 @@ async function start(): Promise<void> {
 	const rendererDir = join(config.rootDir, "apps/web/dist");
 	const server = await serve({
 		config,
+		reusePort: workers > 1,
 		...(await stat(rendererDir).then(
 			() => ({ rendererDir }),
 			() => ({}),
@@ -56,18 +57,10 @@ async function start(): Promise<void> {
 	}
 }
 
-const requested =
-	values.workers === undefined ? undefined : Number(values.workers);
-const requestedWorkers = workerCount(requested);
-// Sharing one port across processes relies on Linux SO_REUSEPORT; other platforms run one worker.
-const workers =
-	process.platform === "linux"
-		? requestedWorkers
-		: Math.min(1, requestedWorkers);
-if (workers !== requestedWorkers)
-	log.warn("multiple workers require Linux SO_REUSEPORT; starting one worker", {
-		requested: requestedWorkers,
-	});
+const workers = workerCount(values.workers);
+if (workers > 1 && Number(values.port) === 0)
+	throw new Error("多 worker 需要指定固定监听端口");
+process.env.RENDERING_WORKERS = String(workers);
 // Worker ids must be stable across restarts and unique across every process sharing the database.
 // The port is both; `RENDERING_WORKER_ID` overrides it for deployments that assign their own ids.
 const base =

@@ -77,7 +77,7 @@ afterEach(async () => {
 });
 
 describe("real expert configuration reaches execution requests", () => {
-	it("three real experts pass their role, responsibilities, model, skill body and tools into their own calls", async () => {
+	it("three real experts pass their role, responsibilities, model, skill catalog and tools into their own calls", async () => {
 		const workspace = await mkdtemp(join(tmpdir(), "rendering-experts-"));
 		folders.push(workspace);
 		const calls: AgentRequest[] = [];
@@ -116,15 +116,15 @@ describe("real expert configuration reaches execution requests", () => {
 			"qa-model",
 		]);
 		for (const [index, expert] of experts.entries()) {
-			expect(calls[index]?.prompt).toContain(expert.title);
-			expect(calls[index]?.prompt).toContain(expert.brief);
-			expect(calls[index]?.skills).toEqual(expert.skills);
-			for (const name of expert.skills)
-				expect(calls[index]?.prompt).toContain(`BODY:${name}`);
+			const call = calls[index];
+			expect(call?.systemPrompt).toContain(expert.title);
+			expect(call?.systemPrompt).toContain(expert.brief);
+			expect(call?.skills?.map(({ name }) => name)).toEqual([...expert.skills]);
+			expect(call?.prompt).not.toContain("BODY:");
+			expect(call?.prompt.split("做一个首页")).toHaveLength(2);
 		}
-		expect(calls[0]?.prompt).not.toContain("BODY:code-skill");
-		expect(calls[0]?.prompt).toContain("Figma");
-		expect(calls[0]?.prompt).toContain("design_figma");
+		expect(calls[0]?.systemPrompt).toContain("Figma");
+		expect(calls[0]?.systemPrompt).toContain("design_figma");
 		expect(calls[0]?.designTools).toEqual(["figma"]);
 		expect(calls[1]?.designTools).toEqual([]);
 		expect(calls[0]?.thinkingLevel).toBe("high");
@@ -238,24 +238,34 @@ describe("real expert configuration reaches execution requests", () => {
 				"  - {id: review, title: 复核, kind: agent, role: qa}\n" +
 				"  - {id: deliver, title: 交付, kind: internal}\n",
 		);
-		let discoveryTurns = 0;
+
 		let designTurns = 0;
 		const calls: AgentRequest[] = [];
-		const form = (id: string) =>
-			`<question-form id="${id}">{"questions":[{"id":"modules","label":"需要哪些功能","type":"radio","options":["预算收支","图表导出","贷款试算","方案对比"],"required":true}]}</question-form>`;
+		const form = (id: string) => ({
+			id,
+			title: "功能",
+			questions: [
+				{
+					id: "modules",
+					label: "需要哪些功能",
+					type: "multi" as const,
+					options: ["预算收支", "图表导出", "贷款试算", "方案对比"],
+					required: true,
+				},
+			],
+		});
 		const runtime: AgentRuntime = {
 			id: "cumulative-capture",
 			async *run(request) {
 				calls.push(request);
 				let text = "# 设计文档\n\n## 功能\n\n按累计需求交付。";
-				if (request.role === "router")
-					text = ++discoveryTurns === 1 ? form("first") : "SKIP";
+				if (request.role === "router") await request.ask?.(form("first"));
 				else {
 					expect(request.prompt).toContain("预算收支\n图表导出");
 					const brief = await readFile(join(workspace, "brief.md"), "utf8");
 					expect(brief).toContain("预算收支\n图表导出");
 					if (request.role === "visual" && ++designTurns === 1)
-						text = form("second");
+						await request.ask?.(form("second"));
 					else {
 						expect(request.prompt).toContain("贷款试算\n方案对比");
 						expect(brief).toContain("贷款试算\n方案对比");
@@ -285,12 +295,10 @@ describe("real expert configuration reaches execution requests", () => {
 			}),
 			{ input: "财务计算页面", runtime, rules: [], workspace },
 		);
-		expect(result.state.clarifications).toHaveLength(2);
-		expect(result.state.consultation).toEqual([]);
+		expect(Object.values(result.state.clarifications)).toHaveLength(2);
+
 		expect(calls.map((call) => call.role)).toEqual([
 			"router",
-			"router",
-			"visual",
 			"visual",
 			"visual",
 			"writer",
@@ -305,21 +313,121 @@ describe("real expert configuration reaches execution requests", () => {
 		expect(requirements?.contents).toContain("第 2 轮补充");
 	});
 
+	it("queues parallel experts within each run and merges their answers before implementation", async () => {
+		const parallel = parseWorkflowSpec(`id: questions
+title: 提问
+engine: langgraph
+concurrency: 3
+steps:
+  - {id: plan, title: 计划, kind: internal, dependsOn: []}
+  - {id: brief, title: 说明, kind: internal, dependsOn: [plan]}
+  - {id: business, title: 业务, kind: agent, role: visual, dependsOn: [brief]}
+  - {id: brand, title: 品牌, kind: agent, role: visual, dependsOn: [brief]}
+  - {id: implement, title: 实现, kind: agent, role: writer, dependsOn: [business, brand]}
+  - {id: compose, title: 整理, kind: internal, dependsOn: [implement]}
+  - {id: review, title: 复核, kind: agent, role: qa, dependsOn: [compose]}
+`);
+		const active = new Set<string>();
+		const both = Promise.withResolvers<void>();
+		const workflow = pageWorkflow({
+			spec: parallel,
+			experts,
+			skills,
+			answerer: async (form, { step, ordinal }) => {
+				expect(active.has(form.title)).toBe(false);
+				active.add(form.title);
+				if (active.size === 2) both.resolve();
+				await both.promise;
+				await Bun.sleep(5);
+				active.delete(form.title);
+				return { value: `${form.title}-${step}-${ordinal}` };
+			},
+		});
+		const testRun = async (title: string, other: string) => {
+			const workspace = await mkdtemp(join(tmpdir(), "rendering-questions-"));
+			folders.push(workspace);
+			const form = {
+				id: "shared",
+				title,
+				questions: [
+					{
+						id: "value",
+						label: "偏好",
+						type: "text" as const,
+						required: true,
+						options: [],
+					},
+				],
+			};
+			const result = await runWorkflow(workflow, {
+				input: title,
+				workspace,
+				rules: [],
+				runtime: {
+					id: "questions",
+					async *run(request) {
+						const ask = request.ask;
+						if (!ask) throw new Error("missing ask");
+						let text = "准备完毕";
+						if (request.role === "visual") {
+							expect(request.readOnly).toBe(true);
+							const stage = request.prompt.includes("整理本轮的模块")
+								? "business"
+								: "brand";
+							expect(await ask(form)).toEqual({ value: `${title}-${stage}-1` });
+						} else if (request.role === "writer") {
+							expect(request.prompt).toContain(`${title}-business-1`);
+							expect(request.prompt).toContain(`${title}-brand-1`);
+							expect(request.prompt).not.toContain(other);
+							text =
+								"<!doctype html><html><head></head><body><h1>服务</h1></body></html>";
+						} else {
+							expect(request.role).toBe("qa");
+							expect(request.readOnly).toBe(true);
+							expect(await Promise.all([ask(form), ask(form)])).toEqual([
+								{ value: `${title}-review-1` },
+								{ value: `${title}-review-2` },
+							]);
+							text = '{"findings":[]}';
+						}
+						yield { type: "delta", text };
+						yield { type: "end", text };
+					},
+				},
+			});
+			const answers = Object.values(result.state.clarifications);
+			expect(answers).toHaveLength(4);
+			const brief = await readFile(join(workspace, "brief.md"), "utf8");
+			for (const answer of answers) expect(brief).toContain(answer);
+			expect(brief).not.toContain(other);
+		};
+		await Promise.all([testRun("甲方", "乙方"), testRun("乙方", "甲方")]);
+	});
+
 	it("an expert can ask before it builds, and the answer reaches the next stage", async () => {
 		const implementation = parseWorkflowSpec(
 			"id: direct\ntitle: 直接实现\nsteps:\n  - {id: plan, title: 账本, kind: internal}\n  - {id: implement, title: 实现, kind: agent, role: writer}\n",
 		);
 		const prompts: string[] = [];
-		let turn = 0;
 		const runtime: AgentRuntime = {
 			id: "asking",
 			async *run(request) {
 				prompts.push(request.prompt);
-				turn += 1;
-				const text =
-					turn === 1
-						? '<question-form id="scope">{"questions":[{"id":"goal","label":"主任务","type":"text","required":true}]}</question-form>'
-						: "<h1>页面</h1>";
+				const answer = await request.ask?.({
+					id: "scope",
+					title: "主任务",
+					questions: [
+						{
+							id: "goal",
+							type: "text",
+							label: "主任务",
+							options: [],
+							required: true,
+						},
+					],
+				});
+				expect(answer?.goal).toBe("查看订单");
+				const text = "<h1>页面</h1>";
 				yield { type: "delta", text };
 			},
 		};
@@ -338,9 +446,10 @@ describe("real expert configuration reaches execution requests", () => {
 		);
 
 		expect(asked).toEqual(["scope"]);
-		expect(prompts).toHaveLength(2);
-		expect(prompts[1]).toContain("查看订单");
-		expect(result.state.clarifications.join("")).toContain("查看订单");
+		expect(prompts).toHaveLength(1);
+		expect(Object.values(result.state.clarifications).join("")).toContain(
+			"查看订单",
+		);
 	});
 
 	it("the implementation stage can use real experts alone without silently skipping for a missing design stage", async () => {

@@ -65,6 +65,10 @@ export function deliveryRules(
 		"字号与间距用相对单位（rem / clamp），用户放大字号时不破版。",
 	];
 
+	if (target.id === "arkts")
+		return [
+			"在 entry/src/main/ets/ 下编写 ArkTS 页面和组件。保留工程结构，注明需要在 DevEco 中验证的交互和设备。",
+		];
 	if (target.id === "static-html") {
 		return [
 			"",
@@ -76,54 +80,32 @@ export function deliveryRules(
 		];
 	}
 
-	if (target.id === "react-vite") {
-		return [
-			"",
-			"交付要求：",
-			"1. 工程已就绪：React + Vite。入口是 src/App.jsx，组件放在 src/ 下；不要写 dist/index.html，构建会生成 dist。",
-			"2. 组件拆分合理，重复结构用数组 + map；不把所有内容堆进 App。",
-			...base,
-		];
-	}
-
+	const entry = target.id === "react-vite" ? "App.jsx" : "App.vue";
 	return [
-		"",
-		"交付要求：",
-		"1. 工程已就绪（vite），入口是 src/App.vue，可自由增删改 src 下的文件；不要写 dist/index.html。",
-		"2. 组件拆分合理，重复结构用数组 + map。",
+		`在 src/${entry} 创建或修改页面，按需拆分组件。平台通过 Vite 生成 dist/。`,
 		...base,
 	];
 }
 
-/**
- * Pointer prompt: it only says which file to read and where to write;
- * the details live in `brief.md` and are not repeated in the prompt.
- */
 export function pointerPrompt(options: {
 	readonly role: string;
 	readonly read: readonly string[];
-	readonly write: readonly string[];
+	readonly write?: readonly string[];
 	readonly extra?: readonly string[];
-	/** Design-tool instructions for this role, from expert.designTools. */
-	readonly tools?: string;
 }): string {
 	return [
 		`你是${options.role}。`,
 		"",
-		"先读这些文件：",
+		options.write
+			? "先读这些文件："
+			: "仅在检查证据不足时，按问题定位以下文件中的相关片段。",
 		...options.read.map((file) => `- ${file}`),
 		"",
-		"把结果写到：",
-		...options.write.map((file) => `- ${file}`),
+		...(options.write
+			? ["把结果写到：", ...options.write.map((file) => `- ${file}`)]
+			: ["只读核对。直接回复结论，由工作流保存报告。"]),
 		"",
 		...(options.extra ?? []),
-		...(options.tools === undefined || options.tools.length === 0
-			? []
-			: [options.tools]),
-		"",
-		"要求：",
-		"- 你可以用 bash 看目录、读文件、跑命令验证，不要凭空猜测已有内容。",
-		"- 不要修改不属于你的文件。",
-		"- 完成后用一句话说明你写了什么。",
+		...(options.write ? ["完成后用一句话说明你写了什么。"] : []),
 	].join("\n");
 }

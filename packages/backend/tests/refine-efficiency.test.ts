@@ -8,6 +8,7 @@ import { resolveTheme } from "../src/core/design/design-tokens.ts";
 import { resolveTarget } from "../src/core/design/target.ts";
 import type { Finding } from "../src/core/run/checks.ts";
 import { openLedger } from "../src/core/run/ledger.ts";
+import { createRunQuestions } from "../src/core/run/questions.ts";
 import { refine } from "../src/workflows/page/refine.ts";
 import { repairFingerprint } from "../src/workflows/page/repair-fingerprint.ts";
 import { createRoleRequests } from "../src/workflows/page/role-requests.ts";
@@ -53,6 +54,7 @@ async function setup(runtime: AgentRuntime, findings: Finding[]) {
 	state.checkedSourceFingerprint = await repairFingerprint(workspace, false);
 	state.experts.built = "dist/index.html";
 	const context = {
+		questions: createRunQuestions(),
 		input: state.input,
 		state,
 		workspace,

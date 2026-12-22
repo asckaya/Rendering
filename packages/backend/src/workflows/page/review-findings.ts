@@ -11,7 +11,7 @@ const schema = z.object({
 				owner: z.string().min(1),
 			}),
 		)
-		.max(8),
+		.max(3),
 });
 /** An unreadable review is unresolved; never convert prose or silence into a pass. */
 export function reviewFindings(
@@ -20,8 +20,7 @@ export function reviewFindings(
 ): readonly Finding[] {
 	let raw: unknown;
 	try {
-		const object = text.match(/\{[\s\S]*\}/u)?.[0];
-		raw = object ? JSON.parse(object) : undefined;
+		raw = JSON.parse(text);
 	} catch {
 		raw = undefined;
 	}

@@ -114,7 +114,7 @@ export async function runGraphWorkflow<S>(
 				if (!form) return {};
 				const answer: unknown = interrupt(form);
 				const value = structuredClone(before);
-				await workflow.restore?.(value);
+
 				await approval.accept(
 					execution.context(current, value),
 					z.record(z.string(), z.string()).parse(answer),
@@ -139,7 +139,7 @@ export async function runGraphWorkflow<S>(
 			if (snapshot.outputs[current.id]?.trace) return {};
 			return limit(async () => {
 				const before = plan.materialize(snapshot.initial, snapshot.outputs);
-				await workflow.restore?.(before);
+
 				const nodeSignal = nodeConfig.signal
 					? AbortSignal.any([execution.signal, nodeConfig.signal])
 					: execution.signal;
@@ -230,7 +230,7 @@ export async function runGraphWorkflow<S>(
 			snapshot.values.initial,
 			snapshot.values.outputs,
 		);
-		await workflow.restore?.(initial);
+
 		await workflow.amend?.(
 			execution.context({ id: "human-amendment" }, initial),
 			amendment.answers,

@@ -78,20 +78,12 @@ export const DEFAULT_CRITIQUE: CritiqueConfig = {
 /** Review prompts, one per perspective and mutually invisible to avoid anchoring. */
 export function panelPrompt(input: {
 	readonly role: PanelRole;
-	readonly designSystemDoc?: string | undefined;
-	readonly brief: string;
 	readonly artifact: string;
 }): string {
 	return [
 		`你是「${input.role.title}」视角的评审。`,
 		`只看这些：${input.role.focus}。`,
 		"",
-		"# 需求",
-		input.brief,
-		"",
-		...(input.designSystemDoc === undefined
-			? []
-			: ["# 设计系统", input.designSystemDoc.slice(0, 2000), ""]),
 		"# 待评审页面",
 		"```html",
 		input.artifact,

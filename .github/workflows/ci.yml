@@ -33,10 +33,10 @@ jobs:
           bun-version-file: .bun-version
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
-      - name: Install PDF text parser
+      - name: Install PDF text parser and search tool
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends poppler-utils
+          sudo apt-get install --yes --no-install-recommends poppler-utils ripgrep
           pdftotext -v
       - name: Install chrome-headless-shell
         run: bun run setup:browser

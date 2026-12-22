@@ -1,10 +1,13 @@
 import type { AgentRuntime } from "../agents/agent-runtime.ts";
 import type { ResolvedRules } from "../config/rule-resolver.ts";
 
+import type { createRunQuestions } from "./questions.ts";
+
 /** Everything a step receives: input, mutable state, rules, runtime and event sink. */
 export interface StepContext<S> {
 	/** Exclude explicit human response time from this node's active execution budget. */
 	readonly waitForHuman?: <T>(wait: () => Promise<T>) => Promise<T>;
+	readonly questions: ReturnType<typeof createRunQuestions>;
 	readonly input: string;
 	readonly state: S;
 	readonly rules: ResolvedRules;

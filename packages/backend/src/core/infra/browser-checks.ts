@@ -2,7 +2,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import axe from "axe-core";
-import { mimeOf } from "../../utils/mime.ts";
 import type { Tokens } from "../design/design-tokens.ts";
 import {
 	type DeviceProfile,
@@ -19,6 +18,7 @@ import {
 import type { TypeStepName } from "../design/type-scale.ts";
 import type { Finding } from "../run/checks.ts";
 import { type ChromeSession, withChrome } from "./cdp.ts";
+import { servePreview } from "./preview-server.ts";
 
 /**
  * What a page must survive, in behaviour rather than in breakpoint numbers.
@@ -66,9 +66,7 @@ export async function runBrowserChecks(
 	// The entry's directory is the document root; the entry keeps its file name.
 	const entry = normalize(input.entry);
 	const entryDir = dirname(entry);
-	const server = serve(
-		entryDir === "." ? input.root : join(input.root, entryDir),
-	);
+	const server = servePreview(input.root, entryDir);
 
 	try {
 		return await withChrome(async (session) => {
@@ -92,6 +90,10 @@ export async function runBrowserChecks(
 				);
 			});
 
+			await session.send("Network.enable");
+			await session.send("Network.setExtraHTTPHeaders", {
+				headers: server.headers,
+			});
 			await session.send("Page.enable");
 			await session.send("Runtime.enable");
 			await navigate(session, url);
@@ -897,23 +899,4 @@ async function evaluate<T>(
 	if (result.exceptionDetails)
 		throw new Error(result.exceptionDetails.text ?? "求值失败");
 	return result.result.value as T;
-}
-
-function serve(root: string): { url: string; close: () => Promise<void> } {
-	const server = Bun.serve({
-		port: 0,
-		hostname: "127.0.0.1",
-		async fetch(request) {
-			const raw = decodeURIComponent(new URL(request.url).pathname);
-			const path = normalize(raw).replace(/^(\.\.[/\\])+/u, "");
-			const file = join(root, path === "/" ? "index.html" : path);
-			const contents = Bun.file(file);
-			if (!(await contents.exists()))
-				return new Response("not found", { status: 404 });
-			return new Response(contents, {
-				headers: { "content-type": mimeOf(file) },
-			});
-		},
-	});
-	return { url: server.url.origin, close: () => server.stop() };
 }

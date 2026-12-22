@@ -316,7 +316,7 @@ describe("graph through the application service", () => {
 		expect(calls()).toBe(1);
 		expect(prompts[0]).toContain("保留审批记录");
 		expect(prompts[0]).toContain("再增加导出");
-		expect(outcome.result.state.clarifications).toHaveLength(1);
+		expect(Object.values(outcome.result.state.clarifications)).toHaveLength(1);
 		expect(store.get(run.id)?.status).toBe("done");
 		expect(events.filter((event) => event.type === "run:done")).toHaveLength(1);
 		expect(

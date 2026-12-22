@@ -16,6 +16,7 @@ export interface ServeOptions {
 	readonly config: import("../../core/config/spec.ts").RenderingConfig;
 	readonly port?: number;
 	readonly host?: string;
+	readonly reusePort?: boolean;
 	/** Built renderer to host at `/`; absent while the client is loaded another way. */
 	readonly rendererDir?: string;
 }
@@ -59,7 +60,7 @@ export async function serve(options: ServeOptions) {
 		hostname: host,
 		// Long model calls and event streams can stay silent past Bun's default 10 seconds.
 		idleTimeout: 0,
-		...(process.platform === "linux" && port !== 0 ? { reusePort: true } : {}),
+		reusePort: options.reusePort === true && port !== 0,
 		fetch: (request, bunServer) => {
 			const pathname = new URL(request.url).pathname;
 			// The browser client prefixes every call with /api; the routes themselves do not.

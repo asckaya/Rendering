@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'dist');
-const outfile = join(
-  outDir,
-  process.platform === 'win32' ? 'rendering-server.exe' : 'rendering-server',
-);
+const outfile = join(outDir, 'rendering-server');
 const entry = join(root, 'packages/backend/src/modes/http/main.ts');
 
 await mkdir(outDir, { recursive: true });
@@ -30,6 +27,16 @@ const piManifest = backendRequire.resolve('@earendil-works/pi-coding-agent/packa
 const piRequire = createRequire(piManifest);
 const photonWasm = piRequire.resolve('@silvia-odwyer/photon-node/photon_rs_bg.wasm');
 await copyFile(photonWasm, join(outDir, 'photon_rs_bg.wasm'));
+
+const playwrightRequire = createRequire(backendRequire.resolve('@playwright/test/cli'));
+const playwrightDir = dirname(playwrightRequire.resolve('playwright/package.json'));
+const coreDir = dirname(
+  createRequire(join(playwrightDir, 'package.json')).resolve('playwright-core/package.json'),
+);
+const playwrightOut = join(outDir, 'playwright');
+await rm(playwrightOut, { recursive: true, force: true });
+await cp(playwrightDir, playwrightOut, { recursive: true });
+await cp(coreDir, join(playwrightOut, 'node_modules/playwright-core'), { recursive: true });
 
 const pdfjsDir = dirname(backendRequire.resolve('pdfjs-dist/package.json'));
 const pdfjsOut = join(outDir, 'pdfjs');

@@ -106,20 +106,6 @@ const payloadRow = z.object({ payload: z.string() });
 const seqRow = z.object({ seq: z.number(), payload: z.string() });
 const cancelRow = z.object({ cancel_requested: z.number() });
 
-interface QuestionEvent {
-	readonly type: "question:asked";
-	readonly formId: string;
-	readonly form?: string;
-	readonly title: string;
-	readonly questions: QuestionForm["questions"];
-}
-
-interface AnswerEvent {
-	readonly type: "question:answered";
-	readonly formId: string;
-	readonly answers: Answers;
-}
-
 export class SqliteRunStore implements RunStore {
 	readonly #db: DatabaseSync;
 	readonly #statements = new Map<string, StatementSync>();
@@ -657,44 +643,35 @@ export class SqliteRunStore implements RunStore {
 		return [...reaped, ...orphans].map((row) => row.id);
 	}
 
-	lastQuestion(
+	pendingQuestion(
 		runId: string,
 	): { readonly formId: string; readonly form: QuestionForm } | undefined {
-		const rows = payloadRow
-			.array()
-			.parse(
-				this.#sql(
-					"SELECT payload FROM events WHERE run_id = ? AND type = 'question:asked' ORDER BY seq DESC LIMIT 20",
-				).all(runId),
-			);
-		for (const row of rows) {
-			const event = JSON.parse(row.payload) as QuestionEvent;
-			if (event.form === undefined) continue;
-			return {
-				formId: event.formId,
-				form: {
-					id: event.form,
-					title: event.title,
-					questions: event.questions,
-				},
-			};
-		}
-		return undefined;
+		const row = this.#sql(`SELECT payload FROM events WHERE run_id = ?
+ AND type IN ('question:asked','question:skipped','question:answered') ORDER BY seq DESC LIMIT 1`).get(
+			runId,
+		);
+		if (!row) return;
+		const event = JSON.parse(payloadRow.parse(row).payload) as RenderingEvent;
+		if (event.type !== "question:asked") return;
+		return {
+			formId: event.formId,
+			form: { id: event.form, title: event.title, questions: event.questions },
+		};
 	}
 
 	answerTo(runId: string, formId: string): Answers | undefined {
-		const rows = payloadRow
-			.array()
-			.parse(
-				this.#sql(
-					"SELECT payload FROM events WHERE run_id = ? AND type = 'question:answered' ORDER BY seq DESC LIMIT 20",
-				).all(runId),
+		const row =
+			this.#sql(`SELECT payload FROM events WHERE run_id = ? AND type = 'question:answered'
+ AND json_extract(payload,'$.formId') = ? ORDER BY seq DESC LIMIT 1`).get(
+				runId,
+				formId,
 			);
-		for (const row of rows) {
-			const event = JSON.parse(row.payload) as AnswerEvent;
-			if (event.formId === formId) return event.answers;
-		}
-		return undefined;
+		if (!row) return;
+		const event = JSON.parse(payloadRow.parse(row).payload) as Extract<
+			RenderingEvent,
+			{ type: "question:answered" }
+		>;
+		return event.answers;
 	}
 
 	requestCancel(runId: string): void {

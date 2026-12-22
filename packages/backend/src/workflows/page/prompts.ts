@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { RenderingError } from "../../core/run/errors.ts";
 import { DEFAULT_MAX_PER_STAGE } from "../../core/skills/matching-policy.ts";
 import type { Skill } from "../../core/skills/skill-registry.ts";
 
@@ -15,20 +17,21 @@ const STAGES = [
 ] as const;
 export type Stage = (typeof STAGES)[number];
 
-/**
- * What the request actually needs. Internal plumbing (ledger, compose, checks, delivery) always
- * runs; this only decides which experts are called, so a query can touch one part of the flow.
- */
-export interface RoutePlan {
-	readonly kind: "page" | "prototype" | "review" | "research";
-	readonly mode?: "create" | "modify" | "inspect" | "research";
-	readonly stages: readonly Stage[];
-	/** Why this route, in one line, for the ledger. */
-	readonly reason: string;
-	/** Stage → skill names the router asked for; validated against the real registry later. */
-	readonly skills: Readonly<Record<string, readonly string[]>>;
-}
-
+const routeSchema = z
+	.object({
+		kind: z.enum(["page", "prototype", "review", "research"]),
+		mode: z.enum(["create", "modify", "inspect", "research"]),
+		stages: z.array(z.enum(STAGES)).nonempty(),
+		reason: z.string().trim().min(1),
+		skills: z.record(z.string(), z.array(z.string().trim().min(1))).default({}),
+	})
+	.refine(
+		({ kind, mode }) =>
+			!["research", "review"].includes(kind) ||
+			["inspect", "research"].includes(mode),
+		{ message: "检查和研究任务必须使用只读模式" },
+	);
+export type RoutePlan = Readonly<z.output<typeof routeSchema>>;
 /**
  * Skills actually attached to this run.
  *
@@ -43,25 +46,18 @@ export interface SkillPlan {
 	readonly catalogSize: number;
 }
 
-/**
- * Stages that judge the built result instead of deciding the design. The router picks which
- * experts a request needs; it cannot drop the reviewer, so a "requirements are complete" verdict
- * still ends with the page being checked.
- */
-const ALWAYS_VERIFIED: ReadonlySet<Stage> = new Set<Stage>([
-	"review",
-	"refine",
-]);
+function isStage(id: string): id is Stage {
+	return STAGES.some((stage) => stage === id);
+}
 
-/** Whether this request asks for a stage at all; internal plumbing is not gated. */
-export function wantsStage(
-	route: RoutePlan | undefined,
-	stage: Stage,
-): boolean {
+/** Internal tasks and delivery checks are independent of the router's expert selection. */
+export function wantsStage(route: RoutePlan | undefined, id: string): boolean {
 	return (
-		route === undefined ||
-		ALWAYS_VERIFIED.has(stage) ||
-		route.stages.includes(stage)
+		!route ||
+		!isStage(id) ||
+		id === "review" ||
+		id === "refine" ||
+		route.stages.includes(id)
 	);
 }
 
@@ -77,7 +73,7 @@ export function planSkills(
 	const dropped: string[] = [];
 
 	for (const [stage, names] of Object.entries(requested)) {
-		if (!STAGES.includes(stage as Stage)) {
+		if (!isStage(stage)) {
 			dropped.push(`${stage}（未知阶段）`);
 			continue;
 		}
@@ -99,8 +95,6 @@ export function planSkills(
 
 	return { byStage, dropped, reason, catalogSize: catalog.length };
 }
-
-const KINDS = ["page", "prototype", "review", "research"] as const;
 
 export function routePrompt(
 	input: string,
@@ -135,7 +129,7 @@ export function routePrompt(
 		"- review / critique：复核与评审已有产出",
 		"- refine：按检查结果返工",
 		"",
-		"按这条需求真正需要做的工作选子集：缺什么补什么，已经有的不必重做；拿不准就全选。",
+		"只选本轮需要的阶段。已有结论不重做，缺少关键信息时选 discover。检查和研究任务只用 inspect 或 research。",
 		"",
 		"kind：要一个完整页面 → page；要可交互原型 → prototype；要检查已有页面 → review；要资料调研 → research。",
 		"reason：说明凭什么这么判，一行，不要复述需求。",
@@ -148,72 +142,26 @@ export function routePrompt(
 		.join("\n");
 }
 
-/**
- * Parse the router reply. Anything unreadable keeps every stage: skipping expert work is only safe
- * when the router actually said so, never by accident.
- */
+/** Invalid model output must never grant additional work. */
 export function parseRoute(text: string): RoutePlan {
-	const object = text.match(/\{[\s\S]*\}/u)?.[0];
-	let parsed: unknown;
+	let raw: unknown;
 	try {
-		parsed = object === undefined ? undefined : JSON.parse(object);
-	} catch {
-		parsed = undefined;
-	}
-
-	const record =
-		typeof parsed === "object" && parsed !== null
-			? (parsed as Record<string, unknown>)
-			: {};
-	const kind = KINDS.find((value) => value === record.kind) ?? guessKind(text);
-	const stages = readStages(record.stages);
-	const reason =
-		typeof record.reason === "string" && record.reason.trim().length > 0
-			? record.reason.trim().slice(0, 200)
-			: object === undefined
-				? "路由输出无法解析，执行全部阶段"
-				: "路由未说明理由";
-
-	return {
-		kind,
-		...(["create", "modify", "inspect", "research"].includes(
-			String(record.mode),
-		)
-			? { mode: record.mode as NonNullable<RoutePlan["mode"]> }
-			: {}),
-		stages: stages ?? [...STAGES],
-		reason,
-		skills: readSkills(record.skills),
-	};
-}
-
-/** Only known stages and non-empty names survive; anything else is dropped by `planSkills`. */
-function readSkills(value: unknown): Record<string, readonly string[]> {
-	if (typeof value !== "object" || value === null) return {};
-	const out: Record<string, readonly string[]> = {};
-	for (const [stage, names] of Object.entries(value)) {
-		if (!Array.isArray(names)) continue;
-		const picked = names.filter(
-			(name): name is string =>
-				typeof name === "string" && name.trim().length > 0,
+		raw = JSON.parse(text);
+	} catch (cause) {
+		throw new RenderingError(
+			"任务路由需要一个 JSON 对象，未启动后续专家。",
+			"INVALID_ROUTE",
+			{ cause },
 		);
-		if (picked.length > 0) out[stage] = picked.map((name) => name.trim());
 	}
-	return out;
-}
-
-/** undefined means "could not tell": an unknown or empty list is not a request for nothing. */
-function readStages(value: unknown): readonly Stage[] | undefined {
-	if (!Array.isArray(value) || value.length === 0) return undefined;
-	const picked = value.filter((entry): entry is Stage =>
-		STAGES.includes(entry as Stage),
-	);
-	return picked.length === value.length && picked.length > 0
-		? picked
-		: undefined;
-}
-
-function guessKind(text: string): RoutePlan["kind"] {
-	const match = text.toLowerCase().match(/page|prototype|review|research/u);
-	return (match?.[0] as RoutePlan["kind"]) ?? "page";
+	const result = routeSchema.safeParse(raw);
+	if (!result.success) {
+		const issue = result.error.issues[0];
+		throw new RenderingError(
+			`任务路由无效（${issue?.path.join(".") || "任务类型与模式"}），未启动后续专家。`,
+			"INVALID_ROUTE",
+			{ cause: result.error },
+		);
+	}
+	return result.data;
 }

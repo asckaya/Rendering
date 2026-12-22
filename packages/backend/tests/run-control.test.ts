@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import { RunCancelled } from "../src/core/run/errors.ts";
-import type { Answers, QuestionForm } from "../src/core/run/questions.ts";
+import type { ExpertAnswerer } from "../src/core/run/questions.ts";
 import type { RunRecord } from "../src/core/run/run-store.ts";
 import type { ActiveRun } from "../src/core/run/run-views.ts";
 import { SqliteRunStore } from "../src/core/run/sqlite-run-store.ts";
@@ -27,10 +27,7 @@ vi.mock("../src/workflows/page/index.ts", async () => {
 	const { step } = await import("../src/core/run/workflow-step.ts");
 	const { initialPageState } = await import("../src/workflows/page/state.ts");
 	return {
-		pageWorkflow: (options: {
-			target: string;
-			answerer: (form: QuestionForm) => Promise<Answers | undefined>;
-		}) => {
+		pageWorkflow: (options: { target: string; answerer: ExpertAnswerer }) => {
 			control.targets.push(options.target);
 			return defineWorkflow({
 				id: "page",
@@ -43,19 +40,22 @@ vi.mock("../src/workflows/page/index.ts", async () => {
 					step("hold", "等待测试完成", async ({ signal }) => {
 						control.executions++;
 						if (control.ask) {
-							await options.answerer({
-								id: "test-question",
-								title: "选择方向",
-								questions: [
-									{
-										id: "style",
-										label: "风格",
-										type: "radio",
-										required: true,
-										options: ["简洁"],
-									},
-								],
-							});
+							await options.answerer(
+								{
+									id: "test-question",
+									title: "选择方向",
+									questions: [
+										{
+											id: "style",
+											label: "风格",
+											type: "radio",
+											required: true,
+											options: ["简洁"],
+										},
+									],
+								},
+								{ step: "hold", ordinal: 1, signal },
+							);
 							return;
 						}
 						await new Promise<void>((resolve, reject) => {

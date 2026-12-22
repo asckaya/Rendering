@@ -3,8 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentRequest } from "../../core/agents/agent-runtime.ts";
 import type { Tokens } from "../../core/design/design-tokens.ts";
-import { entryOf, type Target } from "../../core/design/target.ts";
-import { run } from "../../core/infra/exec.ts";
+import type { Target } from "../../core/design/target.ts";
 import {
 	type Check,
 	type Finding,
@@ -15,8 +14,8 @@ import { appendNote, isStuck, updateTask } from "../../core/run/ledger.ts";
 import { buildReport } from "../../core/run/report.ts";
 import type { StepContext } from "../../core/run/workflow-step.ts";
 import { FILES, writeFindings } from "../../core/run/workspace-files.ts";
-import { BROWSER_TOOLS, consume } from "./agent.ts";
-import { composePage } from "./compose.ts";
+import { consume } from "./agent.ts";
+import { buildPage, composePage } from "./compose.ts";
 import { isUsableDocument } from "./design-document.ts";
 import { pointerPrompt } from "./design-source.ts";
 import type { PageWorkflowOptions } from "./options.ts";
@@ -151,7 +150,7 @@ async function refineRounds(
 		}
 		previousIssues = currentIssues;
 
-		const beforeRepair = await repairFingerprint(ctx.workspace, !!target.build);
+		const beforeRepair = await repairFingerprint(ctx.workspace, target.vite);
 		const byOwner = groupByOwner(failing, agents);
 
 		// Write "who fixes what" to one file before repairing in parallel:
@@ -196,22 +195,21 @@ async function refineRounds(
 					: undefined;
 			const request: AgentRequest = {
 				role: owner,
-				cwd: ctx.workspace,
 				prompt: pointerPrompt({
 					role: "修复专家",
-					read: [FILES.brief, FILES.findings, FILES.design],
-					// Static pages edit artifact files; React/Vue edit sources and the build produces the artifact.
-					write: [designFile ?? entryOf(target) ?? "src/"],
+					read: [FILES.brief, FILES.findings, FILES.design].filter((file) =>
+						existsSync(join(ctx.workspace, file)),
+					),
+					write: [designFile ?? target.source],
 					extra: [
 						`你只负责修这些问题：${findings.map((finding) => finding.message).join("；")}`,
-						// A repair round that only inspects leaves the page exactly as it was.
-						"动手顺序：先改（write/edit）再验；这一轮不要只做检查，检查完不落盘等于没做。",
+						"用 write 或 edit 落盘后验证。",
 					],
 				}),
-				tools: BROWSER_TOOLS,
+				writePaths: designFile ? [designFile] : target.writePaths,
 			};
 
-			const text = await consume(ctx.runtime, request, ctx.emit, ctx.signal, {
+			const text = await consume(ctx, request, {
 				allowEmpty: true,
 			});
 			let document = text;
@@ -241,29 +239,31 @@ async function refineRounds(
 
 		if (designChanged) {
 			await consume(
-				ctx.runtime,
+				ctx,
 				{
 					role: agents.designer,
-					cwd: ctx.workspace,
-					tools: BROWSER_TOOLS,
+					writePaths: target.writePaths,
 					prompt: pointerPrompt({
 						role: "落实设计修复",
-						read: [FILES.brief, FILES.findings, "design/ux.md", "design/ui.md"],
-						write: [entryOf(target) ?? "src/"],
+						read: [
+							FILES.brief,
+							FILES.findings,
+							"design/ux.md",
+							"design/ui.md",
+						].filter((file) => existsSync(join(ctx.workspace, file))),
+						write: [target.source],
 						extra: [
 							"按已修订的设计文档，落实本轮列出的具体问题；保留未受影响模块、数据和交互。不要重做整页。",
 							`同时处理实现负责的问题：${(byOwner.get(agents.designer) ?? []).map((finding) => finding.message).join("；") || "无额外实现问题"}`,
 						],
 					}),
 				},
-				ctx.emit,
-				ctx.signal,
 				{ allowEmpty: true },
 			);
 		}
 		if (
 			beforeRepair === ctx.state.checkedSourceFingerprint &&
-			beforeRepair === (await repairFingerprint(ctx.workspace, !!target.build))
+			beforeRepair === (await repairFingerprint(ctx.workspace, target.vite))
 		) {
 			for (const [owner, findings] of byOwner)
 				ctx.state.conflicts.push({
@@ -278,12 +278,7 @@ async function refineRounds(
 			ctx.emit({ type: "agent:delta", text: `\n${reason}\n` });
 			return;
 		}
-		if (target.build)
-			await run(target.build, {
-				cwd: ctx.workspace,
-				signal: ctx.signal,
-				timeoutMs: 300000,
-			});
+		if (target.vite) await buildPage(ctx.workspace, ctx.signal);
 		ctx.signal.throwIfAborted();
 		await composePage(
 			ctx.state,
@@ -321,7 +316,7 @@ async function refineRounds(
 		ctx.state.report = buildReport(ctx.state.findings);
 		ctx.state.checkedSourceFingerprint = await repairFingerprint(
 			ctx.workspace,
-			!!target.build,
+			target.vite,
 		);
 
 		const stillFailing = groupByOwner(

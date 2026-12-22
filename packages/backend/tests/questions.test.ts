@@ -1,11 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
-import {
-	drift,
-	fingerprint,
-	splitPrompt,
-} from "../src/core/agents/prompt-cache.ts";
-import { stableDesignerPrefix } from "../src/core/agents/prompts/designer.ts";
+import type { AgentRequest } from "../src/core/agents/agent-runtime.ts";
+import { drift, fingerprint } from "../src/core/agents/prompt-cache.ts";
 import { PRODUCT_DIRS } from "../src/core/config/product-dirs.ts";
 import {
 	converge,
@@ -17,76 +13,34 @@ import {
 } from "../src/core/run/critique.ts";
 import {
 	missingAnswers,
-	parseQuestionForm,
+	type QuestionForm,
 	renderAnswers,
-	stripQuestionForm,
 } from "../src/core/run/questions.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
 
-const form = `<question-form id="discovery" title="快速对齐">
-{ "questions": [
-  { "id": "goal", "label": "这一页要促成什么动作？", "type": "text", "required": true },
-  { "id": "audience", "label": "给谁看？", "type": "radio", "options": ["旅客", "内部员工"] }
-] }
-</question-form>`;
-
+const form: QuestionForm = {
+	id: "discovery",
+	title: "快速对齐",
+	questions: [
+		{ id: "goal", label: "目标", type: "text", required: true, options: [] },
+		{
+			id: "audience",
+			label: "受众",
+			type: "multi",
+			required: false,
+			options: ["员工", "旅客"],
+		},
+	],
+};
 describe("structured questions", () => {
-	it("parses questions", () => {
-		const parsed = parseQuestionForm(form);
-		expect(parsed?.id).toBe("discovery");
-		expect(parsed?.questions).toHaveLength(2);
-		expect(parsed?.questions[1]?.options).toEqual(["旅客", "内部员工"]);
-	});
-
-	it("all choices stay multi even when the model requests exclusive radio", () => {
-		const parsed = parseQuestionForm(`<question-form id="scope">{"questions":[
-			{"id":"modules","label":"计算功能","type":"radio","options":["贷款","预算"]},
-			{"id":"audience","label":"使用者","type":"multi","options":["财务","管理层"]},
-			{"id":"logo","label":"是否使用标识","type":"radio","exclusive":true,"options":["是","否"]}
-		]}</question-form>`);
-		expect(parsed?.questions.map((question) => question.type)).toEqual([
-			"multi",
-			"multi",
-			"multi",
-		]);
-		if (parsed === undefined) throw new Error("parse failed");
-		expect(
-			renderAnswers(parsed, {
-				modules: "贷款\n预算",
-				audience: "财务\n管理层",
-				logo: "是",
-			}),
-		).toContain("贷款\n预算");
-	});
-
-	it("no form or broken JSON returns undefined", () => {
-		expect(parseQuestionForm("就是一段普通回复")).toBeUndefined();
-		expect(
-			parseQuestionForm("<question-form>{坏}</question-form>"),
-		).toBeUndefined();
-	});
-
-	it("missing required answers are reported", () => {
-		const parsed = parseQuestionForm(form);
-		if (parsed === undefined) throw new Error("parse failed");
-		expect(missingAnswers(parsed, {})).toEqual(["goal"]);
-		expect(missingAnswers(parsed, { goal: "促成预订" })).toEqual([]);
-	});
-
-	it("answers fold back into text and the form is stripped from the body", () => {
-		const parsed = parseQuestionForm(form);
-		if (parsed === undefined) throw new Error("parse failed");
-		const rendered = renderAnswers(parsed, {
-			goal: "促成预订",
-			audience: "旅客",
-		});
-		expect(rendered).toContain("促成预订");
-		expect(stripQuestionForm(`开头的说明\n${form}\n结尾`)).toBe(
-			"开头的说明\n\n结尾",
-		);
+	it("keeps required and multi-select answers in the next stage's context", () => {
+		expect(missingAnswers(form, {})).toEqual(["goal"]);
+		const answers = { goal: "促成预订", audience: "员工\n旅客" };
+		expect(missingAnswers(form, answers)).toEqual([]);
+		expect(renderAnswers(form, answers)).toContain("员工\n旅客");
+		expect(renderAnswers(form, answers)).toContain("促成预订");
 	});
 });
-
 describe("review panel", () => {
 	it("five perspectives exist with distinct jobs", () => {
 		expect(PANEL_ROLES.map((role) => role.id)).toEqual([
@@ -102,11 +56,11 @@ describe("review panel", () => {
 	it("review prompts demand JSON only", () => {
 		const prompt = panelPrompt({
 			role: PANEL_ROLES[0] as (typeof PANEL_ROLES)[number],
-			brief: "做一个首页",
+
 			artifact: "<h1>x</h1>",
 		});
 		expect(prompt).toContain("只输出 JSON");
-		expect(prompt).toContain("做一个首页");
+		expect(prompt).toContain("<h1>x</h1>");
 	});
 
 	it("scores parse and unparseable output counts as 0, never a pass", () => {
@@ -149,60 +103,47 @@ describe("review panel", () => {
 
 describe("prompt cache attribution", () => {
 	it("identical content hashes identically", () => {
-		const a = fingerprint(splitPrompt("# 一\ntext\n---\n# 二\nmore"));
-		const b = fingerprint(splitPrompt("# 一\ntext\n---\n# 二\nmore"));
+		const sections = [
+			{ name: "角色", text: "text" },
+			{ name: "任务", text: "more" },
+		];
+		const a = fingerprint(sections);
+		const b = fingerprint(sections);
 		expect(a.hash).toBe(b.hash);
 		expect(drift(a, b)).toEqual([]);
 	});
 
 	it("changing one section names that section", () => {
-		const before = fingerprint(
-			splitPrompt("# 设计系统\n品牌A\n---\n# 需求\n做一个首页"),
-		);
-		const after = fingerprint(
-			splitPrompt("# 设计系统\n品牌B\n---\n# 需求\n做一个首页"),
-		);
+		const request = { name: "需求", text: "做一个首页" };
+		const before = fingerprint([{ name: "设计系统", text: "品牌A" }, request]);
+		const after = fingerprint([{ name: "设计系统", text: "品牌B" }, request]);
 		expect(drift(before, after)).toEqual(["设计系统"]);
 	});
 });
 
-describe("stable prefix", () => {
-	it("the prefix holds no request content, so the cache stays reusable", () => {
-		const prefix = stableDesignerPrefix();
-		expect(prefix).toContain("资深设计师");
-		expect(prefix).not.toContain("航旅首页");
-	});
-});
-
 describe("clarification and caching inside the workflow", () => {
-	it("question, answer, advisor notes and a recorded prefix fingerprint", async () => {
+	it("question, answer and a recorded prefix fingerprint", async () => {
 		const { pageWorkflow } = await import("../src/workflows/page/index.ts");
 		const { runWorkflow } = await import("../src/core/run/workflow.ts");
-		const { TEST_EXPERTS } = await import("./fixtures/experts.ts");
+		const { PAGE_ROUTE, TEST_EXPERTS } = await import("./fixtures/experts.ts");
 		const { loadSkills } = await import("../src/core/skills/skill-registry.ts");
-		const { parseQuestionForm: parseForm } = await import(
-			"../src/core/run/questions.ts"
-		);
-
-		const form = parseForm(`<question-form id="discovery" title="快速对齐">
-{ "questions": [ { "id": "goal", "label": "要促成什么动作？", "type": "text", "required": true } ] }
-</question-form>`);
-		if (form === undefined) throw new Error("parse failed");
-
 		const asked: string[] = [];
 		const events: string[] = [];
 
 		const runtime = {
 			id: "fake",
-			async *run(request: { role: string; prompt: string }) {
-				// consume only accumulates deltas, so the fake must emit them like the real adapter
-				const text = request.prompt.includes("判断这个需求还缺哪些关键信息")
-					? '<question-form id="discovery" title="快速对齐">{"questions":[{"id":"goal","label":"要促成什么动作？","type":"text","required":true}]}</question-form>'
-					: request.role === "page-designer"
-						? '<!DOCTYPE html><html><head><title>航旅首页</title></head><body><main data-ui-id="hero"><h1>首页</h1><p>中国东方航空让旅程更从容，380 条航线覆盖 18 个国家和地区，会员可在线值机、选座与升舱，客服电话 95530 全天在线。</p><p>热门航线有上海到北京每天 32 班，飞行 2 小时 15 分；上海到香港每天 18 班；昆明到上海每天 12 班。行李直挂、机上网络与贵宾休息室可以随票预订，会员积分可以兑换升舱券，改签与退票规则以购票时的舱位条款为准。p><section class="cards"><article>上海到北京每天 32 班，飞行 2 小时 15 分。</article></section></main></body></html>'
-						: request.role === "page-checker"
-							? '{"score":90,"mustFix":[],"notes":"可以"}'
-							: "# 设计文档\n\n结论";
+			async *run(request: AgentRequest) {
+				expect(request.ask).toBeFunction();
+				if (request.prompt.includes("判断这个需求还缺哪些关键信息"))
+					await request.ask?.(form);
+				const text =
+					request.role === "router"
+						? PAGE_ROUTE
+						: request.role === "page-designer"
+							? '<!DOCTYPE html><html><head><title>航旅首页</title></head><body><main data-ui-id="hero"><h1>首页</h1><p>中国东方航空让旅程更从容，380 条航线覆盖 18 个国家和地区，会员可在线值机、选座与升舱，客服电话 95530 全天在线。</p><p>热门航线有上海到北京每天 32 班，飞行 2 小时 15 分；上海到香港每天 18 班；昆明到上海每天 12 班。行李直挂、机上网络与贵宾休息室可以随票预订，会员积分可以兑换升舱券，改签与退票规则以购票时的舱位条款为准。p><section class="cards"><article>上海到北京每天 32 班，飞行 2 小时 15 分。</article></section></main></body></html>'
+							: request.role === "page-checker"
+								? '{"score":90,"mustFix":[],"notes":"可以"}'
+								: "# 设计文档\n\n结论";
 
 				yield { type: "delta" as const, text };
 				yield { type: "end" as const, text };
@@ -236,7 +177,9 @@ describe("clarification and caching inside the workflow", () => {
 		});
 
 		expect(asked).toHaveLength(1);
-		expect(result.state.clarifications.join("")).toContain("促成预订");
+		expect(Object.values(result.state.clarifications).join("")).toContain(
+			"促成预订",
+		);
 		expect(result.state.promptFingerprint?.hash).toHaveLength(16);
 		expect(events).toContain("prompt:cache");
 	});

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { RenderingConfig } from "../src/core/config/spec.ts";
+import { createRunQuestions } from "../src/core/run/questions.ts";
 import {
 	bindSkillOntology,
 	loadOntology,
@@ -233,14 +234,9 @@ describe("save CEAir skills", () => {
 		);
 		await expect(service.save(input)).rejects.toMatchObject({ status: 409 });
 		await symlink(
-			join(
-				root,
-				process.platform === "win32"
-					? "config/ontology"
-					: "config/ontology/ceair.yaml",
-			),
+			join(root, "config/ontology/ceair.yaml"),
 			join(dir, "references/bad-link"),
-			process.platform === "win32" ? "junction" : "file",
+			"file",
 		);
 		await expect(packageFiles(dir)).rejects.toThrow("符号链接");
 	});
@@ -277,6 +273,7 @@ it("routes ordinary pages from the full skill catalog without loading or interpr
 	const state = workflow.init(input);
 	const prompts: string[] = [];
 	const context = {
+		questions: createRunQuestions(),
 		input,
 		state,
 		workspace: root,
@@ -292,6 +289,7 @@ it("routes ordinary pages from the full skill catalog without loading or interpr
 				prompts.push(request.prompt);
 				const text = JSON.stringify({
 					kind: "page",
+					mode: "create",
 					stages: ["business", "brand", "implement", "review"],
 					concepts: ["finance.budget"],
 					skills: { business: ["ceair-service-demo"] },

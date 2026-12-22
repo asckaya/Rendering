@@ -553,35 +553,25 @@ describe("ontology-driven change assessment and atomic activation", () => {
 			skills: [...rendering.skills, derivative],
 			contracts: graph,
 			designSystem: "eastern",
-			matchedSkills: () => ["ceair-flight-copy"],
+
 			spec: parseWorkflowSpec(
 				"id: pilot\ntitle: pilot\nsteps:\n  - {id: implement, title: 实现, kind: agent, role: page-designer}",
 			),
 		});
-		const requests: string[] = [];
-		const runtime = fakeRuntime(
-			{},
-			{
-				before: async (request) => {
-					requests.push(request.prompt);
-				},
-			},
-		);
-		const adapter = roles.runtime(
+		const request = roles.prepare(
 			"implement",
-			runtime,
-			() => {},
-			resolve(tmpdir()),
-			async () => undefined,
-			() => "",
+			{ role: "page-designer", prompt: "生成查询页面" },
+			undefined,
+			undefined,
+			["ceair-flight-copy"],
 		);
-		for await (const _event of adapter.run({
-			role: "page-designer",
-			prompt: "生成查询页面",
-		}))
-			void _event;
-		expect(requests[0]).toContain("selectedDate");
-		expect(requests[0]).toContain("本轮冻结的规范契约");
+		expect(request.prompt).toContain("selectedDate");
+		expect(request.prompt).not.toContain("expectedInput");
+		expect(request.prompt).not.toContain("reviewedSkillHash");
+		expect(request.prompt).toContain("本轮冻结的规范契约");
+		expect(request.skills?.map(({ name }) => name)).toContain(
+			"ceair-flight-copy",
+		);
 	});
 	it("uses the authenticated HTTP and library service path for evaluation and activation", async () => {
 		const { config } = await fixture();

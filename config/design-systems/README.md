@@ -6,35 +6,46 @@ A design-system package lives in `config/design-systems/<id>/`:
 - `tokens.json` — machine-readable colour, font, radius and spacing. Required.
 - `references.json` — optional context manifest. Without it, no files are injected automatically.
 
-`references.json` has two lists:
+`references.json` describes files relative to the package directory.
 
 ```json
 {
-  "inject": ["assets/manifest.json", "knowledge/rules.json"],
+  "roots": ["assets", "knowledge"],
   "catalog": [
     {
-      "path": "components/index.json",
-      "summary": "component index",
-      "usage": "read usage and the matching entry, then its demo",
-      "audience": ["ui", "page-designer", "page-checker"]
+      "path": "assets/manifest.json",
+      "summary": "Approved artwork and usage conditions"
+    },
+    {
+      "path": "components/VISUAL.md",
+      "summary": "Layout and media guidance",
+      "stages": ["ui", "implement", "review"],
+      "targets": ["static-html"]
     }
-  ]
+  ],
+  "htmlComponents": "components/index.json"
 }
 ```
 
-`inject` files are short facts every expert needs, so their text goes into the prompt.
-`catalog` files stay on disk. They reach an expert only when the package's `audience`
-includes that expert id. Omit `audience` only for a file every role may read.
+`DESIGN.md` carries the brand facts. The workflow supplies the effective page tokens after
+theme and task overrides. The business and router steps receive no design package.
+Optional `inject` paths are reserved for short facts required by every brand-aware stage.
+`catalog` sends paths and summaries only. A stage receives read access to the matching
+files and their optional `roots`. Package-level `roots` are shared read-only directories.
+Keep private or stage-specific documents outside these directories. Declared paths must
+exist inside the package.
 
-Only the path, summary and declared `usage` enter that expert's prompt. A role outside
-`audience` never sees the file, even when it exists in the package. A catalog path that
-does not exist fails package loading instead of silently disappearing.
+`stages` and `targets` restrict the catalog independently. A missing filter permits all.
+The workflow uses the job being performed, including during repairs. Renaming the expert
+does not change the job's files. Brand-specific skills declare `metadata.design-systems`.
 
-Pages of layout rules, component measurements and page recipes belong in `catalog`, not
-`inject` — otherwise the design system crowds out the task and turns design judgement into
-transcription. Skills that only make sense for one brand carry
-`metadata.design-systems: "<id>"`; the agent loop hides them when another design system is
-active.
+`htmlComponents` points at an index with `runtime` (CSS, JS and tokens), `components`
+and `compositions`. Each entry has an id, display name, demo filename and a `check`
+with a style marker and optional script marker. Static HTML visual design, implementation
+and review get the component names and paths. Demos and runtime files stay on disk.
+The static check looks for inline dependencies of actual `data-component` elements.
+Requirement coverage and interaction testing are separate checks. Framework projects
+use their selected UI kit and installed packages.
 
 ## Anchors
 
