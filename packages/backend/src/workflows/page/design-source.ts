@@ -42,6 +42,8 @@ export function emptyDesignSource(tokens: Tokens): DesignSource {
  * These are mechanisms (where the file goes, how tokens reach the page) plus principles
  * (usable on every device, accessible). Specific bans belong to the design system, not here.
  */
+export type ThemeMode = "light" | "dark" | "auto";
+
 export function deliveryRules(
 	target: { readonly id: string },
 	tokens: Tokens,
@@ -49,11 +51,18 @@ export function deliveryRules(
 		readonly title: string;
 		readonly displayFeature?: unknown;
 	}[],
+	themeMode: ThemeMode = "auto",
 ): readonly string[] {
+	const appearance =
+		themeMode === "light"
+			? '页面外观为浅色：<html> 固定 data-theme="light"，不要用 prefers-color-scheme 自动切到深色；明暗令牌同构，不复制结构。'
+			: themeMode === "dark"
+				? '页面外观为深色：<html> 固定 data-theme="dark"，不要用 prefers-color-scheme 自动切回浅色；明暗令牌同构，不复制结构。'
+				: "明暗两种外观共用一套令牌：跟随系统 prefers-color-scheme 切换，不复制结构。";
 	const base = [
 		`主色 var(--color-brand-primary) = ${tokens.color["brand-primary"] ?? ""}`,
 		"颜色取 var(--color-*)。设计系统之外的色值需要理由，写进交付说明。",
-		'明暗两种外观共用一套令牌：暗色由 [data-theme="dark"] 与 prefers-color-scheme 切换，不复制结构。',
+		appearance,
 		`目标设备档：${devices
 			.map((device) =>
 				device.displayFeature === undefined

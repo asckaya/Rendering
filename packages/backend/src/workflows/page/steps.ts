@@ -157,7 +157,12 @@ export function createPageSteps(deps: PageStepDeps) {
 					: [`字体档位来源：${ctx.state.typeSources.join("、")}`]),
 				`设备档：${devices.map((profile) => profile.title).join(" / ")}`,
 			],
-			delivery: deliveryRules(target, tokens, devices),
+			delivery: deliveryRules(
+				target,
+				tokens,
+				devices,
+				options.themeMode ?? "auto",
+			),
 		});
 	}
 
@@ -311,6 +316,7 @@ export function createPageSteps(deps: PageStepDeps) {
 				state.typeTier ?? DEFAULT_TIERS[options.fontScale ?? "md"],
 			),
 			itSpec,
+			themeMode: options.themeMode ?? "auto",
 		});
 	}
 
@@ -806,6 +812,7 @@ export function createPageSteps(deps: PageStepDeps) {
 				tokensOf(ctx.state),
 				target,
 				designerRole,
+				options.themeMode ?? "auto",
 			),
 		),
 

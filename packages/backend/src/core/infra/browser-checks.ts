@@ -45,6 +45,8 @@ export interface BrowserCheckInput {
 	/** Resolved type ramp in pixels, for the "sizes come from the tier" rule. */
 	readonly ramp: Readonly<Record<TypeStepName, number>>;
 	readonly itSpec?: ItSpec | undefined;
+	/** Task colour mode; absent/auto follows the system, light/dark must stay pinned. */
+	readonly themeMode?: "light" | "dark" | "auto";
 }
 
 interface ProfileAudit {
@@ -308,7 +310,8 @@ export async function runBrowserChecks(
 						},
 			);
 
-			// Light and dark: the background must really change when prefers-color-scheme flips.
+			// Check the task's appearance mode: auto must follow prefers-color-scheme; light and
+			// dark must keep their chosen appearance when the system preference flips.
 			const scheme = async (value: "light" | "dark"): Promise<string> => {
 				await session.send("Emulation.setEmulatedMedia", {
 					features: [{ name: "prefers-color-scheme", value }],
@@ -320,26 +323,53 @@ export async function runBrowserChecks(
 				);
 			};
 
+			const themeMode = input.themeMode ?? "auto";
 			const light = await scheme("light");
 			const dark = await scheme("dark");
 			await session.send("Emulation.setEmulatedMedia", { features: [] });
-
-			findings.push(
-				light !== dark
-					? {
-							check: "浏览器 · 明暗双模式",
-							level: "pass",
-							message: "暗色下背景按变量切换",
-							evidence: `${light} → ${dark}`,
-						}
-					: {
-							check: "浏览器 · 明暗双模式",
-							level: "fail",
-							owner: "adaptation",
-							message: "暗色模式没有生效：切换 prefers-color-scheme 背景不变",
-							evidence: `两种模式下背景都是 ${light}`,
-						},
+			const declaredTheme = await evaluate<string | null>(
+				session,
+				"document.documentElement.getAttribute('data-theme')",
 			);
+
+			if (themeMode === "auto") {
+				findings.push(
+					light !== dark
+						? {
+								check: "浏览器 · 明暗双模式",
+								level: "pass",
+								message: "暗色下背景按变量切换",
+								evidence: `${light} → ${dark}`,
+							}
+						: {
+								check: "浏览器 · 明暗双模式",
+								level: "fail",
+								owner: "adaptation",
+								message: "暗色模式没有生效：切换 prefers-color-scheme 背景不变",
+								evidence: `两种模式下背景都是 ${light}`,
+							},
+				);
+			} else {
+				const locked = light === dark && declaredTheme === themeMode;
+				findings.push(
+					locked
+						? {
+								check: "浏览器 · 明暗双模式",
+								level: "pass",
+								message: `页面外观已锁定为${themeMode === "light" ? "浅色" : "深色"}`,
+								evidence: `data-theme=${themeMode} · 系统明暗切换后背景保持 ${
+									themeMode === "light" ? light : dark
+								}`,
+							}
+						: {
+								check: "浏览器 · 明暗双模式",
+								level: "fail",
+								owner: "adaptation",
+								message: `页面外观没有锁定为${themeMode === "light" ? "浅色" : "深色"}：系统明暗切换仍改变背景`,
+								evidence: `data-theme=${declaredTheme ?? "缺失"} · 浅色 ${light} → 深色 ${dark}`,
+							},
+				);
+			}
 
 			findings.push(
 				errors.length === 0

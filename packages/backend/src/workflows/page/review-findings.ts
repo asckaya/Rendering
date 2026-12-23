@@ -13,18 +13,35 @@ const schema = z.object({
 		)
 		.max(3),
 });
+/**
+ * Parse the reviewer's JSON object. The model may wrap its single answer in a Markdown
+ * code fence; prose mixed with inline JSON is still rejected as unverifiable.
+ */
+function parseReview(text: string): unknown {
+	const trimmed = text.trim();
+	if (trimmed.length === 0) return undefined;
+	try {
+		return JSON.parse(trimmed);
+	} catch {
+		// A fenced block is the only accepted wrapper around the JSON object.
+	}
+	const blocks = [
+		...trimmed.matchAll(/```[^\n]*\r?\n([\s\S]*?)\r?\n```/gu),
+	].map((match) => match[1]?.trim() ?? "");
+	if (blocks.length !== 1) return undefined;
+	try {
+		return JSON.parse(blocks[0] ?? "");
+	} catch {
+		return undefined;
+	}
+}
+
 /** An unreadable review is unresolved; never convert prose or silence into a pass. */
 export function reviewFindings(
 	text: string,
 	owners: readonly string[],
 ): readonly Finding[] {
-	let raw: unknown;
-	try {
-		raw = JSON.parse(text);
-	} catch {
-		raw = undefined;
-	}
-	const result = schema.safeParse(raw);
+	const result = schema.safeParse(parseReview(text));
 	if (!result.success)
 		return [
 			{

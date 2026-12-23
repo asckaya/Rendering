@@ -10,8 +10,28 @@ import { annotateHtmlAnchors } from "../../core/design/ui-anchor.ts";
 import { injectAnchorRuntime } from "../../core/design/ui-anchor-runtime.ts";
 import { annotateSourceDirectory } from "../../core/design/ui-anchor-source.ts";
 import { readIfExists } from "../../core/run/workspace-files.ts";
+import type { ThemeMode } from "./design-source.ts";
 import { envelope, isCompleteDocument } from "./html.ts";
 import type { PageState } from "./state.ts";
+
+/**
+ * Pin the document's chosen appearance. The browser's OS preference must not override a task
+ * configured as light or dark; auto keeps the stylesheet's prefers-color-scheme behavior.
+ */
+export function applyThemeMode(
+	html: string,
+	themeMode: ThemeMode = "auto",
+): string {
+	if (themeMode === "auto") return html;
+	const match = /<html\b[^>]*>/iu.exec(html);
+	if (!match) return html;
+	const tag = match[0]
+		.replace(/\s+data-theme\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/giu, "")
+		.replace(/^<html\b/iu, `<html data-theme="${themeMode}"`);
+	return (
+		html.slice(0, match.index) + tag + html.slice(match.index + match[0].length)
+	);
+}
 
 export async function buildPage(workspace: string, signal: AbortSignal) {
 	const { buildVite } = await import("../../core/infra/build-sandbox.ts");
@@ -28,6 +48,7 @@ export async function composePage(
 	tokens: Tokens,
 	target: Target,
 	designerRole: string,
+	themeMode: ThemeMode = "auto",
 ): Promise<void> {
 	if (target.id === "arkts") {
 		if (!existsSync(join(workspace, target.source)))
@@ -39,9 +60,11 @@ export async function composePage(
 	}
 	const path = join(workspace, PAGE_ENTRY);
 	if (target.vite) {
-		state.html = await readFile(path, "utf8");
-		if (!isCompleteDocument(state.html))
+		const html = await readFile(path, "utf8");
+		if (!isCompleteDocument(html))
 			throw new Error("Vite 构建入口不是完整 HTML 文档");
+		state.html = applyThemeMode(html, themeMode);
+		if (state.html !== html) await writeFile(path, state.html);
 		state.artifactDir = "dist";
 	} else {
 		const file = await readIfExists(workspace, PAGE_ENTRY);
@@ -50,10 +73,13 @@ export async function composePage(
 			/<(section|div|main|header|footer|nav|article|aside|h1|h2|ul|p)\b/iu.test(
 				source,
 			);
-		state.html = annotateHtmlAnchors(
-			isCompleteDocument(source)
-				? source
-				: envelope(markup ? source : "", toCssVariables(tokens)),
+		state.html = applyThemeMode(
+			annotateHtmlAnchors(
+				isCompleteDocument(source)
+					? source
+					: envelope(markup ? source : "", toCssVariables(tokens)),
+			),
+			themeMode,
 		);
 		if (existsSync(join(workspace, "dist/assets"))) state.artifactDir = "dist";
 		await mkdir(join(workspace, "dist"), { recursive: true });

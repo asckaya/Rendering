@@ -17,7 +17,7 @@ import { FILES, writeFindings } from "../../core/run/workspace-files.ts";
 import { consume } from "./agent.ts";
 import { buildPage, composePage } from "./compose.ts";
 import { isUsableDocument } from "./design-document.ts";
-import { pointerPrompt } from "./design-source.ts";
+import { pointerPrompt, type ThemeMode } from "./design-source.ts";
 import type { PageWorkflowOptions } from "./options.ts";
 import { repairFingerprint } from "./repair-fingerprint.ts";
 import {
@@ -62,6 +62,7 @@ export async function refine(
 			!!options.continuationSource &&
 				ctx.state.route?.mode !== "create" &&
 				!ctx.state.manualRepair,
+			options.themeMode ?? "auto",
 			agents,
 			runBrowser,
 			reviewAgain,
@@ -109,6 +110,7 @@ async function refineRounds(
 	target: Target,
 	maxRounds: number,
 	targetedModification: boolean,
+	themeMode: ThemeMode,
 	agents: RoleRequests,
 	runBrowser: (
 		state: PageState,
@@ -286,6 +288,7 @@ async function refineRounds(
 			tokens,
 			target,
 			agents.designer,
+			themeMode,
 		);
 		const browserFindings = await runBrowser(ctx.state, ctx.workspace);
 

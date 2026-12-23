@@ -113,4 +113,27 @@ describe("browser adaptation checks", () => {
 		expect(byCheck("IT · 渐变背景")[0]?.evidence).toContain("测试规则");
 		expect(byCheck("浏览器 · 明暗双模式")[0]?.level).toBe("pass");
 	});
+
+	it("accepts a pinned light appearance when the system preference flips", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "rendering-theme-"));
+		dirs.push(dir);
+		const locked = PAGE.replace(
+			"@media (prefers-color-scheme: dark) { body { background: #101318; } }",
+			'@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) body { background: #101318; } }',
+		).replace('<html lang="zh-CN">', '<html lang="zh-CN" data-theme="light">');
+		await writeFile(join(dir, "index.html"), locked);
+		const findings = await runBrowserChecks({
+			root: dir,
+			entry: "index.html",
+			primaryColor: "#0b318f",
+			devices: DEFAULT_DEVICES,
+			tokens: resolveTheme("brand-blue").tokens,
+			ramp: rampPixels(DEFAULT_TIERS.md),
+			themeMode: "light",
+		});
+		if (findings.some((item) => item.check === "浏览器 · 可打开")) return;
+		const mode = findings.find((item) => item.check === "浏览器 · 明暗双模式");
+		expect(mode).toMatchObject({ level: "pass" });
+		expect(mode?.message).toContain("浅色");
+	});
 });

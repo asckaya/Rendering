@@ -235,8 +235,8 @@ export function createRoleRequests(options: PageWorkflowOptions) {
 						"依赖安装、构建和正式检查由平台执行。",
 						tools.includes("browser") &&
 							(reviewing
-								? "仅在已有证据不足时用 Playwright 复现具体交互。"
-								: "需调试时用 Playwright 打开本轮预览，调用 browser_snapshot 取得控件，检查相关交互和控制台。"),
+								? "仅在已有证据不足时用 Playwright 复现具体交互，避免重复截图或遍历所有状态。"
+								: "需调试时用 Playwright 打开本轮预览，用 browser_snapshot 定位后只复现具体交互或问题。平台随后会统一执行多设备溢出、触控、axe 与明暗校验；不要逐档手测、批量截图或注入调试探针。"),
 						tools.includes("browser") &&
 							coding &&
 							target.vite &&

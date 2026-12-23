@@ -30,6 +30,33 @@ describe("review gate", () => {
 			{ level: "warn", requiresHuman: true },
 		]);
 	});
+	it("accepts one fenced JSON block with a heading around it", () => {
+		const fenced = [
+			"## 复核结果",
+			"",
+			"```json",
+			JSON.stringify({ findings: [item] }, null, 2),
+			"```",
+			"",
+		].join("\n");
+		expect(reviewFindings(fenced, owners)).toEqual([
+			{ ...item, check: "专家复核" },
+		]);
+		expect(
+			reviewFindings(
+				`\`\`\`\n${JSON.stringify({ findings: [] })}\n\`\`\``,
+				owners,
+			),
+		).toMatchObject([{ level: "pass" }]);
+	});
+	it("rejects ambiguous or malformed fenced reviews", () => {
+		expect(
+			reviewFindings('```json\n{"findings":[]}\n```\n```json\n{}\n```', owners),
+		).toMatchObject([{ level: "warn", requiresHuman: true }]);
+		expect(reviewFindings("```json\n{not json}\n```", owners)).toMatchObject([
+			{ level: "warn", requiresHuman: true },
+		]);
+	});
 	it("accepts an explicit empty result and flags unknown owners", () => {
 		expect(reviewFindings('{"findings":[]}', owners)).toMatchObject([
 			{ level: "pass" },
