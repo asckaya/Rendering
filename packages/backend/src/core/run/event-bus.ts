@@ -1,11 +1,34 @@
 import type { ElementFeedback } from "../config/task-options.ts";
 import type { TokenUsage } from "./usage.ts";
 
+export interface ModelRetry {
+	readonly retry: number;
+	readonly maxRetries: number;
+	readonly delayMs: number;
+}
+
+export type ContextCompaction = {
+	readonly reason: "threshold" | "overflow" | "manual";
+} & (
+	| { readonly phase: "started" | "cancelled" | "failed" }
+	| {
+			readonly phase: "completed";
+			readonly tokensBefore: number;
+			readonly estimatedTokensAfter?: number;
+			readonly willRetry: boolean;
+	  }
+);
+
 /**
  * Orchestration events: one flat stream consumed by the UI, the CLI and logs.
  * Mapping it straight to SSE is the orchestration panel in the interface.
  */
 export type RenderingEvent =
+	| ({ readonly type: "agent:retry"; readonly step: string } & ModelRetry)
+	| ({
+			readonly type: "agent:compaction";
+			readonly step: string;
+	  } & ContextCompaction)
 	| {
 			readonly type: "run:limits";
 			readonly nodeLimitsDisabled: true;
@@ -175,6 +198,8 @@ export type RenderingEvent =
 export type StreamedEvent = RenderingEvent & { readonly seq?: number };
 
 export type StepEvent =
+	| ({ readonly type: "agent:retry" } & ModelRetry)
+	| ({ readonly type: "agent:compaction" } & ContextCompaction)
 	| {
 			readonly type: "prompt:cache";
 			readonly hash: string;

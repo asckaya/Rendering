@@ -1,9 +1,19 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+	mkdir,
+	mkdtemp,
+	readFile,
+	rm,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
+import { loadDesignSystem } from "../src/core/design/design-system.ts";
+import { resolveTheme } from "../src/core/design/design-tokens.ts";
+import { resolveTarget } from "../src/core/design/target.ts";
 import { openDatabase } from "../src/core/run/database.ts";
 import {
 	createEventBus,
@@ -17,11 +27,16 @@ import {
 } from "../src/core/run/workflow.ts";
 import { step } from "../src/core/run/workflow-step.ts";
 import { createArtifactService } from "../src/services/artifact-service.ts";
+import { prepareConversation } from "../src/services/conversation-memory.ts";
 import { deliverRun, resetWorkspace } from "../src/services/run-delivery.ts";
+import { buildArtifacts } from "../src/workflows/page/artifacts.ts";
+import { pageChecks, runPageChecks } from "../src/workflows/page/checks.ts";
+import { composePage } from "../src/workflows/page/compose.ts";
 import {
 	initialPageState,
 	type PageState,
 } from "../src/workflows/page/state.ts";
+import { workspaceRoot } from "../src/workspace-root.ts";
 import { fakeRuntime } from "./support/fake-runtime.ts";
 
 const roots: string[] = [];
@@ -103,6 +118,80 @@ describe("resetWorkspace", () => {
 });
 
 describe("delivery completion event", () => {
+	it("checks, packages, previews and restores local code at model-selected paths without an assets directory", async () => {
+		const run = await setup();
+		const {
+			workspace,
+			result: { state },
+		} = run;
+		const dist = join(workspace, "dist");
+		await mkdir(join(dist, "modules"), { recursive: true });
+		const html =
+			'<!doctype html><html><head><link rel="stylesheet" href="theme.css?v=1"></head><body><div data-component="service-notice">通知</div><script src="./modules/actions.js"></script></body></html>';
+		const styles = ".cw-notice { color: #abcdef }";
+		const script = "function setupNotice() {}";
+		await writeFile(join(dist, "index.html"), html);
+		await writeFile(join(dist, "theme.css"), styles);
+		await writeFile(join(dist, "unreferenced.js"), script);
+		const tokens = resolveTheme("brand-blue").tokens;
+		await composePage(
+			state,
+			workspace,
+			tokens,
+			resolveTarget("static-html"),
+			"dev",
+		);
+		const brand = await loadDesignSystem(
+			join(workspaceRoot(), "config/design-systems"),
+			"eastern",
+		);
+		const checks = pageChecks({ designer: "dev" }, false, async () => brand);
+		const check = () => runPageChecks(checks, state, workspace);
+		expect(await check()).toContainEqual(
+			expect.objectContaining({
+				check: "设计系统组件依赖",
+				level: "fail",
+				evidence: expect.stringContaining("setupNotice"),
+			}),
+		);
+		await writeFile(join(dist, "modules/actions.js"), script);
+		const findings = await check();
+		expect(findings).toContainEqual(
+			expect.objectContaining({ check: "设计系统组件依赖", level: "pass" }),
+		);
+		expect(findings).toContainEqual(
+			expect.objectContaining({ check: "颜色来自 token", level: "warn" }),
+		);
+		state.artifacts = buildArtifacts(state, tokens);
+		await deliverRun(run);
+		const artifacts = createArtifactService(run, run.store);
+		expect(
+			(
+				await artifacts.previewResource(run.id, "modules/actions.js")
+			).data.toString(),
+		).toBe(script);
+		const zip = unzipSync(await artifacts.readRun(run.id, "project.zip"));
+		expect(zip["app/theme.css"]).toEqual(new TextEncoder().encode(styles));
+		expect(zip["app/modules/actions.js"]).toEqual(
+			new TextEncoder().encode(script),
+		);
+		const next = join(run.rootDir, "next");
+		await prepareConversation({
+			root: run.rootDir,
+			workspace: next,
+			projectDir: workspace,
+			id: "next",
+			project: "demo",
+			text: "修改",
+			task: { parentRunId: run.id },
+			store: run.store,
+			artifacts,
+		});
+		expect(await readFile(join(next, "dist/modules/actions.js"), "utf8")).toBe(
+			script,
+		);
+		expect(await readFile(join(next, "dist/theme.css"), "utf8")).toBe(styles);
+	});
 	it("keeps the preview entry declared by the workflow and falls back to the first root document", async () => {
 		const declared = await setup();
 		declared.result.state.artifacts = [

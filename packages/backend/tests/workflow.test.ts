@@ -16,7 +16,7 @@ import {
 } from "../src/core/run/event-bus.ts";
 import { runWorkflow } from "../src/core/run/workflow.ts";
 import { loadSkills } from "../src/core/skills/skill-registry.ts";
-import { pageChecks } from "../src/workflows/page/checks.ts";
+import { pageChecks, runPageChecks } from "../src/workflows/page/checks.ts";
 import { isUsableDocument, pageWorkflow } from "../src/workflows/page/index.ts";
 import { initialPageState } from "../src/workflows/page/state.ts";
 import { workspaceRoot } from "../src/workspace-root.ts";
@@ -431,16 +431,16 @@ it("checks dependencies of actual HTML component instances without requiring unr
 	if (!check) throw new Error("missing component-library");
 	const state = initialPageState();
 	state.html = `<h1>预算审批</h1><!-- data-component="search-panel" --><script>const sample='data-component="quick-links"'</script>`;
-	expect(await check.run(state)).toEqual([]);
+	expect(await runPageChecks([check], state, ROOT)).toEqual([]);
 	state.html += `<div data-component='service-notice'>.cw-notice setupNotice</div>`;
-	const failed = await check.run(state);
+	const failed = await runPageChecks([check], state, ROOT);
 	expect(failed[0]).toMatchObject({ level: "fail", owner: "dev" });
 	expect(failed[0]?.evidence).toContain("setupNotice");
 	expect(failed[0]?.evidence).toContain(".cw-notice");
 	expect(failed[0]?.evidence).not.toContain("search-panel");
 	state.html +=
 		"<style>.cw-notice{display:block}</style><script>setupNotice()</script>";
-	expect((await check.run(state))[0]?.level).toBe("pass");
+	expect((await runPageChecks([check], state, ROOT))[0]?.level).toBe("pass");
 });
 
 it("accepts numbered CSS color tokens while still detecting literal component colors", async () => {
@@ -451,7 +451,7 @@ it("accepts numbered CSS color tokens while still detecting literal component co
 	const state = initialPageState();
 	state.html =
 		"<style>:root{--color-chart-1: #0b318f;--color-chart-2:#2e5cb8} .bar{color:var(--color-chart-1)}</style>";
-	expect((await check.run(state))[0]?.level).toBe("pass");
+	expect((await runPageChecks([check], state, ROOT))[0]?.level).toBe("pass");
 	state.html += '<div style="color:#abcdef">literal</div>';
-	expect((await check.run(state))[0]?.level).toBe("warn");
+	expect((await runPageChecks([check], state, ROOT))[0]?.level).toBe("warn");
 });

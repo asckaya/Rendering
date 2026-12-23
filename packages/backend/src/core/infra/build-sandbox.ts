@@ -118,17 +118,10 @@ export async function runSandboxed(command: string, options: RunOptions) {
 	});
 }
 
-export async function buildVite(
-	cwd: string,
-	signal?: AbortSignal,
-	preview?: string,
-) {
-	if (preview && !/^\.preview-[0-9a-f-]+$/u.test(preview))
-		throw new Error("预览目录无效");
-	const command = "node node_modules/vite/bin/vite.js build";
-	await runSandboxed(preview ? `${command} --outDir ${preview}` : command, {
+export async function buildVite(cwd: string, signal: AbortSignal) {
+	await runSandboxed("node node_modules/vite/bin/vite.js build", {
 		cwd,
-		...(signal ? { signal } : {}),
-		timeoutMs: preview ? 120_000 : 300_000,
+		signal,
+		timeoutMs: 300_000,
 	});
 }

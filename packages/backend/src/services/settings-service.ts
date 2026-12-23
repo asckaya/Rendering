@@ -167,17 +167,37 @@ export function createSettingsService(rendering: Rendering) {
 					{
 						id: "grep",
 						title: "搜索内容",
-						description: "在当前任务目录内定位代码和文字",
+						description: "在任务目录和授权资料中定位代码和文字",
 					},
 					{
 						id: "ls",
 						title: "查看目录",
-						description: "列出当前任务目录内的文件",
+						description: "列出任务目录和授权资料中的文件",
+					},
+					{
+						id: "text",
+						title: "文本管道",
+						description: "组合 cat、grep、awk 等命令处理授权文本",
+					},
+					{
+						id: "diagnose",
+						title: "语法诊断",
+						description: "检查 HTML、CSS 和 JavaScript 语法",
+					},
+					{
+						id: "format_html",
+						title: "格式化 HTML",
+						description: "统一 HTML 及内联样式和脚本的排版",
 					},
 					{
 						id: "write",
 						title: "创建文件",
 						description: "生成页面、样式和交付文档",
+					},
+					{
+						id: "append",
+						title: "追加内容",
+						description: "分批向可写文件末尾追加文本",
 					},
 					{
 						id: "edit",

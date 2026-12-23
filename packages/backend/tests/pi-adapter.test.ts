@@ -26,6 +26,7 @@ type SdkEvent = {
 };
 const sdk = vi.hoisted(() => ({
 	create: vi.fn(),
+	applyOverrides: vi.fn(),
 	getModel: vi.fn(),
 	reload: vi.fn(),
 	getExtensions: vi.fn(),
@@ -51,6 +52,7 @@ const sdk = vi.hoisted(() => ({
 		| undefined,
 }));
 vi.mock("@earendil-works/pi-coding-agent", () => ({
+	SettingsManager: { create: () => ({ applyOverrides: sdk.applyOverrides }) },
 	ModelRuntime: { create: sdk.create },
 	SessionManager: { inMemory: (cwd: string) => ({ cwd }) },
 	getAgentDir: () => "/test/agent",
@@ -172,7 +174,7 @@ describe("real session arguments and lifecycle of the pi adapter", () => {
 		expect(sdk.prompt).not.toHaveBeenCalled();
 		expect(sdk.dispose).toHaveBeenCalledOnce();
 	});
-	it.each(["read", "edit"])(
+	it.each(["read", "edit", "text", "diagnose", "format_html"])(
 		"stops consecutive identical observations or failures for %s, retaining the evidence",
 		async (name) => {
 			sdk.prompt.mockImplementation(async () => {

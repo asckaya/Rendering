@@ -48,7 +48,7 @@ describe("workspace guard for direct tools", () => {
 		).toBeTruthy();
 	});
 
-	it("keeps direct writes, edits, searches and listings inside the task workspace", () => {
+	it("allows searching reference roots but restricts writes to the workspace", () => {
 		expect(
 			workspaceGuardViolation(
 				"write",
@@ -80,7 +80,7 @@ describe("workspace guard for direct tools", () => {
 				cwd,
 				options,
 			),
-		).toBeTruthy();
+		).toBeUndefined();
 		expect(
 			workspaceGuardViolation(
 				"find",
@@ -115,7 +115,7 @@ describe("workspace guard for direct tools", () => {
 		symlinkSync(join(outside, "missing"), join(cwd, "src/link"));
 		symlinkSync(outside, join(cwd, "src/other"));
 		linkSync(join(outside, "secret.txt"), join(cwd, "src/shared"));
-		for (const tool of ["write", "edit", "import_asset"]) {
+		for (const tool of ["write", "append", "edit", "import_asset"]) {
 			for (const path of ["dist/index.html", "src/ui/page.tsx"]) {
 				expect(
 					workspaceGuardViolation(tool, { path }, cwd, scoped),

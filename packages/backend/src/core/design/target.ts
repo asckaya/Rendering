@@ -20,7 +20,7 @@ export const TARGETS: readonly Target[] = [
 		id: "static-html",
 		title: "静态 HTML",
 		source: PAGE_ENTRY,
-		writePaths: [PAGE_ENTRY, "dist/assets/"],
+		writePaths: ["dist/"],
 		vite: false,
 		checks: [
 			"token-source",

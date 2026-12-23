@@ -51,8 +51,7 @@ steps:
     role: ux
     dependsOn:
       - brief
-    tools:
-      - read
+    tools: [read, grep, ls, text]
     read:
       - brief.md
     write:
@@ -64,8 +63,7 @@ steps:
     role: ui
     dependsOn:
       - brief
-    tools:
-      - read
+    tools: [read, grep, ls, text]
     read:
       - brief.md
     write:
@@ -75,7 +73,7 @@ steps:
     title: 结构：信息架构与流程
     kind: agent
     role: ux
-    tools: [read, grep, ls, write, edit]
+    tools: [read, grep, ls, text, write, append, edit]
     read:
       - ledger/task.md
       - ledger/plan.md
@@ -88,7 +86,7 @@ steps:
     title: 视觉：细化到规格
     kind: agent
     role: ui
-    tools: [read, grep, ls, write, edit]
+    tools: [read, grep, ls, text, write, append, edit]
     read:
       - design/ux.md
     write:
@@ -114,7 +112,7 @@ steps:
     title: 生成页面代码
     kind: agent
     role: page-designer
-    tools: [read, grep, ls, write, edit, import_asset, browser]
+    tools: [read, grep, ls, text, write, append, edit, import_asset, format_html, diagnose]
     read:
       - ledger/task.md
       - ledger/plan.md
@@ -156,7 +154,7 @@ steps:
     title: 专家复核
     kind: agent
     role: page-checker
-    tools: [read, grep, ls, browser]
+    tools: [read, grep, ls, text, browser]
     read:
       - dist/index.html
       - ledger/task.md

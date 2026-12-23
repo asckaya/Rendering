@@ -118,33 +118,25 @@ function playwrightRuntime(): string {
 
 /** The browser owns disposable output and never uses the task directory as its MCP root. */
 export async function openBrowserPreview(request: AgentRequest) {
-	if (!request.preview || !request.tools?.includes("browser")) return;
+	if (
+		!request.readOnly ||
+		!request.preview ||
+		!request.tools?.includes("browser")
+	)
+		return;
 	const cwd = request.cwd;
 	if (!cwd) throw new Error("页面预览需要任务工作目录");
-	const build = request.preview === "vite";
-	if (build && (request.readOnly || !request.writePaths?.includes("src/")))
-		throw new Error("仅源码实现阶段可构建预览");
-	const directory = build ? `.preview-${crypto.randomUUID()}` : "dist";
+	const directory = request.preview;
 	const scratch = await mkdtemp(join(tmpdir(), "rendering-playwright-"));
 	const server = servePreview(cwd, directory);
 	let reservation: ReturnType<typeof reserveBrowser> | undefined;
-	let pending: Promise<void> | undefined;
 	let ready = false;
 	return {
 		origin: server.url,
 		headers: server.headers,
 		cwd: scratch,
 		url: `${server.url}/index.html`,
-		invalidate() {
-			pending = undefined;
-			ready = false;
-		},
 		async prepare() {
-			if (build) {
-				const { buildVite } = await import("../infra/build-sandbox.ts");
-				pending ??= buildVite(cwd, request.signal, directory);
-				await pending;
-			}
 			if (
 				!statSync(join(cwd, directory, "index.html"), {
 					throwIfNoEntry: false,
@@ -162,8 +154,6 @@ export async function openBrowserPreview(request: AgentRequest) {
 			reservation?.release();
 			await server.close();
 			await rm(scratch, { recursive: true, force: true });
-			if (build)
-				await rm(join(cwd, directory), { recursive: true, force: true });
 		},
 	};
 }

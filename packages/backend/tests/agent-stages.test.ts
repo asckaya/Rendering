@@ -132,20 +132,19 @@ describe("every expert runs on its own", () => {
 				"read",
 				"grep",
 				"ls",
+				"text",
 				"write",
+				"append",
 				"edit",
 				"import_asset",
-				"browser",
+				"diagnose",
 			]);
-			expect(code.preview).toBe("vite");
+			expect(code.preview).toBeUndefined();
+			expect(code.systemPrompt).not.toContain("Playwright");
 			expect(code.writePaths).toEqual(["src/"]);
 			expect(code.mcp).toEqual([]);
 			for (const stage of ["refine", "rework"]) {
-				expect(requests.prepare(stage, source).tools).toEqual([
-					"browser",
-					"read",
-					"edit",
-				]);
+				expect(requests.prepare(stage, source).tools).toEqual(["read", "edit"]);
 			}
 			const check = requests.prepare("refine", {
 				role: requests.reviewer,
@@ -159,6 +158,26 @@ describe("every expert runs on its own", () => {
 				mcp: [],
 				designTools: [],
 			});
+			const html = createRoleRequests({
+				target: "static-html",
+				spec: await loadWorkflowSpec(join(ROOT, "config/workflows"), id),
+				experts: config.experts,
+				skills: await loadSkillRoots(config.skillRoots),
+			});
+			for (const step of ["implement", "rework", "refine"]) {
+				const request = html.prepare(step, {
+					role: html.designer,
+					prompt: "实现",
+					writePaths: ["dist/"],
+				});
+				expect(request.tools).toEqual(
+					expect.arrayContaining(["append", "text", "format_html", "diagnose"]),
+				);
+				expect(request.tools).not.toContain("browser");
+				expect(request.preview).toBeUndefined();
+				expect(request.systemPrompt).toContain("不要循环自检");
+				expect(request.systemPrompt).toContain("修正后直接重试整组");
+			}
 		},
 	);
 
@@ -263,7 +282,7 @@ describe("every expert runs on its own", () => {
 		expect(await readFile(join(workspace, "review/review.md"), "utf8")).toBe(
 			"问题 → 证据 → 建议",
 		);
-		expect(calls[0]?.writePaths).toEqual(["dist/index.html", "dist/assets/"]);
+		expect(calls[0]?.writePaths).toEqual(["dist/"]);
 	});
 
 	it("the router stage stays a plain call with no persona", async () => {

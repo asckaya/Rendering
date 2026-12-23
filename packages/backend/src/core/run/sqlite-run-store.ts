@@ -95,6 +95,13 @@ const artifactRow = z.object({
 	path: z.string(),
 });
 const idRow = z.object({ id: z.string() });
+const leasedRow = z.object({
+	id: z.string(),
+	project: z.string(),
+	user_id: z.string(),
+	status: z.enum(["queued", "running", "paused"]),
+	cancel_requested: z.number(),
+});
 const countRow = z.object({ n: z.number() });
 const projectCountRow = z.object({ project: z.string(), n: z.number() });
 const threadRow = z.object({
@@ -563,6 +570,26 @@ export class SqliteRunStore implements RunStore {
 			| { owner: string | null }
 			| undefined;
 		return row?.owner ?? null;
+	}
+
+	leasedRuns(now: number, userId?: string) {
+		const rows = this.#sql(`
+			SELECT id, project, user_id, status, cancel_requested FROM runs
+			WHERE status IN ('queued', 'running', 'paused')
+				AND owner IS NOT NULL AND lease_until >= ?
+				AND (? IS NULL OR user_id = ?)
+			ORDER BY started_at
+		`).all(now, userId ?? null, userId ?? null);
+		return leasedRow
+			.array()
+			.parse(rows)
+			.map((row) => ({
+				id: row.id,
+				project: row.project,
+				userId: row.user_id,
+				status: row.status,
+				cancelRequested: row.cancel_requested !== 0,
+			}));
 	}
 
 	claim(runId: string, owner: string, leaseMs: number, now: number): boolean {

@@ -5,6 +5,19 @@ test('shows run and per-activity token usage with a keyboard-operable breakdown'
   page,
 }) => {
   const startedAt = Date.now() - 15000;
+  const failedTurn = {
+    type: 'agent:turn',
+    step: 'implement',
+    stopReason: 'error',
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    cacheWrite1h: 0,
+    reasoning: 0,
+    imageOutput: 0,
+    totalTokens: 0,
+  } as const;
   const view: RunView = {
     record: {
       id: 'token-usage',
@@ -19,7 +32,7 @@ test('shows run and per-activity token usage with a keyboard-operable breakdown'
       error: null,
       summary: null,
       usage: {
-        calls: 2,
+        calls: 4,
         input: 120000,
         output: 25000,
         cacheRead: 500000,
@@ -32,6 +45,19 @@ test('shows run and per-activity token usage with a keyboard-operable breakdown'
     },
     events: [
       { type: 'step:start', step: 'implement', title: '生成页面' },
+      failedTurn,
+      { type: 'agent:retry', step: 'implement', retry: 1, maxRetries: 5, delayMs: 2000 },
+      failedTurn,
+      { type: 'agent:compaction', step: 'implement', reason: 'overflow', phase: 'started' },
+      {
+        type: 'agent:compaction',
+        step: 'implement',
+        reason: 'overflow',
+        phase: 'completed',
+        tokensBefore: 220000,
+        estimatedTokensAfter: 35000,
+        willRetry: true,
+      },
       { type: 'agent:thinking', step: 'implement', text: '先梳理首页信息架构' },
       {
         type: 'agent:turn',
@@ -117,21 +143,23 @@ test('shows run and per-activity token usage with a keyboard-operable breakdown'
   await page.evaluate(() => localStorage.setItem('rendering.v1.theme', JSON.stringify('dark')));
   await page.reload();
   await page.getByRole('button', { name: /Token 用量验证/ }).click();
-  await expect(page.getByText('2 次模型调用 · 645,000 Token', { exact: false })).toBeVisible();
+  await expect(page.getByText('4 次模型调用 · 645,000 Token', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: '全部 2 项' }).click();
   await page.getByText('生成页面代码', { exact: true }).click();
   const stepSummary = page
     .locator('summary')
-    .filter({ hasText: 'Token 用量 · 1 次模型调用 · 520,000 Token' });
+    .filter({ hasText: 'Token 用量 · 3 次模型调用 · 520,000 Token' });
   await stepSummary.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('输入 100,000', { exact: true })).toBeVisible();
   await expect(page.getByText('缓存读取 400,000', { exact: true })).toBeVisible();
-  const roundsSummary = page.locator('summary').filter({ hasText: '1 轮详情' }).first();
+  const roundsSummary = page.locator('summary').filter({ hasText: '3 轮详情' }).first();
   await expect(roundsSummary).toBeVisible();
   await expect(page.getByText('先梳理首页信息架构', { exact: true })).not.toBeVisible();
   await roundsSummary.click();
-  const roundSummary = page.locator('summary').filter({ hasText: '第 1 轮' }).first();
+  await expect(page.getByText(/第 1\/5 次重试.*等待 2 秒/)).toBeVisible();
+  await expect(page.getByText(/已压缩.*220,000 → 35,000/)).toBeVisible();
+  const roundSummary = page.locator('summary').filter({ hasText: '第 3 轮' }).first();
   await roundSummary.click();
   await expect(page.getByText('先梳理首页信息架构', { exact: true })).toBeVisible();
   const toolSummary = page.locator('summary').filter({ hasText: 'brief.md' }).first();
@@ -143,13 +171,18 @@ test('shows run and per-activity token usage with a keyboard-operable breakdown'
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.setItem('rendering.v1.theme', JSON.stringify('light')));
   await page.reload();
-  await expect(page.getByText('2 次模型调用 · 645,000 Token', { exact: false })).toBeVisible();
+  await expect(page.getByText('4 次模型调用 · 645,000 Token', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: '全部 2 项' }).click();
   await page.getByText('生成页面代码', { exact: true }).click();
   const mobileSummary = page
     .locator('summary')
-    .filter({ hasText: 'Token 用量 · 1 次模型调用 · 520,000 Token' });
+    .filter({ hasText: 'Token 用量 · 3 次模型调用 · 520,000 Token' });
   await mobileSummary.click();
   await expect(page.getByText('输出 20,000', { exact: true })).toBeVisible();
+  await roundsSummary.click();
+  await roundsSummary.hover();
+  await page.mouse.wheel(0, 220);
+  await page.getByText(/已压缩.*220,000 → 35,000/).click({ trial: true });
+  await expect(page.getByText(/第 1\/5 次重试.*等待 2 秒/)).toBeInViewport();
   await page.screenshot({ path: 'design/qa/token-usage-mobile-light.png' });
 });

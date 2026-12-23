@@ -135,13 +135,13 @@ export function useRendering() {
         }
         const live = await api.active();
         const liveIds = new Set(live.map((run) => run.id));
-        const vanished = [...liveIdsRef.current].some((id) => !liveIds.has(id));
+        const vanished = [...liveIdsRef.current].filter((id) => !liveIds.has(id));
         liveIdsRef.current = liveIds;
         setRuntimeRuns(live);
         setCancellingIds((previous) => previous.filter((id) => liveIds.has(id)));
 
         // History and project manifests move on user actions, not on the poll's clock.
-        if (force || tick === 0 || tick % 6 === 0 || vanished) {
+        if (force || tick === 0 || tick % 6 === 0 || vanished.length) {
           const [next, nextProjects] = await Promise.all([api.runs(historyLimit), api.projects()]);
           setRecords(next);
           setProjects(sortProjects(nextProjects));
@@ -150,7 +150,8 @@ export function useRendering() {
         // The run streamed in this tab is current already. Every other live run is polled
         // incrementally, so a poll costs only the events produced since the previous one.
         const streaming = new Set([...controllers.current.values()].map((entry) => entry.id));
-        const ids = new Set(live.map((run) => run.id).filter((id) => !streaming.has(id)));
+        // A worker can finish and release its lease between polls. Fetch its final events once.
+        const ids = new Set([...liveIds, ...vanished].filter((id) => !streaming.has(id)));
         const current = selected.current;
         if (current && !streaming.has(current) && !viewsRef.current[current]) ids.add(current);
         const after = new Map([...ids].map((id) => [id, cursors.current.get(id)]));

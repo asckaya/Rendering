@@ -41,7 +41,7 @@
 1. 先读 `index.json` 的 `usage` 和所选组件条目；需要精确数值时读 `tokens.json`。
 2. 复制目标 demo 中 `.ui-demo__stage` 内的组件结构；不要复制 `.ui-demo` 外壳或页面头。
 3. 在页面里引入 `ui.css` 和 `ui.js`；组件按 `data-*` 自动初始化，不需要逐个 new。
-4. 单文件交付使用 `import_asset` 将 `ui.css` 和需要的 `ui.js` 分别嵌入页面中的唯一标记。每个文件只内联一次。
+4. 用 `import_asset` 将 `ui.css` 和需要的 `ui.js` 复制到交付目录并相对引用，或嵌入页面中的唯一标记。每个文件只引入一次。
 5. 首页优先复用 `search-panel`、`quick-links`、`service-notice`；目的地/酒店/商城卡优先用 `media-card`。
 6. 内容卡和版式先读 `VISUAL.md`；它规定完成度，不是页面模板。
 7. `anatomy`、`states`、`keyboard`、`rules` 是验收条件；布局可以按任务重排，状态语义不能删。

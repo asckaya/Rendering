@@ -314,6 +314,20 @@
     "toolFailed": "Failed",
     "toolPendingResult": "Waiting for tool result…",
     "roundInProgress": "Round in progress…",
+    "modelRequestFailed": "Model request failed",
+    "modelRetry": "Request failed · retry {{retry}}/{{limit}} scheduled after {{seconds}}s",
+    "compactionReason": {
+      "threshold": "Context threshold reached",
+      "overflow": "Context overflow or truncated reply",
+      "manual": "Manual context compaction"
+    },
+    "compactionState": {
+      "started": "Compacting context",
+      "completed": "Context compacted",
+      "failed": "Compaction failed",
+      "cancelled": "Compaction cancelled"
+    },
+    "compactionEstimate": " (estimated {{before}} → {{after}} tokens)",
     "truncated": "Content truncated"
   },
   "documents": {

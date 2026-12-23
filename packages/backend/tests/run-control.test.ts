@@ -149,7 +149,7 @@ function releaseFirst() {
 }
 
 describe("real task control", () => {
-	it("reports only tasks this service holds and never invents cancellation for old history", async () => {
+	it("does not treat unowned history as an active process", async () => {
 		const { app, store } = await application();
 		store.create({
 			id: "old-running",
@@ -161,6 +161,46 @@ describe("real task control", () => {
 		expect(app.activeRuns()).toEqual([]);
 		expect(app.cancel("old-running")).toBe(false);
 		expect(store.get("old-running")?.status).toBe("running");
+	});
+
+	it("tracks another worker's live lease and cancellation only for the owning user", async () => {
+		const { app, config } = await application();
+		const remote = new SqliteRunStore(openDatabase(config.databasePath));
+		cleanups.push(async () => remote.close());
+		const now = Date.now();
+		for (const id of ["expired", "remote"]) {
+			remote.create({
+				id,
+				project: id,
+				userId: "alice",
+				input: "页面",
+				workflow: "page",
+				startedAt: now,
+			});
+			expect(
+				remote.claim(
+					id,
+					"other-worker",
+					30000,
+					id === "expired" ? now - 31000 : now,
+				),
+			).toBe(true);
+		}
+		expect(app.activeRuns("bob")).toEqual([]);
+		expect(app.activeRuns("alice")).toEqual([
+			{
+				id: "remote",
+				project: "remote",
+				userId: "alice",
+				status: "running",
+				cancelRequested: false,
+			},
+		]);
+		expect(app.cancel("remote", "bob")).toBe(false);
+		expect(app.cancel("remote", "alice")).toBe(true);
+		expect(app.activeRuns("alice")[0]?.cancelRequested).toBe(true);
+		remote.cancel("remote", { endedAt: now + 1, error: "停止" });
+		expect(app.activeRuns()).toEqual([]);
 	});
 
 	it("a run that fails or is cancelled still records how long it took", async () => {

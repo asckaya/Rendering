@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
 	type Tokens,
@@ -55,9 +55,12 @@ export async function composePage(
 				? source
 				: envelope(markup ? source : "", toCssVariables(tokens)),
 		);
-		if (existsSync(join(workspace, "dist/assets"))) state.artifactDir = "dist";
 		await mkdir(join(workspace, "dist"), { recursive: true });
 		await writeFile(path, state.html);
+		const files = await readdir(join(workspace, "dist"));
+		state.artifactDir = files.some((name) => name !== "index.html")
+			? "dist"
+			: undefined;
 	}
 	state.experts.built = PAGE_ENTRY;
 }

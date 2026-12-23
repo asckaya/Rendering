@@ -135,7 +135,7 @@ function RoundDetails({ rounds }: { rounds: readonly ActivityRound[] }) {
       </summary>
       <div className="mt-2 space-y-2">
         {rounds.map((round, roundIndex) => {
-          const turn = round.turn;
+          const { turn, compaction } = round;
           return (
             <details
               key={round.id}
@@ -146,6 +146,32 @@ function RoundDetails({ rounds }: { rounds: readonly ActivityRound[] }) {
                   {t('activity.round', { index: roundIndex + 1 })}
                 </span>
                 {turn?.model ? <span className="font-mono">{turn.model}</span> : null}
+                {turn?.stopReason === 'error' ? (
+                  <span className="text-warning">
+                    {round.retry
+                      ? t('activity.modelRetry', {
+                          retry: round.retry.retry,
+                          limit: round.retry.maxRetries,
+                          seconds: round.retry.delayMs / 1000,
+                        })
+                      : t('activity.modelRequestFailed')}
+                  </span>
+                ) : null}
+                {compaction ? (
+                  <span
+                    className={compaction.phase === 'failed' ? 'text-warning' : 'text-foreground'}
+                  >
+                    {t(`activity.compactionReason.${compaction.reason}`)} ·{' '}
+                    {t(`activity.compactionState.${compaction.phase}`)}
+                    {compaction.phase === 'completed' &&
+                    compaction.estimatedTokensAfter !== undefined
+                      ? t('activity.compactionEstimate', {
+                          before: format(compaction.tokensBefore),
+                          after: format(compaction.estimatedTokensAfter),
+                        })
+                      : null}
+                  </span>
+                ) : null}
                 {turn !== undefined ? (
                   <span>{t('activity.tokenTotal', { tokens: format(turn.totalTokens) })}</span>
                 ) : (

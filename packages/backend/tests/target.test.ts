@@ -3,10 +3,7 @@ import { resolveTarget, TARGETS } from "../src/core/design/target.ts";
 
 describe("delivery targets", () => {
 	it("authorizes only source files for each delivery target", () => {
-		expect(resolveTarget("static-html").writePaths).toEqual([
-			"dist/index.html",
-			"dist/assets/",
-		]);
+		expect(resolveTarget("static-html").writePaths).toEqual(["dist/"]);
 		for (const id of ["react-vite", "vue-vite"]) {
 			const target = resolveTarget(id);
 			expect(target.writePaths).toEqual(["src/"]);

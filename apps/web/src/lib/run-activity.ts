@@ -13,6 +13,8 @@ export interface ActivityRound {
   text: string;
   tools: ActivityTool[];
   turn?: ActivityTurn;
+  retry?: Extract<RenderingEvent, { type: 'agent:retry' }>;
+  compaction?: Extract<RenderingEvent, { type: 'agent:compaction' }>;
 }
 
 interface Activity {
@@ -126,6 +128,12 @@ export function activityFromEvents(events: readonly RenderingEvent[]) {
         if (event.thinking !== undefined) round.thinking = event.thinking;
         if (event.text !== undefined) round.text = event.text;
         activity.usage = addRunUsage(activity.usage, event);
+      } else if (event.type === 'agent:retry') {
+        const round = activeRound.get(activity);
+        if (round?.turn?.stopReason === 'error') round.retry = event;
+      } else if (event.type === 'agent:compaction') {
+        const round = activeRound.get(activity);
+        if (round) round.compaction = event;
       } else if (event.type === 'agent:tool') {
         const { type: _type, step: _step, attempt: _attempt, ...tool } = event;
         const round = activeRound.get(activity);

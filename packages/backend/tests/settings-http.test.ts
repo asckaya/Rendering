@@ -119,11 +119,15 @@ describe("client configuration", () => {
 	it("lists only the local tools available to page experts", async () => {
 		const { catalog } = await snapshot();
 		expect(catalog.tools.map(({ id }) => id).sort()).toEqual([
+			"append",
+			"diagnose",
 			"edit",
+			"format_html",
 			"grep",
 			"import_asset",
 			"ls",
 			"read",
+			"text",
 			"write",
 		]);
 	});

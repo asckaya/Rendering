@@ -91,6 +91,18 @@ describe('agent:turn token usage', () => {
     ...usage,
   });
 
+  it('attaches a retry to the failed call without counting scheduling as another call', () => {
+    const [activity] = activityFromEvents([
+      { type: 'step:start', step: 'implement', title: '实现' },
+      turn('implement', { stopReason: 'error' }),
+      { type: 'agent:retry', step: 'implement', retry: 1, maxRetries: 5, delayMs: 2000 },
+      turn('implement', { input: 4, output: 2, totalTokens: 6, stopReason: 'stop' }),
+    ]);
+    expect(activity?.rounds[0]?.retry).toMatchObject({ retry: 1, delayMs: 2000 });
+    expect(activity?.rounds[1]?.retry).toBeUndefined();
+    expect(activity?.usage.calls).toBe(2);
+  });
+
   it('aggregates usage and calls per activity', () => {
     const events: RenderingEvent[] = [
       { type: 'step:start', step: 'implement', title: 'Implement' },

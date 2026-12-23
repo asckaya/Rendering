@@ -10,7 +10,7 @@
     "css": "ui.css",
     "js": "ui.js",
     "tokens": "tokens.json",
-    "note": "原生 HTML/CSS/JS。按需使用 import_asset 将共享样式与交互嵌入对应标签，保留组件的 data-* 钩子。"
+    "note": "原生 HTML/CSS/JS。使用 import_asset 复制或嵌入所需的共享样式与交互，保留组件的 data-* 钩子。"
   },
   "components": [
     {
@@ -373,7 +373,7 @@
   "usage": {
     "entry": "只查所选组件的契约和 demo，其他组件不加入页面。",
     "markup": "复制 demo 中 .ui-demo__stage 内的组件结构；不要复制 .ui-demo 外壳或 header。",
-    "behavior": "同一份共享样式和脚本各内联一次；仅静态组件无需脚本。",
+    "behavior": "共享样式和脚本各引入一次，可内联或引用本地文件。纯静态组件无需脚本。",
     "contract": "anatomy / states / keyboard / rules 是验收条件；布局可以重排，状态语义不能删。",
     "reuse": "有匹配组件或 composition 时必须复用其 markup 与行为，不得另写一套同名交互；首页搜索使用 search-panel，快捷入口使用 quick-links，服务提示使用 service-notice，目的地/酒店/商城内容卡使用 media-card。",
     "visual": "内容卡与版式先读 VISUAL.md；它规定完成度，不是页面模板。"

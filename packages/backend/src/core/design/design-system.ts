@@ -155,7 +155,7 @@ export function designSystemContext(
 	];
 	const prompt = [
 		`# 设计系统：${system.name}`,
-		`资料根目录：${system.dir}。以下资料路径相对此目录，按需用绝对路径 read。品牌默认值见 tokens.json，页面取值以本轮有效令牌为准。`,
+		`资料根目录：${system.dir}（可用 design-systems/${system.id}）。以下路径相对此目录，仅可检索和读取本阶段授权的资料。品牌默认值见 tokens.json，页面取值以本轮有效令牌为准。`,
 		system.doc,
 		...system.references.map((ref) => `## ${ref.path}\n${ref.content}`),
 		...catalog.map((entry) => `- ${entry.path} — ${entry.summary}`),

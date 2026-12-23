@@ -1,6 +1,14 @@
 import type { DesignSystem } from "../../core/design/design-system.ts";
-import { componentEvidence } from "../../core/design/html-components.ts";
-import { type Check, check, type Finding } from "../../core/run/checks.ts";
+import {
+	componentEvidence,
+	pageCode,
+} from "../../core/design/html-components.ts";
+import {
+	type Check,
+	check,
+	type Finding,
+	runChecks,
+} from "../../core/run/checks.ts";
 import type { PageState } from "./state.ts";
 
 /**
@@ -18,11 +26,26 @@ export interface CheckOwners {
 	readonly ui?: string;
 }
 
+type CheckInput = PageState & { code: () => ReturnType<typeof pageCode> };
+export type PageCheck = Check<CheckInput>;
+
+export async function runPageChecks(
+	checks: readonly PageCheck[],
+	state: PageState,
+	workspace: string,
+) {
+	let code: ReturnType<typeof pageCode> | undefined;
+	return runChecks(checks, {
+		...state,
+		code: () => (code ??= pageCode(state.html, workspace)),
+	});
+}
+
 export function pageChecks(
 	owners: CheckOwners,
 	fileBased = false,
 	designSystemOf?: () => Promise<DesignSystem | undefined>,
-): readonly Check<PageState>[] {
+): readonly PageCheck[] {
 	const designerRole = owners.designer;
 	const brandRole = owners.ui ?? designerRole;
 	const requiredExperts = [owners.ux, owners.ui, owners.designer].filter(
@@ -32,13 +55,16 @@ export function pageChecks(
 		...(designSystemOf === undefined
 			? []
 			: [
-					check<PageState>(
+					check<CheckInput>(
 						"component-library",
 						"设计系统组件依赖",
-						async ({ html }) => {
+						async ({ code }) => {
 							const library = (await designSystemOf())?.components;
 							if (!library) return [];
-							const { count, missing } = componentEvidence(library, html);
+							const { count, missing } = componentEvidence(
+								library,
+								await code(),
+							);
 							if (!count) return [];
 							return missing.length
 								? [
@@ -60,32 +86,39 @@ export function pageChecks(
 						},
 					),
 				]),
-		check<PageState>("token-source", "颜色来自 token", ({ html }) => {
-			const stripped = html.replace(
-				/--color-[a-z0-9-]+\s*:\s*#[0-9a-f]{3,8}\s*(?:;|(?=\}))/giu,
-				"",
-			);
-			const hardcoded = stripped.match(/#[0-9a-f]{6}\b/giu);
+		check<CheckInput>(
+			"token-source",
+			"颜色来自 token",
+			async ({ html, code }) => {
+				const linked = fileBased ? [] : (await code()).linked;
+				const stripped = [html, ...linked]
+					.join("\n")
+					.replace(
+						/--color-[a-z0-9-]+\s*:\s*#[0-9a-f]{3,8}\s*(?:;|(?=\}))/giu,
+						"",
+					);
+				const hardcoded = stripped.match(/#[0-9a-f]{6}\b/giu);
 
-			return hardcoded && hardcoded.length > 0
-				? [
-						{
-							check: "颜色来自 token",
-							level: "warn",
-							owner: brandRole,
-							message: `发现 ${hardcoded.length} 处硬编码色值`,
-							evidence: hardcoded.slice(0, 3).join(", "),
-						},
-					]
-				: [
-						{
-							check: "颜色来自 token",
-							level: "pass",
-							message: "未发现硬编码色值",
-							evidence: "仅使用 --color-* 变量",
-						},
-					];
-		}),
+				return hardcoded && hardcoded.length > 0
+					? [
+							{
+								check: "颜色来自 token",
+								level: "warn",
+								owner: brandRole,
+								message: `发现 ${hardcoded.length} 处硬编码色值`,
+								evidence: hardcoded.slice(0, 3).join(", "),
+							},
+						]
+					: [
+							{
+								check: "颜色来自 token",
+								level: "pass",
+								message: "未发现硬编码色值",
+								evidence: "仅使用 --color-* 变量",
+							},
+						];
+			},
+		),
 
 		check<PageState>("structure", "文档结构可渲染", ({ html }) => {
 			// Only what a browser needs to parse a document is required here. Whether the semantics
@@ -126,24 +159,39 @@ export function pageChecks(
 					],
 		),
 
-		check<PageState>("workspace-build", "工作目录有构建产物", ({ experts }) =>
-			experts.built === undefined
-				? [
-						{
-							check: "工作目录有构建产物",
-							level: "fail",
-							owner: designerRole,
-							message: "缺少交付目标指定的产物",
-							evidence: "期望专家在交付目标约定的位置产出完整文档",
-						},
-					]
-				: [
-						{
-							check: "工作目录有构建产物",
-							level: "pass",
-							message: `采用工作目录产物 ${experts.built}`,
-						},
-					],
+		check<CheckInput>(
+			"workspace-build",
+			"工作目录有构建产物",
+			async ({ experts, code }) => {
+				const missing = fileBased ? [] : (await code()).missing;
+				return missing.length
+					? [
+							{
+								check: "工作目录有构建产物",
+								level: "fail",
+								owner: designerRole,
+								message: "页面引用的样式或脚本无法在交付目录中加载",
+								evidence: missing.slice(0, 5).join("、"),
+							},
+						]
+					: experts.built === undefined
+						? [
+								{
+									check: "工作目录有构建产物",
+									level: "fail",
+									owner: designerRole,
+									message: "缺少交付目标指定的产物",
+									evidence: "期望专家在交付目标约定的位置产出完整文档",
+								},
+							]
+						: [
+								{
+									check: "工作目录有构建产物",
+									level: "pass",
+									message: `采用工作目录产物 ${experts.built}`,
+								},
+							];
+			},
 		),
 
 		// Structure and viewport can both pass on an empty shell. What a reader sees is the point,

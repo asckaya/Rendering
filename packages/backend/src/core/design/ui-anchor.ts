@@ -1,5 +1,5 @@
 import type { DefaultTreeAdapterMap } from "parse5";
-import { parse, serialize } from "parse5";
+import { parse } from "parse5";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
@@ -82,24 +82,33 @@ function unique(base: string, used: Set<string>): string {
 	return id;
 }
 
-function walk(node: Node, used: Set<string>): void {
+function walk(
+	node: Node,
+	used: Set<string>,
+	insertions: Map<number, string>,
+): void {
 	if ("tagName" in node) {
 		const attrs = attributes(node);
 		const existing = attrs.get("data-ui-id");
+		const start = node.sourceCodeLocation?.startTag;
 		if (existing !== undefined) {
 			if (existing.length > 0) used.add(existing);
-		} else if (ANCHOR_TAGS.has(node.tagName)) {
+		} else if (start && ANCHOR_TAGS.has(node.tagName)) {
 			const id = unique(candidate(node, node.tagName), used);
-			node.attrs.push({ name: "data-ui-id", value: id });
+			insertions.set(
+				start.startOffset + 1 + node.tagName.length,
+				` data-ui-id="${id}"`,
+			);
 		}
 
 		if (node.nodeName === "template" && "content" in node) {
-			for (const child of node.content.childNodes) walk(child, used);
+			for (const child of node.content.childNodes)
+				walk(child, used, insertions);
 		}
 	}
 
 	if ("childNodes" in node) {
-		for (const child of node.childNodes) walk(child, used);
+		for (const child of node.childNodes) walk(child, used, insertions);
 	}
 }
 
@@ -112,8 +121,14 @@ function walk(node: Node, used: Set<string>): void {
  */
 export function annotateHtmlAnchors(html: string): string {
 	if (html.trim().length === 0) return html;
-	const document = parse(html);
-	const used = new Set<string>();
-	walk(document, used);
-	return serialize(document);
+	// Serializing the tree would rewrite whitespace, entities and quotes in the formatted source.
+	const insertions = new Map<number, string>();
+	walk(parse(html, { sourceCodeLocationInfo: true }), new Set(), insertions);
+	let cursor = 0;
+	let output = "";
+	for (const [at, attribute] of [...insertions].sort(([a], [b]) => a - b)) {
+		output += html.slice(cursor, at) + attribute;
+		cursor = at;
+	}
+	return output + html.slice(cursor);
 }

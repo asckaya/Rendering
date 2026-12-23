@@ -5,6 +5,7 @@
  * swapping the harness today or tomorrow leaves orchestration untouched.
  */
 
+import type { ContextCompaction, ModelRetry } from "../run/event-bus.ts";
 import type { Ask } from "../run/questions.ts";
 import type { TokenUsage } from "../run/usage.ts";
 
@@ -23,7 +24,7 @@ export interface AgentRequest {
 	/** No workspace writes, shell or external MCP servers. */
 	readonly readOnly?: boolean;
 	/** The host selects the only page that browser tools may open. */
-	readonly preview?: "dist" | "vite";
+	readonly preview?: "dist";
 	readonly prompt: string;
 	/** PNG screenshots from the current browser verification. */
 	readonly imagePaths?: readonly string[];
@@ -31,8 +32,10 @@ export interface AgentRequest {
 	readonly skills?: readonly AgentSkill[];
 	/** Workspace for this call. */
 	readonly cwd?: string;
-	/** Reference directories outside the workspace that read-only tools may inspect. */
+	/** Exact files or directory trees granted to this stage. */
 	readonly readRoots?: readonly string[];
+	/** Browse the selected package through its granted entries only. */
+	readonly designRoot?: string;
 	/** Workspace-relative outputs. A trailing slash grants a directory tree. */
 	readonly writePaths?: readonly string[];
 	/** Model alias or provider/modelId; empty means the runtime default. */
@@ -48,11 +51,13 @@ export interface AgentRequest {
 	/** User-supplied design service URL, never a model-fillable tool argument. */
 	readonly designToolBaseUrls?: Readonly<Record<string, string>>;
 	readonly signal?: AbortSignal;
-	/** Overrides the thinking level for this call; generation tasks should use off so reasoning does not eat the output budget. */
+	/** Overrides the thinking level for this call. */
 	readonly thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high";
 }
 
 export type AgentEvent =
+	| ({ readonly type: "retry" } & ModelRetry)
+	| ({ readonly type: "compaction" } & ContextCompaction)
 	| { readonly type: "images"; readonly attached: boolean }
 	| { readonly type: "delta"; readonly text: string }
 	/** Streaming reasoning text, emitted while the model is still thinking. */

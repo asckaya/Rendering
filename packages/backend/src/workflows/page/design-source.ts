@@ -73,9 +73,8 @@ export function deliveryRules(
 		return [
 			"",
 			"交付要求：",
-			"1. 直接写 dist/index.html，必须是完整文档（<!DOCTYPE html> + <html> + <head> + <body>）。",
-			"   文件较长时分段写：先写骨架，再用 edit 补样式与内容，不要试图一次写完。",
-			"2. 用 <style> 内联 CSS，不要外链资源，离线可打开。",
+			"入口 dist/index.html 必须是完整文档（<!DOCTYPE html> + <html> + <head> + <body>）。",
+			STATIC_LAYOUT,
 			...base,
 		];
 	}
@@ -86,6 +85,9 @@ export function deliveryRules(
 		...base,
 	];
 }
+
+export const STATIC_LAYOUT =
+	"自行决定在 dist/ 内使用单文件或多个文件，按需组合内联内容和相对路径引用的本地资源，保持离线可用。";
 
 export function pointerPrompt(options: {
 	readonly role: string;

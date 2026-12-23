@@ -110,7 +110,7 @@ export interface Rendering {
 		parentRunId: string,
 		input: { text: string; files: readonly Artifact[] },
 	): RunHandle;
-	/** Tasks actually held by this service; a historical "running" does not imply a live handle. */
+	/** Local handles and live leases on other workers. A historical status alone is insufficient. */
 	activeRuns(userId?: string): readonly ActiveRun[];
 	resume(runId: string, userId?: string): Promise<RunHandle>;
 	/** Remove node caps and the total deadline from a paused task without starting a model call. */
@@ -1011,15 +1011,27 @@ export async function createRendering(input: {
 		themes: THEMES,
 
 		activeRuns(userId) {
-			return [...active.values()]
-				.filter((run) => userId === undefined || run.userId === userId)
-				.map(({ id, project, userId: owner, status, controller }) => ({
+			const leased = closing ? [] : store.leasedRuns(Date.now(), userId);
+			const live = new Map(leased.map((run) => [run.id, run]));
+			// A locally queued task is controllable even before it can claim the project.
+			for (const {
+				id,
+				project,
+				userId: owner,
+				status,
+				controller,
+			} of active.values()) {
+				if (userId !== undefined && owner !== userId) continue;
+				live.set(id, {
 					id,
 					project,
 					userId: owner,
 					status,
-					cancelRequested: controller.signal.aborted,
-				}));
+					cancelRequested:
+						controller.signal.aborted || live.get(id)?.cancelRequested === true,
+				});
+			}
+			return [...live.values()];
 		},
 
 		cancel(runId, userId) {

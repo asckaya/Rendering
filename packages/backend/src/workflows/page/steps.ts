@@ -37,8 +37,7 @@ import {
 	routeDemand,
 } from "../../core/routing/demand-routing.ts";
 import { deliverHandoff } from "../../core/routing/handoff.ts";
-import type { Check, Finding } from "../../core/run/checks.ts";
-import { runChecks } from "../../core/run/checks.ts";
+import type { Finding } from "../../core/run/checks.ts";
 import {
 	converge,
 	critiqueFindings,
@@ -73,6 +72,7 @@ import {
 } from "../../core/skills/matching-policy.ts";
 import { consume } from "./agent.ts";
 import { buildArtifacts, renderConflicts } from "./artifacts.ts";
+import { type PageCheck, runPageChecks } from "./checks.ts";
 import { buildPage, composePage } from "./compose.ts";
 import { isUsableDocument } from "./design-document.ts";
 import {
@@ -97,7 +97,7 @@ export interface PageStepDeps {
 	readonly theme: ThemeDefinition;
 
 	readonly devices: readonly DeviceProfile[];
-	readonly checks: readonly Check<PageState>[];
+	readonly checks: readonly PageCheck[];
 	readonly designSystemOf: () => Promise<DesignSystem | undefined>;
 	readonly templateOf: (input: string) => Promise<DesignTemplate | undefined>;
 }
@@ -772,7 +772,7 @@ export function createPageSteps(deps: PageStepDeps) {
 								`${where}（文件 ${item.file}）。`,
 								`修改意见：${item.comment}`,
 								"保留其余内容、布局、交互与所有 data-ui-id；不要把整页重做。",
-								`完整的新交付写到 ${produced}，不要只回说明。`,
+								`修改相关文件并保持交付入口 ${produced} 可用。`,
 							].join("\n"),
 							writePaths: target.writePaths,
 						},
@@ -814,7 +814,7 @@ export function createPageSteps(deps: PageStepDeps) {
 				? state.html
 				: await readSourceAnchors(workspace, target);
 			state.findings = [
-				...(await runChecks(checks, state)),
+				...(await runPageChecks(checks, state, workspace)),
 
 				...anchorChecks(anchorSource),
 			];

@@ -1,5 +1,6 @@
 import type { RenderingEvent } from "./event-bus.ts";
 import type { Answers, QuestionForm } from "./questions.ts";
+import type { ActiveRun } from "./run-views.ts";
 import type { RunUsage } from "./usage.ts";
 
 export type RunStatus =
@@ -149,6 +150,7 @@ export interface RunStore {
 	 */
 	/** The worker that currently holds the lease, if any. */
 	owner(runId: string): string | null;
+	leasedRuns(now: number, userId?: string): readonly ActiveRun[];
 	claim(runId: string, owner: string, leaseMs: number, now: number): boolean;
 	/** Renew the lease and report a cancellation requested by another process. */
 	heartbeat(

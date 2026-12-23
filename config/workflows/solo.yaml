@@ -52,7 +52,7 @@ steps:
       - wireframe-spec
       - visual-design-foundations
       - layout-grid
-    tools: [read, grep, ls, write, edit, import_asset, browser]
+    tools: [read, grep, ls, text, write, append, edit, import_asset, format_html, diagnose]
     read: [ledger/task.md, ledger/plan.md]
     write: [dist, src]
     instructions:
@@ -86,7 +86,7 @@ steps:
     title: 专家复核
     kind: agent
     role: page-checker
-    tools: [read, grep, ls, browser]
+    tools: [read, grep, ls, text, browser]
     read:
       - dist/index.html
       - ledger/task.md

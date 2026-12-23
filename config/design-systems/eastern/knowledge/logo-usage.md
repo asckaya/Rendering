@@ -12,15 +12,11 @@
 
 ## 复制进交付目录
 
-将原 PNG 复制到本轮交付目录（如 dist/assets/ceair-logo.png），HTML 引用 ./assets/ceair-logo.png。禁止引用仓库源目录或 /home 下的绝对路径。导出 ZIP 后核对文件存在。
+用 `import_asset` 将原 PNG 复制到本轮交付目录（如 `dist/assets/ceair-logo.png`），HTML 引用 `./assets/ceair-logo.png`。禁止引用仓库源目录或服务器绝对路径。
 
 ## 单文件 HTML
 
-读取原 PNG 并转换 base64，写入 img 的 src=data:image/png;base64,...。alt 写“中国东方航空”。比例按原图，避免给图片使用滤镜、蒙版、着色、变形或渐变。
-
-以下命令从仓库根目录执行。生成的字符串应完整写入 HTML，禁止截短。
-
-    node --input-type=module -e 'import { readFileSync } from "node:fs"; process.stdout.write("data:image/png;base64," + readFileSync("config/design-systems/eastern/assets/lockup-bilingual-horizontal.png").toString("base64"));'
+在 `img` 的 `src` 中写入唯一占位符，如 `__CEAIR_LOGO__`。用 `import_asset` 指定 `source` 为 `design-systems/eastern/assets/lockup-bilingual-horizontal.png`、`path` 为目标 HTML、`marker` 为该占位符，工具会嵌入完整 data URI。alt 写“中国东方航空”。比例按原图，避免给图片使用滤镜、蒙版、着色、变形或渐变。
 
 ## 小尺寸与深色界面
 

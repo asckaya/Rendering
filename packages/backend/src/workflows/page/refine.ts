@@ -4,17 +4,13 @@ import { join } from "node:path";
 import type { AgentRequest } from "../../core/agents/agent-runtime.ts";
 import type { Tokens } from "../../core/design/design-tokens.ts";
 import type { Target } from "../../core/design/target.ts";
-import {
-	type Check,
-	type Finding,
-	mergeFindings,
-	runChecks,
-} from "../../core/run/checks.ts";
+import { type Finding, mergeFindings } from "../../core/run/checks.ts";
 import { appendNote, isStuck, updateTask } from "../../core/run/ledger.ts";
 import { buildReport } from "../../core/run/report.ts";
 import type { StepContext } from "../../core/run/workflow-step.ts";
 import { FILES, writeFindings } from "../../core/run/workspace-files.ts";
 import { consume } from "./agent.ts";
+import { type PageCheck, runPageChecks } from "./checks.ts";
 import { buildPage, composePage } from "./compose.ts";
 import { isUsableDocument } from "./design-document.ts";
 import { pointerPrompt } from "./design-source.ts";
@@ -37,7 +33,7 @@ import type { PageState } from "./state.ts";
 export async function refine(
 	ctx: StepContext<PageState>,
 	options: PageWorkflowOptions,
-	checks: readonly Check<PageState>[],
+	checks: readonly PageCheck[],
 	tokens: Tokens,
 	target: Target,
 	agents: RoleRequests,
@@ -82,7 +78,7 @@ export async function refine(
 		// came from an agent (review, critique) are kept — nobody re-asked that expert after the
 		// repair, so dropping them would report "fixed" without evidence.
 		const fresh = [
-			...(await runChecks(checks, ctx.state)),
+			...(await runPageChecks(checks, ctx.state, ctx.workspace)),
 			...(interrupted ? [interrupted] : []),
 		];
 		ctx.state.findings = mergeFindings(
@@ -104,7 +100,7 @@ export async function refine(
 
 async function refineRounds(
 	ctx: StepContext<PageState>,
-	checks: readonly Check<PageState>[],
+	checks: readonly PageCheck[],
 	tokens: Tokens,
 	target: Target,
 	maxRounds: number,
@@ -200,10 +196,10 @@ async function refineRounds(
 					read: [FILES.brief, FILES.findings, FILES.design].filter((file) =>
 						existsSync(join(ctx.workspace, file)),
 					),
-					write: [designFile ?? target.source],
+					write: designFile ? [designFile] : target.writePaths,
 					extra: [
 						`你只负责修这些问题：${findings.map((finding) => finding.message).join("；")}`,
-						"用 write 或 edit 落盘后验证。",
+						"保存修改后交接，由平台统一复测。",
 					],
 				}),
 				writePaths: designFile ? [designFile] : target.writePaths,
@@ -251,7 +247,7 @@ async function refineRounds(
 							"design/ux.md",
 							"design/ui.md",
 						].filter((file) => existsSync(join(ctx.workspace, file))),
-						write: [target.source],
+						write: target.writePaths,
 						extra: [
 							"按已修订的设计文档，落实本轮列出的具体问题；保留未受影响模块、数据和交互。不要重做整页。",
 							`同时处理实现负责的问题：${(byOwner.get(agents.designer) ?? []).map((finding) => finding.message).join("；") || "无额外实现问题"}`,
@@ -289,7 +285,10 @@ async function refineRounds(
 		);
 		const browserFindings = await runBrowser(ctx.state, ctx.workspace);
 
-		const fresh = [...(await runChecks(checks, ctx.state)), ...browserFindings];
+		const fresh = [
+			...(await runPageChecks(checks, ctx.state, ctx.workspace)),
+			...browserFindings,
+		];
 		ctx.state.findings = mergeFindings(
 			ctx.state.findings,
 			fresh,

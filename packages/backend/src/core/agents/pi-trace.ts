@@ -104,12 +104,20 @@ export function describeToolTarget(input: unknown): string | undefined {
 	const target =
 		details?.path ??
 		details?.file ??
+		(Array.isArray(details?.paths)
+			? details.paths.filter((path) => typeof path === "string").join(", ")
+			: undefined) ??
 		details?.command ??
 		details?.url ??
 		undefined;
 
 	if (typeof target !== "string" || target.length === 0) return undefined;
 	const line = target.split("\n")[0]?.trim() ?? "";
+	if (
+		line.length > 160 &&
+		(details?.path === target || details?.file === target)
+	)
+		return `…${line.slice(-159)}`;
 	return (details?.command === target ? commandHead(line) : line).slice(0, 160);
 }
 

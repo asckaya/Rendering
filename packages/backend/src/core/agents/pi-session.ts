@@ -5,6 +5,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { createDesignTools } from "../design/tools/pi-design-tools.ts";
 import type { AgentRequest } from "./agent-runtime.ts";
+import { appendTool } from "./append.ts";
 import { createAskTool } from "./ask-tool.ts";
 import {
 	type BrowserPreview,
@@ -12,9 +13,13 @@ import {
 	browserTools,
 	playwrightMcpServer,
 } from "./browser-mcp.ts";
+import { diagnoseTool } from "./diagnose.ts";
+import { registerEdit } from "./edit.ts";
+import { formatHtmlTool } from "./format-html.ts";
 import { importAssetTool } from "./import-asset.ts";
 import { selectMcpServers } from "./mcp-servers.ts";
 import { type ModelConfig, resolveModel } from "./model-registry.ts";
+import { registerDesignReads, textTool } from "./text-tools.ts";
 import { workspaceGuard } from "./workspace-guard.ts";
 
 export const READ_TOOLS: ReadonlySet<string> = new Set([
@@ -22,6 +27,8 @@ export const READ_TOOLS: ReadonlySet<string> = new Set([
 	"grep",
 	"ls",
 	"find",
+	"text",
+	"diagnose",
 ]);
 export interface PiRuntimeOptions {
 	/** Working directory, which decides project-level resource discovery. Defaults to process.cwd(). */
@@ -53,7 +60,13 @@ export function createSessionFactory(options: PiRuntimeOptions) {
 		const tools = requestedTools.filter((name) => {
 			if (READ_TOOLS.has(name)) return true;
 			if (request.readOnly) return false;
-			return ["write", "edit", "import_asset"].includes(name);
+			return [
+				"write",
+				"append",
+				"edit",
+				"format_html",
+				"import_asset",
+			].includes(name);
 		});
 		const mcp = browser
 			? {
@@ -65,6 +78,10 @@ export function createSessionFactory(options: PiRuntimeOptions) {
 				? undefined
 				: await selectMcpServers(agentDir, request.mcp);
 		const customTools = [
+			...(tools.includes("text") ? [textTool(cwd, request)] : []),
+			...(tools.includes("append") ? [appendTool(cwd, request)] : []),
+			...(tools.includes("format_html") ? [formatHtmlTool(cwd, request)] : []),
+			...(tools.includes("diagnose") ? [diagnoseTool(cwd)] : []),
 			...createDesignTools({
 				ids: request.readOnly ? [] : (request.designTools ?? []),
 				agentDir,
@@ -101,12 +118,20 @@ export function createSessionFactory(options: PiRuntimeOptions) {
 			createAgentSession,
 			createMcpExtension,
 			DefaultResourceLoader,
+			SettingsManager,
 			SessionManager,
 		} = sdk;
+		const settingsManager = SettingsManager.create(cwd, agentDir);
 		const resourceLoader = new DefaultResourceLoader({
 			cwd,
 			agentDir,
+			settingsManager,
 			extensionFactories: [
+				async (pi) => {
+					if (tools.includes("edit")) await registerEdit(pi, cwd);
+					if (request.designRoot)
+						await registerDesignReads(pi, cwd, request, tools);
+				},
 				workspaceGuard(cwd, {
 					...request,
 					...(browser ? { browser } : {}),
@@ -154,6 +179,16 @@ export function createSessionFactory(options: PiRuntimeOptions) {
 			...(mcp === undefined ? { disabledBuiltinExtensions: ["mcp"] } : {}),
 		});
 		await resourceLoader.reload();
+		// reload() replaces settings. Apply the turn-level retry budget after it so writes are never replayed.
+		settingsManager.applyOverrides({
+			retry: {
+				enabled: true,
+				maxRetries: 5,
+				baseDelayMs: 2000,
+				maxAgentDelayMs: 30_000,
+				provider: { maxRetries: 0 },
+			},
+		});
 		const failures = resourceLoader.getExtensions().errors;
 		if (failures.length)
 			throw new Error(
@@ -172,6 +207,7 @@ export function createSessionFactory(options: PiRuntimeOptions) {
 		const thinkingLevel = request.thinkingLevel ?? options.thinkingLevel;
 		const { session } = await createAgentSession({
 			sessionManager: SessionManager.inMemory(cwd),
+			settingsManager,
 			cwd,
 			resourceLoader,
 			modelRuntime: models,

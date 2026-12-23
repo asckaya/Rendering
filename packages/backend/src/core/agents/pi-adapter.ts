@@ -54,6 +54,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 
 			const observations = new Set([
 				...READ_TOOLS,
+				"format_html",
 				"mcp__playwright__browser_snapshot",
 				"mcp__playwright__browser_console_messages",
 				"mcp__playwright__browser_network_requests",
@@ -64,6 +65,45 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 			// The provider's stop verdict decides whether a turn produced anything at all.
 			let stopped: string | undefined;
 			const unsubscribe = session.subscribe((event) => {
+				if (event.type === "compaction_start") {
+					stream.push({
+						type: "compaction",
+						reason: event.reason,
+						phase: "started",
+					});
+					return;
+				}
+				if (event.type === "compaction_end") {
+					const { reason, result } = event;
+					if (!result) {
+						stream.push({
+							type: "compaction",
+							reason,
+							phase: event.aborted ? "cancelled" : "failed",
+						});
+						return;
+					}
+					stream.push({
+						type: "compaction",
+						reason,
+						phase: "completed",
+						willRetry: event.willRetry,
+						tokensBefore: result.tokensBefore,
+						...(result.estimatedTokensAfter === undefined
+							? {}
+							: { estimatedTokensAfter: result.estimatedTokensAfter }),
+					});
+					return;
+				}
+				if (event.type === "auto_retry_start") {
+					stream.push({
+						type: "retry",
+						retry: event.attempt,
+						maxRetries: event.maxAttempts,
+						delayMs: event.delayMs,
+					});
+					return;
+				}
 				if (
 					event.type === "message_end" &&
 					event.message.role === "assistant"
@@ -209,7 +249,7 @@ export function createPiRuntime(options: PiRuntimeOptions = {}): AgentRuntime {
 						request.prompt +
 						evidence +
 						(browser
-							? `\n仅用 browser_navigate 打开 ${browser.url}。修改源码后重新打开，按问题检查交互、控制台或截图。无需保存文件。`
+							? `\n仅用 browser_navigate 打开 ${browser.url}，按需复核交互、控制台或截图。无需保存文件。`
 							: "");
 					if (images.length) await session.prompt(input, { images });
 					else await session.prompt(input);

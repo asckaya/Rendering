@@ -60,7 +60,7 @@ bun run setup:browser        # bunx puppeteer browsers install chrome-headless-s
 
 自动检查复用进程内的一个浏览器。`puppeteer-core` 通过 `--remote-debugging-pipe` 连接，每次检查新建独立的 browser context（cookie、存储、缓存不跨检查），空闲 5 分钟后退出。折叠屏、横竖屏、截图与 axe 检查共用同一套 CDP 代码。
 
-专家通过 Playwright MCP 调试页面。部署需要 Node 和上述浏览器，框架工程还需要 pnpm 和命令沙箱依赖。编译脚本将 Playwright CLI 及其运行库放入 `dist/playwright/`。每次专家调用使用独立的临时目录、预览端口、请求校验值和内存浏览器上下文。浏览器只访问对应的本地页面，页面使用离线 CSP。预览进程在首次打开时占用本 worker 的浏览器额度，和自动检查共用队列，会话结束后释放。多进程的总并发上限为 worker 数乘以各自的额度。
+只读复核专家可通过 Playwright MCP 检查构建产物。部署需要 Node 和上述浏览器，框架工程还需要 pnpm 和命令沙箱依赖。编译脚本将 Playwright CLI 及其运行库放入 `dist/playwright/`。每次复核会话使用独立的临时目录、预览端口、请求校验值和内存浏览器上下文。浏览器只访问对应的本地页面，页面使用离线 CSP。预览进程在首次打开时占用本 worker 的浏览器额度，和自动检查共用队列，会话结束后释放。多进程的总并发上限为 worker 数乘以各自的额度。
 
 ## 环境变量
 
