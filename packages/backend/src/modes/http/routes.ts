@@ -9,6 +9,10 @@ import { ExpertProfileError } from "../../core/config/expert-profile.ts";
 import { taskOptionsSchema } from "../../core/config/task-options.ts";
 import { themeInfo } from "../../core/design/design-tokens.ts";
 import {
+	KNOWLEDGE_KINDS,
+	type KnowledgeKind,
+} from "../../core/knowledge/types.ts";
+import {
 	CAPABILITIES,
 	capabilitySummary,
 } from "../../core/run/capabilities.ts";
@@ -20,6 +24,8 @@ import {
 	previewHeaders,
 	projectPreviewKey,
 } from "../../services/artifact-service.ts";
+import type { KnowledgeService } from "../../services/knowledge-service.ts";
+import { KnowledgeError } from "../../services/knowledge-service.ts";
 import type { Rendering } from "../../services/rendering-service.ts";
 import {
 	type createSettingsService,
@@ -286,6 +292,7 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 	});
 
 	registerLibraryRoutes(app, library);
+	registerKnowledgeRoutes(app, rendering.knowledge, auth);
 	registerSettingsRoutes(app, settings, auth);
 	registerExpertRoutes(app, rendering, settings);
 	registerProjectThreadRoutes(app, rendering);
@@ -404,6 +411,8 @@ export function createApp(deps: AppDependencies): Hono<HttpEnv> {
 				code: error.code,
 				details: error.details,
 			});
+		if (error instanceof KnowledgeError)
+			return send(c, error.status, { error: error.message, code: error.code });
 		return send(c, error instanceof SyntaxError ? 400 : 500, {
 			error: errorMessage(error),
 		});
@@ -475,6 +484,164 @@ function registerLibraryRoutes(
 		send(c, 405, { error: "不支持的技能库操作" });
 	app.all("/library", unsupported);
 	app.all("/library/*", unsupported);
+}
+
+function registerKnowledgeRoutes(
+	app: Hono<HttpEnv>,
+	knowledge: KnowledgeService | undefined,
+	auth: Auth,
+): void {
+	if (knowledge === undefined) {
+		app.all("/knowledge", (c) =>
+			send(c, 503, { error: "知识库暂不可用：未配置 PostgreSQL 知识库连接" }),
+		);
+		app.all("/knowledge/*", (c) =>
+			send(c, 503, { error: "知识库暂不可用：未配置 PostgreSQL 知识库连接" }),
+		);
+		return;
+	}
+	const failure = (c: Context<HttpEnv>, error: unknown): Response => {
+		if (error instanceof KnowledgeError)
+			return send(c, error.status, { error: error.message, code: error.code });
+		if (error instanceof SyntaxError)
+			return send(c, 400, { error: "请求体不是合法 JSON" });
+		throw error;
+	};
+	const admin = (c: Context<HttpEnv>) =>
+		auth.isAdmin(c.req.raw, c.env.remoteAddress);
+
+	app.get("/knowledge", async (c) => {
+		if (!admin(c))
+			return send(c, 403, { error: "只有管理员可以查看知识库文档列表" });
+		return send(c, 200, { sources: await knowledge.list() });
+	});
+
+	app.get("/knowledge/sources/:id", async (c) => {
+		if (!admin(c))
+			return send(c, 403, { error: "只有管理员可以查看知识库文档版本" });
+		try {
+			const detail = await knowledge.source(
+				c.req.param("id"),
+				c.req.query("version") || undefined,
+			);
+			return detail === undefined
+				? send(c, 404, { error: "知识文档不存在" })
+				: send(c, 200, detail);
+		} catch (error) {
+			return failure(c, error);
+		}
+	});
+
+	app.get("/knowledge/search", async (c) => {
+		try {
+			const kindParam = c.req.query("kind");
+			if (
+				kindParam !== undefined &&
+				kindParam.length > 0 &&
+				!KNOWLEDGE_KINDS.includes(kindParam as KnowledgeKind)
+			)
+				return send(c, 400, { error: "知识条目类型不正确" });
+			const limitParam = c.req.query("limit");
+			const limit =
+				limitParam === undefined || limitParam.length === 0
+					? undefined
+					: Number(limitParam);
+			if (
+				limit !== undefined &&
+				(!Number.isInteger(limit) || limit < 1 || limit > 10)
+			)
+				return send(c, 400, { error: "limit 必须是 1–10 的整数" });
+			const project = c.req.query("project")?.trim();
+			if (!admin(c) && !project)
+				return send(c, 400, { error: "检索需要指定项目范围 project" });
+			const query = c.req.query("q") ?? "";
+			if (query.trim().length === 0)
+				return send(c, 400, { error: "检索词需要 1–500 个字符" });
+			return send(
+				c,
+				200,
+				await knowledge.search({
+					query,
+					...(kindParam && kindParam.length > 0
+						? { kind: kindParam as KnowledgeKind }
+						: {}),
+					...(limit === undefined ? {} : { limit }),
+					...(project ? { project } : {}),
+				}),
+			);
+		} catch (error) {
+			return failure(c, error);
+		}
+	});
+
+	app.post(
+		"/knowledge/import",
+		jsonBodyLimit(ATTACHMENT_JSON_LIMIT, 400),
+		async (c) => {
+			if (!admin(c))
+				return send(c, 403, { error: "只有管理员可以导入知识库文档" });
+			try {
+				const body = await readJson(c);
+				const name = typeof body.name === "string" ? body.name.trim() : "";
+				const content = typeof body.content === "string" ? body.content : "";
+				if (name.length === 0 || content.length === 0)
+					return send(c, 400, { error: "缺少文件名或文档内容" });
+				const bytes = Buffer.from(content, "base64");
+				if (bytes.toString("base64") !== content)
+					return send(c, 400, { error: "文档编码无效" });
+				if (body.title !== undefined && typeof body.title !== "string")
+					return send(c, 400, { error: "title 必须是字符串" });
+				if (body.note !== undefined && typeof body.note !== "string")
+					return send(c, 400, { error: "note 必须是字符串" });
+				if (body.sourceId !== undefined && typeof body.sourceId !== "string")
+					return send(c, 400, { error: "sourceId 必须是字符串" });
+				if (body.publish !== undefined && typeof body.publish !== "boolean")
+					return send(c, 400, { error: "publish 必须是布尔值" });
+				if (
+					body.project !== undefined &&
+					body.project !== null &&
+					typeof body.project !== "string"
+				)
+					return send(c, 400, { error: "project 必须是字符串或 null" });
+				const detail = await knowledge.importDocument({
+					name,
+					bytes: new Uint8Array(
+						bytes.buffer,
+						bytes.byteOffset,
+						bytes.byteLength,
+					),
+					createdBy: c.get("user").id,
+					publish: body.publish === true,
+					...(typeof body.title === "string" && body.title.trim().length > 0
+						? { title: body.title.trim() }
+						: {}),
+					...(typeof body.note === "string" && body.note.trim().length > 0
+						? { note: body.note.trim() }
+						: {}),
+					...(typeof body.sourceId === "string" &&
+					body.sourceId.trim().length > 0
+						? { sourceId: body.sourceId.trim() }
+						: {}),
+					...(body.project === null || typeof body.project === "string"
+						? { project: body.project }
+						: {}),
+				});
+				return send(c, 201, detail);
+			} catch (error) {
+				return failure(c, error);
+			}
+		},
+	);
+
+	app.post("/knowledge/versions/:id/publish", async (c) => {
+		if (!admin(c))
+			return send(c, 403, { error: "只有管理员可以发布知识库版本" });
+		try {
+			return send(c, 200, await knowledge.publish(c.req.param("id")));
+		} catch (error) {
+			return failure(c, error);
+		}
+	});
 }
 
 function registerSettingsRoutes(

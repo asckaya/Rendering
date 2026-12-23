@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { OverlayName } from './components/Overlay';
 
 /** Pages replace the workspace; `run` is the conversation and preview themselves. */
-export type PageName = 'run' | 'experts' | 'workflow' | 'library';
+export type PageName = 'run' | 'experts' | 'workflow' | 'library' | 'knowledge';
 /** Overlays stack on top of the current page, and the last one is the topmost. */
 export type ModalName = OverlayName | 'library';
 

@@ -13,6 +13,7 @@ import {
 	playwrightMcpServer,
 } from "./browser-mcp.ts";
 import { importAssetTool } from "./import-asset.ts";
+import { createKnowledgeTool } from "./knowledge-tool.ts";
 import { selectMcpServers } from "./mcp-servers.ts";
 import { type ModelConfig, resolveModel } from "./model-registry.ts";
 import { workspaceGuard } from "./workspace-guard.ts";
@@ -75,6 +76,9 @@ export function createSessionFactory(options: PiRuntimeOptions) {
 			...(tools.includes("import_asset")
 				? [importAssetTool(cwd, request)]
 				: []),
+			...(request.knowledge === undefined
+				? []
+				: [createKnowledgeTool(request.knowledge)]),
 			...(request.ask === undefined ? [] : [createAskTool(request.ask)]),
 		];
 		if (options.models !== undefined && options.models.length === 0)

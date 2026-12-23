@@ -108,6 +108,8 @@ The bundled model entry uses a loopback gateway as a portable example. Configure
 
 These directories are user data. Refactors and directory moves never clear history, credentials, projects or installed skills.
 
+The optional design knowledge base stores versioned clauses, components and examples in PostgreSQL with `pgvector`. Set `RENDERING_KNOWLEDGE_DATABASE_URL` (and optionally `RENDERING_EMBEDDING_URL`, `RENDERING_EMBEDDING_MODEL` and `RENDERING_EMBEDDING_API_KEY` for an OpenAI-compatible embedding service). Without an embedding service, retrieval uses PostgreSQL GIN full-text search only; with one, text vectors are written to pgvector and keyword + semantic rankings merge through RRF. Imported originals stay under `.rendering/knowledge/files/`. Running workflows capture the published version ids at start, so later publications never change an in-flight run's evidence.
+
 ## HTTP surface
 
 The composer accepts up to six PDF, HTML, TXT, Markdown, JSON, CSS or CSV references (16 MiB per file). PDF text is extracted in-process with `unpdf`/PDF.js, including predefined CJK CMaps, with no external CLI; scanned PDFs are rejected with an explanation. HTML is parsed as reference text without executing scripts. Files live under user-specific `.rendering/imports/attachments/` and are staged into each run's workspace. References carry into later turns and can be removed from the draft; ZIP and image understanding are not included. Uploads use authenticated `POST /attachments`, with metadata at `GET /attachments/:id`.
@@ -126,6 +128,9 @@ The server exposes REST resources plus an SSE stream, with RFC 9457 problem bodi
 | `GET /session`, `POST /users` | who the token belongs to; admin-only account creation |
 | `GET /artifacts/{name}` | delivery file with correct MIME |
 | `GET /experts`, `/skills`, `/workflows`, `/capabilities` | catalogs used by the client |
+| `GET /knowledge`, `GET /knowledge/sources/{id}` | admin-only knowledge documents, versions and entries |
+| `GET /knowledge/search?q=&project=&kind=&limit=` | project-scoped search over published knowledge entries |
+| `POST /knowledge/import`, `POST /knowledge/versions/{id}/publish` | admin-only document import and version publish/rollback |
 | `GET`/`POST /projects`, `PATCH`/`DELETE /projects/{slug}` | list, create, rename, pin or delete projects |
 | `PATCH`/`DELETE /threads/{id}` | rename, pin or delete a conversation thread |
 | `POST /runs/{id}/cancel`, `POST /runs/{id}/answers` | run control and question answers |

@@ -43,6 +43,7 @@ import { type EventLog, eventLogFromEnv } from "../utils/event-log.ts";
 import { createLogger } from "../utils/log.ts";
 import { redact } from "../utils/redact.ts";
 import { createArtifactService } from "./artifact-service.ts";
+import type { KnowledgeService } from "./knowledge-service.ts";
 import {
 	executeRun,
 	type RunOutcome,
@@ -96,6 +97,7 @@ export interface Rendering {
 	/** Directory holding the orchestration files the UI lists and edits. */
 	readonly workflowDirs: string;
 	readonly artifacts: ReturnType<typeof createArtifactService>;
+	readonly knowledge?: KnowledgeService;
 	run(
 		input: string,
 		options?: {
@@ -220,8 +222,9 @@ export async function createRendering(input: {
 	config: RenderingConfig;
 	store: RunStore;
 	eventLog?: EventLog;
+	knowledge?: KnowledgeService;
 }): Promise<Rendering> {
-	const { config, store } = input;
+	const { config, store, knowledge } = input;
 	const eventLog = input.eventLog ?? eventLogFromEnv();
 	const logger = createLogger("run");
 	const artifacts = createArtifactService(config, store);
@@ -579,6 +582,7 @@ export async function createRendering(input: {
 								artifacts,
 								logger,
 								questions,
+								...(knowledge === undefined ? {} : { knowledge }),
 								isClosing: () => closing !== undefined,
 							});
 						},
@@ -922,6 +926,7 @@ export async function createRendering(input: {
 
 	return {
 		validateAnswer,
+		...(knowledge === undefined ? {} : { knowledge }),
 		revise(parentRunId, input) {
 			const parent = store.get(parentRunId);
 			if (parent?.status !== "done")

@@ -5,6 +5,7 @@
  * swapping the harness today or tomorrow leaves orchestration untouched.
  */
 
+import type { KnowledgeQuery } from "../knowledge/types.ts";
 import type { Ask } from "../run/questions.ts";
 import type { TokenUsage } from "../run/usage.ts";
 
@@ -47,6 +48,8 @@ export interface AgentRequest {
 	readonly designTools?: readonly string[];
 	/** User-supplied design service URL, never a model-fillable tool argument. */
 	readonly designToolBaseUrls?: Readonly<Record<string, string>>;
+	/** Read-only design knowledge snapshot for this run; exposed to the model as `knowledge_search`. */
+	readonly knowledge?: KnowledgeQuery;
 	readonly signal?: AbortSignal;
 	/** Overrides the thinking level for this call; generation tasks should use off so reasoning does not eat the output budget. */
 	readonly thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high";

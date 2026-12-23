@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import {
+  BookMarked,
   BookOpen,
   ChevronDown,
   ChevronRight,
@@ -89,6 +90,7 @@ interface Props {
   onDeleteThread: (run: RunRecord) => void;
   onPinThread: (run: RunRecord) => void;
   onLibrary: () => void;
+  onKnowledge: () => void;
 }
 
 function RunEntry({
@@ -212,6 +214,7 @@ export function Sidebar({
   onDeleteThread,
   onPinThread,
   onLibrary,
+  onKnowledge,
 }: Props) {
   const runs = allRuns
     .filter(
@@ -364,6 +367,15 @@ export function Sidebar({
           >
             <GitBranch size={16} strokeWidth={1.7} />
             <span className="min-w-0 flex-1 truncate">{t('nav.workflows')}</span>
+          </button>
+          <button
+            type="button"
+            className={navRow(activePage === 'knowledge')}
+            onClick={onKnowledge}
+            aria-current={activePage === 'knowledge' ? 'page' : undefined}
+          >
+            <BookMarked size={16} strokeWidth={1.7} />
+            <span className="min-w-0 flex-1 truncate">{t('nav.knowledge')}</span>
           </button>
           <button
             type="button"

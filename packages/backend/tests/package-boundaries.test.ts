@@ -11,8 +11,11 @@ afterEach(() => {
 });
 
 describe("backend package boundaries", () => {
-	it("exposes only the browser-safe task schema at runtime", () => {
-		expect(Object.keys(contracts)).toEqual(["taskOptionsSchema"]);
+	it("exposes only browser-safe runtime values", () => {
+		expect(Object.keys(contracts).sort()).toEqual([
+			"KNOWLEDGE_KINDS",
+			"taskOptionsSchema",
+		]);
 		expect(contracts.taskOptionsSchema.parse({})).toEqual({});
 		expect(
 			contracts.taskOptionsSchema.safeParse({ unexpected: true }).success,

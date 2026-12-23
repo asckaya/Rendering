@@ -5,6 +5,7 @@ import { materializeModels } from "../core/agents/model-registry.ts";
 import { fileConfigSchema } from "../core/config/config-schema.ts";
 import type { RenderingConfig } from "../core/config/spec.ts";
 import { taskOptionsSchema } from "../core/config/task-options.ts";
+import type { KnowledgeSnapshotRecord } from "../core/knowledge/types.ts";
 import type { QuestionForm } from "../core/run/questions.ts";
 import type { RunStore } from "../core/run/run-store.ts";
 import { statePaths } from "../core/run/state-paths.ts";
@@ -79,6 +80,12 @@ const journalSchema = z.object({
 	),
 	assetRoot: z.string(),
 	contracts: contractRegistrySchema.nullable().optional(),
+	knowledge: z
+		.object({
+			createdAt: z.number(),
+			versionIds: z.array(z.string()),
+		})
+		.optional(),
 	workspace: z.string(),
 	activeMs: z.number(),
 	nodeLimitsDisabled: z.boolean().optional(),
@@ -130,6 +137,7 @@ export async function freezeExecution(input: {
 	task: z.infer<typeof taskOptionsSchema>;
 	spec: WorkflowSpec;
 	skills: readonly Skill[];
+	knowledge?: KnowledgeSnapshotRecord;
 	workspace: string;
 	memory: ConversationMemory;
 }): Promise<RunJournal> {
@@ -196,6 +204,14 @@ export async function freezeExecution(input: {
 		spec: JSON.stringify(spec),
 		skills,
 		contracts: contracts ?? null,
+		...(input.knowledge === undefined
+			? {}
+			: {
+					knowledge: {
+						createdAt: input.knowledge.createdAt,
+						versionIds: [...input.knowledge.versionIds],
+					},
+				}),
 		assetRoot,
 		workspace: input.workspace,
 		activeMs: 0,

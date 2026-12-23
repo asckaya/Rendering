@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, extname, join } from "node:path";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extname, join } from "node:path";
 import { z } from "zod";
+import {
+	extractPdfText,
+	htmlToText,
+	pdfjsDataDirectory,
+} from "../core/documents/extract.ts";
 import { statePaths } from "../core/run/state-paths.ts";
 
 const idSchema = z.string().uuid();
@@ -35,53 +37,6 @@ function ownerRoot(root: string, userId: string) {
 }
 function folder(root: string, userId: string, id: string) {
 	return join(ownerRoot(root, userId), idSchema.parse(id));
-}
-function pdfjsDataDirectory() {
-	const packaged = join(dirname(process.execPath), "pdfjs");
-	if (
-		existsSync(join(packaged, "cmaps")) &&
-		existsSync(join(packaged, "standard_fonts"))
-	)
-		return packaged;
-	try {
-		return dirname(
-			createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
-		);
-	} catch (error) {
-		throw new Error(
-			"PDF 解析组件缺失：请安装依赖，或将 dist/pdfjs 与可执行文件放在同一目录",
-			{ cause: error },
-		);
-	}
-}
-async function extractPdfText(bytes: Uint8Array, resources: string) {
-	const pdf = await getDocumentProxy(new Uint8Array(bytes), {
-		cMapUrl: `${join(resources, "cmaps")}/`,
-		cMapPacked: true,
-		standardFontDataUrl: `${join(resources, "standard_fonts")}/`,
-		verbosity: 0,
-	});
-	try {
-		const text = (await extractText(pdf, { mergePages: true })).text;
-		// PDF.js can map unified ideographs to equivalent CJK radicals (e.g. ⽅ for 方).
-		return text.replace(/[\u2E80-\u2EFF\u2F00-\u2FDF]/g, (char) =>
-			char.normalize("NFKC"),
-		);
-	} finally {
-		await pdf.loadingTask.destroy();
-	}
-}
-function htmlText(text: string) {
-	return text
-		.replace(/<(script|style|iframe)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
-		.replace(/<[^>]*>/g, " ")
-		.replace(/&nbsp;/g, " ")
-		.replace(/&lt;/g, "<")
-		.replace(/&gt;/g, ">")
-		.replace(/&amp;/g, "&")
-		.replace(/[\t ]+/g, " ")
-		.replace(/\n\s*\n/g, "\n")
-		.trim();
 }
 export async function saveTaskAttachment(
 	root: string,
@@ -127,7 +82,7 @@ export async function saveTaskAttachment(
 				);
 		} else {
 			text = bytes.toString("utf8");
-			if (type === ".html" || type === ".htm") text = htmlText(text);
+			if (type === ".html" || type === ".htm") text = htmlToText(text);
 		}
 		const metadata = {
 			id,

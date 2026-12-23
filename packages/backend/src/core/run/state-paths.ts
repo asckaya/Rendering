@@ -16,6 +16,7 @@ export interface StatePaths {
 	readonly settings: string;
 	readonly imports: string;
 	readonly skillCache: string;
+	readonly knowledge: string;
 	readonly skillDrafts: string;
 	readonly contractPlans: string;
 	readonly contractCurrent: string;
@@ -39,6 +40,7 @@ export function statePaths(root: string): StatePaths {
 		settings: join(rendering, "settings.json"),
 		imports: join(rendering, "imports"),
 		skillCache: join(rendering, "skill-cache"),
+		knowledge: join(rendering, "knowledge"),
 		skillDrafts: join(rendering, "skill-edits"),
 		contractPlans: join(rendering, "contract-plans"),
 		contractCurrent: join(rendering, "contract-current.json"),

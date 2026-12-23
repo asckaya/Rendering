@@ -1,3 +1,9 @@
+import type {
+  KnowledgeKind,
+  KnowledgeSearchResult,
+  KnowledgeSourceDetail,
+  KnowledgeSourceSummary,
+} from '@rendering/backend/contracts';
 import i18n from './i18n';
 import { createSseDecoder, type SseDecoder } from './lib/sse';
 import type {
@@ -99,7 +105,11 @@ export async function request<T>(
     signal:
       signal ??
       AbortSignal.timeout(
-        path === '/health' ? 2500 : path.startsWith('/library/') ? 120000 : 10000,
+        path === '/health'
+          ? 2500
+          : path.startsWith('/library/') || path === '/knowledge/import'
+            ? 120000
+            : 10000,
       ),
   });
   if (!response.ok) throw await failure(response);
@@ -133,6 +143,39 @@ async function attachmentRequest(
   return result;
 }
 export const api = {
+  session: () => request<{ admin?: boolean }>('/session'),
+  knowledge: async () =>
+    (await request<{ sources: KnowledgeSourceSummary[] }>('/knowledge')).sources,
+  knowledgeSource: (id: string, versionId?: string) =>
+    request<KnowledgeSourceDetail>(
+      `/knowledge/sources/${encodeURIComponent(id)}${versionId === undefined ? '' : `?version=${encodeURIComponent(versionId)}`}`,
+    ),
+  knowledgeSearch: (input: {
+    query: string;
+    kind?: KnowledgeKind;
+    limit?: number;
+    project?: string;
+  }) => {
+    const params = new URLSearchParams({ q: input.query });
+    if (input.kind !== undefined) params.set('kind', input.kind);
+    if (input.limit !== undefined) params.set('limit', String(input.limit));
+    if (input.project) params.set('project', input.project);
+    return request<KnowledgeSearchResult>(`/knowledge/search?${params.toString()}`);
+  },
+  knowledgeImport: (input: {
+    name: string;
+    content: string;
+    title?: string;
+    note?: string;
+    project?: string | null;
+    sourceId?: string;
+    publish?: boolean;
+  }) => request<KnowledgeSourceDetail>('/knowledge/import', input),
+  knowledgePublish: (versionId: string) =>
+    request<KnowledgeSourceDetail>(
+      `/knowledge/versions/${encodeURIComponent(versionId)}/publish`,
+      {},
+    ),
   attachment: (id: string) => attachmentRequest(`/attachments/${encodeURIComponent(id)}`),
   uploadAttachment: (name: string, content: string, signal?: AbortSignal) =>
     attachmentRequest('/attachments', { name, content }, signal),

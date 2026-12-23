@@ -1,4 +1,4 @@
-/** Browser-safe entry point: DTOs are erased, and the only runtime export is the task schema. */
+/** Browser-safe entry point: DTOs are erased, and only the task schema and knowledge kinds are runtime values. */
 
 export type { ModelApi, ModelConfig } from "./core/agents/model-registry.ts";
 export type { FileConfig } from "./core/config/config-schema.ts";
@@ -19,6 +19,18 @@ export type {
 	UiKit,
 } from "./core/design/integrations/index.ts";
 export type { Target } from "./core/design/target.ts";
+export {
+	KNOWLEDGE_KINDS,
+	type KnowledgeEntry,
+	type KnowledgeKind,
+	type KnowledgeSearchHit,
+	type KnowledgeSearchRequest,
+	type KnowledgeSearchResult,
+	type KnowledgeSourceDetail,
+	type KnowledgeSourceSummary,
+	type KnowledgeVersionStatus,
+	type KnowledgeVersionSummary,
+} from "./core/knowledge/types.ts";
 export type { Artifact, ArtifactKind, Delivery } from "./core/run/artifacts.ts";
 export type { Capability, CapabilityStatus } from "./core/run/capabilities.ts";
 export type { Check, Finding, Level } from "./core/run/checks.ts";

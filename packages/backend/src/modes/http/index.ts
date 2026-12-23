@@ -1,6 +1,8 @@
 import { createUserStore } from "../../core/auth/users.ts";
+import { embeddingFromEnv } from "../../core/knowledge/embedding.ts";
 import { openDatabase } from "../../core/run/database.ts";
 import { SqliteRunStore } from "../../core/run/sqlite-run-store.ts";
+import { createKnowledgeService } from "../../services/knowledge-service.ts";
 import { createRendering } from "../../services/rendering-service.ts";
 import { createSettingsService } from "../../services/settings-service.ts";
 import { createSkillLibraryService } from "../../services/skill-library-service.ts";
@@ -19,6 +21,8 @@ export interface ServeOptions {
 	readonly reusePort?: boolean;
 	/** Built renderer to host at `/`; absent while the client is loaded another way. */
 	readonly rendererDir?: string;
+	/** Explicit pgvector connection for programmatic callers; otherwise resolved from the environment. */
+	readonly knowledgeDatabaseUrl?: string;
 }
 
 function apiRequest(request: Request): Request {
@@ -32,7 +36,24 @@ export async function serve(options: ServeOptions) {
 	const database = openDatabase(options.config.databasePath);
 	const store = new SqliteRunStore(database);
 	const users = createUserStore(database);
-	const rendering = await createRendering({ config: options.config, store });
+	const knowledgeDatabaseUrl =
+		options.knowledgeDatabaseUrl ??
+		process.env.RENDERING_KNOWLEDGE_DATABASE_URL ??
+		process.env.DATABASE_URL;
+	const embedder = embeddingFromEnv();
+	const knowledge =
+		knowledgeDatabaseUrl === undefined || knowledgeDatabaseUrl.trim() === ""
+			? undefined
+			: await createKnowledgeService({
+					rootDir: options.config.rootDir,
+					databaseUrl: knowledgeDatabaseUrl,
+					...(embedder === undefined ? {} : { embedder }),
+				});
+	const rendering = await createRendering({
+		config: options.config,
+		store,
+		...(knowledge === undefined ? {} : { knowledge }),
+	});
 	const settings = createSettingsService(rendering);
 	const library = createSkillLibraryService(rendering);
 	// The token stops web pages from driving this service. It is not a boundary against local
@@ -91,6 +112,7 @@ export async function serve(options: ServeOptions) {
 			const disconnected = server.stop();
 			await library.close();
 			await rendering.close();
+			await knowledge?.close();
 			await disconnected;
 		},
 	};

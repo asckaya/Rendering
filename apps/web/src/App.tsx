@@ -44,6 +44,11 @@ const SkillLibraryPanel = lazy(() =>
     default: module.SkillLibraryPanel,
   })),
 );
+const KnowledgePanel = lazy(() =>
+  import('./components/KnowledgePanel').then((module) => ({
+    default: module.KnowledgePanel,
+  })),
+);
 
 import { StudioHome } from './components/StudioHome';
 import { TaskOptionsPanel, type TaskSection } from './components/TaskOptionsPanel';
@@ -542,6 +547,10 @@ export function App() {
           surface.showPage('library');
           setNavigationDrawer(false);
         }}
+        onKnowledge={() => {
+          surface.showPage('knowledge');
+          setNavigationDrawer(false);
+        }}
       />
       <main
         className="relative flex min-h-0 min-w-0 flex-col overflow-clip bg-canvas"
@@ -577,7 +586,15 @@ export function App() {
             {page ? (
               <span className="text-label font-medium">
                 {t(
-                  `nav.${page === 'workflow' ? 'workflows' : page === 'library' ? 'skillLibrary' : 'experts'}`,
+                  `nav.${
+                    page === 'workflow'
+                      ? 'workflows'
+                      : page === 'library'
+                        ? 'skillLibrary'
+                        : page === 'knowledge'
+                          ? 'knowledge'
+                          : 'experts'
+                  }`,
                 )}
               </span>
             ) : home ? (
@@ -647,6 +664,15 @@ export function App() {
                 void catalog.refresh();
                 void settings.refresh();
               }}
+            />
+          </Suspense>
+        ) : page === 'knowledge' ? (
+          <Suspense fallback={null}>
+            <KnowledgePanel
+              embedded
+              project={project}
+              projects={projects}
+              onClose={() => surface.showRun()}
             />
           </Suspense>
         ) : (
